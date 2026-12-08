@@ -60,6 +60,7 @@ export type PlotData = {
 ----------------------------------------------------------------------
 export type PlayerStatistics = {
 	TotalFossilsExcavated: number,
+	TotalFossilsCleaned: number,
 	TotalDNAExtracted: number,
 	TotalDinosaursIncubated: number,
 	TotalMoneyEarned: number,
@@ -82,6 +83,8 @@ export type PlayerData = {
 	PlotData: PlotData,
 	CageAssignments: { [string]: CageData }, -- CageID → CageData
 	MachineStates: { [string]: MachineStateData }, -- MachineID → state
+	MachineUpgrades: { [string]: number },         -- MachineID → speed upgrade level (0 = none)
+	QuestIndex: number,                            -- Current mission (index into QuestConfig.Quests)
 	Statistics: PlayerStatistics,
 }
 
@@ -106,8 +109,11 @@ function Types.getDefaultPlayerData(): PlayerData
 		},
 		CageAssignments = {},
 		MachineStates = {},
+		MachineUpgrades = { DNA_EXTRACTOR = 0, INCUBATOR = 0 },
+		QuestIndex = 1,
 		Statistics = {
 			TotalFossilsExcavated = 0,
+			TotalFossilsCleaned = 0,
 			TotalDNAExtracted = 0,
 			TotalDinosaursIncubated = 0,
 			TotalMoneyEarned = 0,

@@ -168,11 +168,28 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 		raw.MachineStates = default.MachineStates
 	end
 
+	-- Machine speed upgrades
+	if typeof(raw.MachineUpgrades) ~= "table" then
+		raw.MachineUpgrades = default.MachineUpgrades
+	else
+		for machineId, level in default.MachineUpgrades do
+			if typeof(raw.MachineUpgrades[machineId]) ~= "number" then
+				raw.MachineUpgrades[machineId] = level
+			end
+		end
+	end
+
+	-- Missions
+	if typeof(raw.QuestIndex) ~= "number" then
+		raw.QuestIndex = default.QuestIndex
+	end
+
 	-- Statistics
 	if typeof(raw.Statistics) ~= "table" then
 		raw.Statistics = default.Statistics
 	else
 		raw.Statistics.TotalFossilsExcavated = raw.Statistics.TotalFossilsExcavated or 0
+		raw.Statistics.TotalFossilsCleaned = raw.Statistics.TotalFossilsCleaned or 0
 		raw.Statistics.TotalDNAExtracted = raw.Statistics.TotalDNAExtracted or 0
 		raw.Statistics.TotalDinosaursIncubated = raw.Statistics.TotalDinosaursIncubated or 0
 		raw.Statistics.TotalMoneyEarned = raw.Statistics.TotalMoneyEarned or 0

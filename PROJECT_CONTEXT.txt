@@ -902,6 +902,16 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 - Client `NextStepHighlightController`: while an item is held, outlines (client-only `Highlight`, yellow) where it goes next in the player's own plot: dirty fossil → Cleaning Station, clean fossil → DNA Extractor, DNA → Incubator, dinosaur → every empty cage (a cage is empty when it has no `CageDinosaurVisual_*` child). Refreshes on carry change and every 0.5 s.
 - HUD: money gains show a "+$X" that floats up next to the balance while the balance pulses (replaces the "+$X Earned!" toast).
 - Walk speed 20 (set in `Main.server.lua`: `StarterPlayer.CharacterWalkSpeed` and each new character).
+**Progression (2026-12-08, not playtested):**
+- Dinosaur income ticks every 15 s (was 60 s): `EconomyConfig.IncomeTickInterval`.
+- Missions: `QuestConfig.Quests` (14 in order, each with Title, Reward, Target and a Progress function reading PlayerData). `QuestService` checks every loaded player once a second, pays and advances `PlayerData.QuestIndex`, sends `QuestUpdated` on change. Client `QuestController` shows a mission card under the HUD stats and a banner on completion. New stat `Statistics.TotalFossilsCleaned` (CleaningService).
+- Level-up reward: `QuestService` notices level increases (whatever service caused them) and pays Level × `EconomyConfig.LevelUpRewardPerLevel` ($50), with a banner listing zones/equipment unlocked at that level.
+- `ProgressNotice` remote {Kind = "LevelUp" | "Quest" | "Info" | "Error", Title, Text}: banners for the first two, HUD toasts for the others.
+- `UnlockService`, prompts on key R (there was no UI for these before):
+  - machine speed upgrades on each plot's DNA Extractor and Incubator: `PlayerData.MachineUpgrades[MachineID]`, `MachineConfig.Upgrades` (time ×1 / 0.8 / 0.6 / 0.45; costs $150 / $400 / $900), applied when processing starts;
+  - "Buy Cage $200" on each plot's `CagesAnchor` (`ProgressionService.buyCage`, capped by plot capacity);
+  - "Unlock $X" on every locked dig zone (`ProgressionService.unlockZone`).
+  Prompt texts refresh every second for the plot owner.
 - Studio: when DataStore access is disabled ("Enable Studio Access to API Services" off), `DataService` skips the remaining load retries and uses the Studio fallback at once (data in ~5 s instead of ~40 s). Live servers never get that error.
 - `src/client/UI/UIKit.lua` (shared window and button style, scales windows to small screens) and `src/client/UI/PlayerState.lua` (client copy of money, level and tools).
 - Fossil Buyer: the shop counter also has a `SellPrompt` (F, "Sell Fossils") and a "WE BUY FOSSILS" board. Client `SellController` lists fossils by price with per-item Sell and "Sell all". `RemoteFunctions.SellFossils({ itemUID })` only works at the shop, skips non-fossils, and puts down a carried fossil before selling it. The old `RequestSellFossil` event was removed.
@@ -957,6 +967,7 @@ ReplicatedStorage/
     EquipmentConfig.lua
     FossilConfig.lua
     MachineConfig.lua
+    QuestConfig.lua
     RarityConfig.lua
     ZoneConfig.lua
   Modules/
@@ -1028,6 +1039,8 @@ ServerScriptService/
     ShopService.lua
     BackpackService.lua
     TravelService.lua
+    QuestService.lua
+    UnlockService.lua
 
 StarterPlayer/
   StarterPlayerScripts/
@@ -1044,6 +1057,7 @@ StarterPlayer/
       CarryHintController.lua
       MachineStatusController.lua
       NextStepHighlightController.lua
+      QuestController.lua
       ShopController.lua
       SellController.lua
     UI/

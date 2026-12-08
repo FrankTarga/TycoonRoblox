@@ -45,6 +45,8 @@ Remotes.Events = {
 	EquipmentUpdated     = "EquipmentUpdated",      -- Server → Client
 	ZonesUpdated         = "ZonesUpdated",          -- Server → Client
 	PlotUpdated          = "PlotUpdated",           -- Server → Client
+	QuestUpdated         = "QuestUpdated",          -- Server → Client (current mission + progress)
+	ProgressNotice       = "ProgressNotice",        -- Server → Client (level up, mission done, purchase messages)
 
 	-- Player Data
 	PlayerDataLoaded = "PlayerDataLoaded",          -- Server → Client (initial sync)

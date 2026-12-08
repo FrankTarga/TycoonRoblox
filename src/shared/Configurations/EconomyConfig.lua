@@ -13,7 +13,7 @@ EconomyConfig.StartingLevel = 1
 EconomyConfig.StartingXP    = 0
 
 ---------- Passive Income ----------
-EconomyConfig.IncomeTickInterval   = 60    -- Seconds between income accumulation ticks
+EconomyConfig.IncomeTickInterval   = 15    -- Seconds between income accumulation ticks (a common T-Rex: $10 every 15 s)
 EconomyConfig.MaxAccumulatedIncome = 10000 -- Max income a cage can accumulate before collection
 
 ---------- XP Rewards ----------
@@ -27,6 +27,7 @@ EconomyConfig.XPPerDinosaurPlaced = 25
 EconomyConfig.BaseXPToLevel    = 100
 EconomyConfig.XPScalingFactor  = 1.5   -- XP required = Base × Factor^(Level−1)
 EconomyConfig.MaxLevel         = 100
+EconomyConfig.LevelUpRewardPerLevel = 50 -- Reaching level N pays N × this ($100 at level 2)
 
 ---------- Costs ----------
 EconomyConfig.PlotExpansionBaseCost   = 500

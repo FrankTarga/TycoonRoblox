@@ -49,6 +49,29 @@ MachineConfig.States = {
 	Completed   = "Completed",   -- Used by Incubator (auto-collect)
 }
 
+-- Speed upgrades, bought at the machine (R). Level 0 = not upgraded.
+-- TimeMultipliers[level + 1] scales the processing time; Costs[level + 1] is the price of the next level.
+MachineConfig.Upgrades = {
+	TimeMultipliers = { 1, 0.8, 0.6, 0.45 },
+	Costs = { 150, 400, 900 },
+}
+
+--- Highest upgrade level a machine can reach.
+function MachineConfig.getMaxUpgradeLevel(): number
+	return #MachineConfig.Upgrades.TimeMultipliers - 1
+end
+
+--- Processing time after applying a machine's upgrade level.
+function MachineConfig.getUpgradedTime(baseTime: number, upgradeLevel: number?): number
+	local level = math.clamp(upgradeLevel or 0, 0, MachineConfig.getMaxUpgradeLevel())
+	return math.max(1, math.floor(baseTime * MachineConfig.Upgrades.TimeMultipliers[level + 1] + 0.5))
+end
+
+--- Price of the next upgrade level, or nil at max level.
+function MachineConfig.getUpgradeCost(currentLevel: number): number?
+	return MachineConfig.Upgrades.Costs[currentLevel + 1]
+end
+
 --- Returns a single machine definition by ID, or nil.
 function MachineConfig.getMachine(machineID: string): MachineInfo?
 	return MachineConfig.Machines[machineID]

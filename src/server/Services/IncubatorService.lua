@@ -282,6 +282,9 @@ function IncubatorService.insertItem(userId: number, machine: Instance?): (boole
 	-- 6. Transition to Processing
 	local machineInfo = MachineConfig.getMachine(MACHINE_ID)
 	local processingTime = if machineInfo then machineInfo.BaseProcessingTime else 30
+	local ownerData = DataService.getPlayerData(userId)
+	local upgrades = if ownerData then (ownerData :: any).MachineUpgrades else nil
+	processingTime = MachineConfig.getUpgradedTime(processingTime, if upgrades then upgrades[MACHINE_ID] else 0)
 
 	state.State = MachineConfig.States.Processing
 	state.InputItemUID = consumed.ItemUID

@@ -75,6 +75,8 @@ local CageService          = require(Services.CageService)
 local ProgressionService   = require(Services.ProgressionService)
 local ShopService          = require(Services.ShopService)
 local TravelService        = require(Services.TravelService)
+local QuestService         = require(Services.QuestService)
+local UnlockService        = require(Services.UnlockService)
 
 DataService.init()
 InventoryService.init()
@@ -89,6 +91,8 @@ CageService.init()
 ProgressionService.init()
 ShopService.init()
 TravelService.init()
+QuestService.init()
+UnlockService.init()
 
 print("[Server] Services initialized.")
 

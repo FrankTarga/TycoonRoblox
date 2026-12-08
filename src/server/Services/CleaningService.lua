@@ -139,6 +139,9 @@ function CleaningService.cleanCarriedFossil(userId: number, station: Instance?):
 
 	-- Award XP & update player statistics
 	data.XP += EconomyConfig.XPPerCleaning
+	if data.Statistics then
+		data.Statistics.TotalFossilsCleaned = (data.Statistics.TotalFossilsCleaned or 0) + 1
+	end
 
 	local player = Players:GetPlayerByUserId(userId)
 	if player then
