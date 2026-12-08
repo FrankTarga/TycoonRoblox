@@ -1,14 +1,22 @@
 --!strict
 --[[
 	DataService
-	Handles player data caching in memory and persistent storage via DataStoreService.
+	Player data cache in memory + safe persistence via DataStoreService.
 
-	Key Features:
-	  1. In-memory session cache for fast, synchronous data access across all services.
-	  2. Safe DataStoreService integration with pcall error handling and retry logic.
-	  3. Automatic schema validation and migration for backward compatibility.
-	  4. Support for mock DataStores during automated testing.
-	  5. Periodic auto-save loop (every 300s) and graceful save on shutdown/disconnect.
+	Safety rules:
+	  1. All reads/writes go through UpdateAsync (never SetAsync), so a save never
+	     blindly overwrites what is stored.
+	  2. Session lock: while a server has a player's data loaded, the stored record
+	     carries that server's JobId. Another server will not load (or overwrite) it
+	     until the lock is released or goes stale (server crashed).
+	  3. If loading fails, the player is NOT given default data that could later be
+	     saved over their real progress. loadPlayerData returns nil and the caller
+	     kicks the player (in Studio it falls back to an unsaved default session).
+	  4. Only sessions that were loaded from the DataStore are ever saved.
+
+	Stored record format (v2):
+	  { Data = PlayerData, Session = { JobId, PlaceId, Time }?, Version = 2 }
+	Legacy v1 records (plain PlayerData) are migrated on load.
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -22,23 +30,39 @@ local DataService = {}
 -- Constants
 local DATA_STORE_NAME = "DinoTycoon_PlayerData_v1"
 local KEY_PREFIX = "Player_"
-local AUTO_SAVE_INTERVAL = 300 -- 5 minutes
-local MAX_RETRIES = 3
+local RECORD_VERSION = 2
+local AUTO_SAVE_INTERVAL = 120      -- seconds; also refreshes the session lock
+local SESSION_STALE_AFTER = 600     -- a lock older than this is considered abandoned
+local loadAttempts = 5              -- tries while another server holds the lock
+local loadRetryDelay = 6
+local SAVE_ATTEMPTS = 3
 
 -- In-memory session cache: UserId -> PlayerData
 local playerDataCache: { [number]: Types.PlayerData } = {}
 
+-- UserIds whose cached data came from the DataStore and may be saved back.
+local persistentSessions: { [number]: boolean } = {}
+
+-- UserIds currently being saved (prevents overlapping saves for the same player).
+local savingInProgress: { [number]: boolean } = {}
+
+-- Callbacks run after a player's data is loaded (used by services to restore state).
+local loadedCallbacks: { (userId: number, data: Types.PlayerData) -> () } = {}
+
 -- DataStore reference (real or mock)
 local dataStore: any = nil
+local storeResolved = false
 
 -------------------------------------------------------------------------
--- MOCK & DATASTORE INITIALIZATION
+-- DATASTORE ACCESS
 -------------------------------------------------------------------------
 
 local function getStore(): any
-	if dataStore then return dataStore end
+	if dataStore or storeResolved then
+		return dataStore
+	end
+	storeResolved = true
 
-	-- Safely attempt to connect to Roblox DataStoreService
 	local success, result = pcall(function()
 		return DataStoreService:GetDataStore(DATA_STORE_NAME)
 	end)
@@ -46,22 +70,55 @@ local function getStore(): any
 	if success and result then
 		dataStore = result
 	else
-		warn("[DataService] Could not access real DataStore (offline mode / API disabled).")
+		warn("[DataService] DataStore unavailable (offline mode / API access disabled). Progress will NOT be saved.")
 	end
 
 	return dataStore
 end
 
---- Allows unit tests to inject a mock DataStore object.
+local function getJobId(): string
+	-- In Studio JobId is an empty string; use a stable placeholder so the lock still works.
+	return if game.JobId ~= "" then game.JobId else "STUDIO"
+end
+
+local function isOwnSession(session: any): boolean
+	return typeof(session) == "table" and session.JobId == getJobId()
+end
+
+local function isSessionActive(session: any): boolean
+	return typeof(session) == "table"
+		and typeof(session.Time) == "number"
+		and (os.time() - session.Time) < SESSION_STALE_AFTER
+end
+
+--- Allows unit tests to inject a mock DataStore object (must implement UpdateAsync).
 function DataService.setMockDataStore(mock: any)
 	dataStore = mock
+	storeResolved = true
+end
+
+--- TEST HOOK: removes an injected mock so the real DataStore is used again.
+function DataService.clearMockDataStore()
+	dataStore = nil
+	storeResolved = false
+end
+
+--- TEST HOOK: shortens load retries so tests don't wait ~24 seconds.
+function DataService.setLoadRetryPolicy(attempts: number, delaySeconds: number)
+	loadAttempts = attempts
+	loadRetryDelay = delaySeconds
+end
+
+--- Returns this server's session id as written in the lock (used by tests).
+function DataService.getSessionJobId(): string
+	return getJobId()
 end
 
 -------------------------------------------------------------------------
 -- SCHEMA VALIDATION & MIGRATION
 -------------------------------------------------------------------------
 
---- Validates raw data loaded from DataStore and ensures all required fields exist.
+--- Validates raw player data and fills in any missing fields with defaults.
 function DataService.validateAndMigrate(raw: any): Types.PlayerData
 	local default = Types.getDefaultPlayerData()
 
@@ -124,11 +181,23 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 	return raw :: Types.PlayerData
 end
 
+--- Splits a stored record into (playerData?, session?). Handles legacy v1 records.
+local function unpackRecord(record: any): (any, any)
+	if typeof(record) ~= "table" then
+		return nil, nil
+	end
+	if record.Version == RECORD_VERSION then
+		return record.Data, record.Session
+	end
+	-- Legacy v1: the record itself is the PlayerData, with no session lock.
+	return record, nil
+end
+
 -------------------------------------------------------------------------
 -- CACHE & LIFECYCLE
 -------------------------------------------------------------------------
 
---- Retrieves player data from the in-memory cache.
+--- Retrieves player data from the in-memory cache (nil while loading or after leaving).
 function DataService.getPlayerData(userId: number): Types.PlayerData?
 	return playerDataCache[userId]
 end
@@ -138,17 +207,19 @@ function DataService.setPlayerData(userId: number, data: Types.PlayerData)
 	playerDataCache[userId] = data
 end
 
---- Initializes default player data for a newly joined player.
+--- Creates an in-memory default session that is never saved. Used by unit tests.
 function DataService.initPlayerData(player: any): Types.PlayerData
 	local uid = if typeof(player) == "Instance" then player.UserId else (player.UserId or 0)
 	local data = Types.getDefaultPlayerData()
 	playerDataCache[uid] = data
+	persistentSessions[uid] = nil
 	return data
 end
 
---- Removes player data from the in-memory cache on leave.
+--- Removes player data from the in-memory cache.
 function DataService.removePlayerData(userId: number)
 	playerDataCache[userId] = nil
+	persistentSessions[userId] = nil
 end
 
 --- Returns the entire session cache (read-only reference).
@@ -156,75 +227,198 @@ function DataService.getAllPlayerData(): { [number]: Types.PlayerData }
 	return playerDataCache
 end
 
+--- Returns true if this player's data will be saved to the DataStore.
+function DataService.isPersistent(userId: number): boolean
+	return persistentSessions[userId] == true
+end
+
+--- Registers a callback that runs after a player's data has been loaded.
+function DataService.onPlayerDataLoaded(callback: (userId: number, data: Types.PlayerData) -> ())
+	table.insert(loadedCallbacks, callback)
+end
+
+local function runLoadedCallbacks(userId: number, data: Types.PlayerData)
+	for _, callback in loadedCallbacks do
+		local ok, err = pcall(callback, userId, data)
+		if not ok then
+			warn("[DataService] onPlayerDataLoaded callback failed:", err)
+		end
+	end
+end
+
 -------------------------------------------------------------------------
--- PERSISTENCE — SAVE & LOAD
+-- PERSISTENCE — LOAD
 -------------------------------------------------------------------------
 
---- Loads player data from DataStore (or fallback) and caches it.
-function DataService.loadPlayerData(userId: number): Types.PlayerData
+--- Tries once to load and lock a player's record.
+-- Returns ("ok", data) | ("locked", nil) | ("error", message)
+local function tryLoad(store: any, key: string): (string, any)
+	local outcome = "ok"
+	local loadedData: any = nil
+
+	local success, err = pcall(function()
+		store:UpdateAsync(key, function(record: any)
+			local data, session = unpackRecord(record)
+
+			if session and not isOwnSession(session) and isSessionActive(session) then
+				outcome = "locked"
+				return nil -- cancel write; another server owns this data
+			end
+
+			loadedData = DataService.validateAndMigrate(data)
+			return {
+				Version = RECORD_VERSION,
+				Data = loadedData,
+				Session = { JobId = getJobId(), PlaceId = game.PlaceId, Time = os.time() },
+			}
+		end)
+	end)
+
+	if not success then
+		return "error", tostring(err)
+	end
+	return outcome, loadedData
+end
+
+--- Loads a player's data (with session lock) and caches it.
+-- Returns nil if the data could not be loaded safely; the caller should kick the player.
+-- In Studio, a failed load falls back to an unsaved default session so development can continue.
+function DataService.loadPlayerData(userId: number): Types.PlayerData?
 	local store = getStore()
 	local key = KEY_PREFIX .. tostring(userId)
 
-	if store then
-		local success, result = pcall(function()
-			return store:GetAsync(key)
-		end)
+	if not store then
+		-- No DataStore at all (offline): play with defaults, never save.
+		local data = Types.getDefaultPlayerData()
+		playerDataCache[userId] = data
+		persistentSessions[userId] = nil
+		runLoadedCallbacks(userId, data)
+		return data
+	end
 
-		if success and result ~= nil then
-			local validated = DataService.validateAndMigrate(result)
-			playerDataCache[userId] = validated
-			print(string.format("[DataService] Successfully loaded data for player %d.", userId))
-			return validated
-		elseif not success then
-			warn(string.format("[DataService] Failed to load data for player %d: %s", userId, tostring(result)))
+	local lastProblem = "unknown"
+	for attempt = 1, loadAttempts do
+		local outcome, result = tryLoad(store, key)
+
+		if outcome == "ok" then
+			playerDataCache[userId] = result
+			persistentSessions[userId] = true
+			print(string.format("[DataService] Loaded data for player %d.", userId))
+			runLoadedCallbacks(userId, result)
+			return result
+		end
+
+		lastProblem = if outcome == "locked" then "session locked by another server" else tostring(result)
+		warn(string.format("[DataService] Load attempt %d/%d for player %d failed: %s",
+			attempt, loadAttempts, userId, lastProblem))
+
+		if attempt < loadAttempts then
+			task.wait(loadRetryDelay)
 		end
 	end
 
-	-- If new player or DataStore failed, initialize default
-	local default = Types.getDefaultPlayerData()
-	playerDataCache[userId] = default
-	print(string.format("[DataService] Initialized default data for player %d.", userId))
-	return default
+	if RunService:IsStudio() then
+		warn(string.format("[DataService] Studio fallback: player %d gets default data that will NOT be saved.", userId))
+		local data = Types.getDefaultPlayerData()
+		playerDataCache[userId] = data
+		persistentSessions[userId] = nil
+		runLoadedCallbacks(userId, data)
+		return data
+	end
+
+	warn(string.format("[DataService] Giving up loading player %d: %s", userId, lastProblem))
+	return nil
 end
 
---- Saves player data from cache into DataStore with retry logic.
-function DataService.savePlayerData(userId: number): boolean
+-------------------------------------------------------------------------
+-- PERSISTENCE — SAVE
+-------------------------------------------------------------------------
+
+--- Saves a player's cached data. If releaseSession is true, the session lock is cleared
+-- so another server can load the player immediately (use on leave / shutdown).
+-- Returns false if nothing was saved (not loaded from the store, lock lost, or DataStore error).
+function DataService.savePlayerData(userId: number, releaseSession: boolean?): boolean
+	-- Wait for any save already running for this player
+	while savingInProgress[userId] do
+		task.wait()
+	end
+
 	local data = playerDataCache[userId]
-	if not data then return false end
+	if not data or not persistentSessions[userId] then
+		return false
+	end
 
 	local store = getStore()
 	if not store then return false end
 
+	savingInProgress[userId] = true
+
 	local key = KEY_PREFIX .. tostring(userId)
-	local attempts = 0
+	local lockLost = false
 	local success = false
 	local err: any = nil
 
-	while attempts < MAX_RETRIES and not success do
-		attempts += 1
+	for attempt = 1, SAVE_ATTEMPTS do
+		lockLost = false
 		success, err = pcall(function()
-			store:SetAsync(key, data)
+			store:UpdateAsync(key, function(record: any)
+				local _, session = unpackRecord(record)
+				if session and not isOwnSession(session) and isSessionActive(session) then
+					lockLost = true
+					return nil -- another server took over; never overwrite its data
+				end
+
+				return {
+					Version = RECORD_VERSION,
+					Data = data,
+					Session = if releaseSession
+						then nil
+						else { JobId = getJobId(), PlaceId = game.PlaceId, Time = os.time() },
+				}
+			end)
 		end)
-		if not success and attempts < MAX_RETRIES then
+
+		if success or lockLost then
+			break
+		end
+		if attempt < SAVE_ATTEMPTS then
 			task.wait(1)
 		end
 	end
 
-	if success then
-		print(string.format("[DataService] Successfully saved data for player %d.", userId))
-		return true
-	else
-		warn(string.format("[DataService] Failed to save data for player %d after %d attempts: %s",
-			userId, attempts, tostring(err)))
+	savingInProgress[userId] = nil
+
+	if lockLost then
+		warn(string.format("[DataService] Player %d is locked by another server; this server will stop saving them.", userId))
+		persistentSessions[userId] = nil
 		return false
 	end
+
+	if not success then
+		warn(string.format("[DataService] Failed to save player %d after %d attempts: %s",
+			userId, SAVE_ATTEMPTS, tostring(err)))
+		return false
+	end
+
+	if releaseSession then
+		-- Lock released: this server must not save this session again.
+		persistentSessions[userId] = nil
+	end
+	return true
 end
 
---- Saves data for all currently active players in cache.
-function DataService.saveAllPlayers()
-	print("[DataService] Saving data for all connected players...")
+--- Saves every cached player in parallel and waits for all saves to finish.
+function DataService.saveAllPlayers(releaseSessions: boolean?)
+	local pending = 0
 	for userId, _ in playerDataCache do
-		DataService.savePlayerData(userId)
+		pending += 1
+		task.spawn(function()
+			DataService.savePlayerData(userId, releaseSessions)
+			pending -= 1
+		end)
+	end
+	while pending > 0 do
+		task.wait()
 	end
 end
 
@@ -233,17 +427,14 @@ end
 -------------------------------------------------------------------------
 
 function DataService.init()
-	-- Start periodic auto-save loop only in real gameplay (not unit tests)
-	if RunService:IsServer() and not RunService:IsStudio() then
-		task.spawn(function()
-			while true do
-				task.wait(AUTO_SAVE_INTERVAL)
-				DataService.saveAllPlayers()
-			end
-		end)
-	end
+	task.spawn(function()
+		while true do
+			task.wait(AUTO_SAVE_INTERVAL)
+			DataService.saveAllPlayers(false)
+		end
+	end)
 
-	print("[DataService] Initialized with DataStore persistence.")
+	print("[DataService] Initialized (UpdateAsync + session lock).")
 end
 
 return DataService

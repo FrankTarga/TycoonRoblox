@@ -2,7 +2,7 @@
 
 **Engine:** Roblox Studio  
 **Programming Language:** Luau  
-**Development Methodology:** Test-Driven Development (TDD) — strict spec-first development  
+**Development Methodology:** Playtest-first, with automated tests only for high-risk logic (see 2.1)
 **Project Type:** Tycoon / Simulation / Collection  
 **Document Purpose:** Persistent development context for AI-assisted implementation.
 
@@ -51,14 +51,21 @@ Do not implement a skeleton completion system, fossil set collection requirement
 
 ---
 
-## 2.1 DEVELOPMENT METHODOLOGY — TEST-DRIVEN DEVELOPMENT (TDD)
+## 2.1 DEVELOPMENT METHODOLOGY — TESTING
 
-**This project strictly follows Test-Driven Development (TDD) across all phases.**
+Automated tests are used only where a bug is expensive and hard to catch by playing:
 
-Rules of TDD in this codebase:
-1. **Spec-first development:** Before implementing any new service or feature, author the `.spec.lua` unit test file and CLI simulation tests defining all expected behaviors, validations, error conditions, and state transitions.
-2. **Authoritative verification:** Run tests before and after code changes. Never consider a phase complete without 100% passing tests (`tests/run_tests.py` and `TestRunner.server.lua`).
-3. **No untested code or claims:** Every service logic must be covered by automated tests. All commits must include their respective test suites.
+- Persistence (DataService: load/save, session lock, migration).
+- Inventory, item consumption and duplication risks.
+- Pure calculations (rarity rolls, passive income, XP/levels).
+
+Automated tests are the `.spec.lua` files in `src/shared/Tests`, run in Roblox Studio by `TestRunner.server.lua` (output in the Studio console). They run against the real Luau services.
+
+Everything else (UI, prompts, carrying visuals, the gameplay loop) is verified by playtesting in Studio, including with 2 players (Test → Clients and Servers), using the MVP loop in section 27 as the checklist.
+
+Rules:
+1. Never write tests that re-implement game logic in another language; a test must exercise the real Luau code.
+2. Never claim something is tested unless the tests were actually run, or the feature was actually played in Studio. Say which.
 
 ---
 
@@ -806,10 +813,8 @@ Do not skip phases without a clear technical reason.
 
 These rules must be followed throughout the project.
 
-### Development Methodology — Strict TDD:
-1. **Spec-first development:** Before implementing service logic, write the test specification (`.spec.lua`) and CLI test cases defining all edge cases, validations, state transitions, and business rules.
-2. **Authoritative verification:** Run tests to verify failure/coverage, implement the system, and re-run all test suites (`run_tests.py` and `TestRunner.server.lua`) to achieve 100% success.
-3. **No untested assertions:** Never claim a system is tested without running automated tests.
+### Testing:
+Follow section 2.1. Add or update `.spec.lua` tests when touching persistence, inventory/duplication or economy math. For everything else, give the user clear steps to verify it in Studio.
 
 ### Before implementing a phase:
 
@@ -850,7 +855,22 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 
 ## 30. CURRENT PROJECT STATUS
 
-**Development stage:** Phase 10 — Expansion and Polish (All 10 Phases Completed).
+**Development stage:** Foundation fixes. Code exists for all 10 phases, but it has NOT been verified by playtesting and has known structural gaps (see "Known gaps" below).
+
+**Known gaps (as of 2026-12-08):**
+- **No per-player plots.** `PlotService` is still a stub. There is ONE DNA Extractor, ONE Incubator and ONE cage in the world, shared by every player on the server; machine/cage state is per-player, so two players' cage visuals overlap. Implementing plots is the next priority.
+- **Not playtested.** No evidence the full MVP loop (section 27) has been played end-to-end in Studio, nor with 2 players.
+- **Spec tests not confirmed.** The `.spec.lua` suite has not been confirmed passing in Studio after the persistence rewrite.
+- The earlier `tests/run_tests.py` (a Python re-implementation that never ran Luau code) and `tests/verify_syntax.py` were removed; their "65 tests passing" claims were not real coverage.
+
+**Persistence rewrite (2026-12-08):**
+- `DataService` uses `UpdateAsync` only, with a session lock (JobId + timestamp, stale after 600s, auto-save every 120s refreshes it). Record format v2 `{ Version, Data, Session }`; legacy plain records are migrated on load.
+- A failed load returns nil and the player is kicked instead of receiving default data that would overwrite their save (Studio falls back to an unsaved default session). Only sessions loaded from the DataStore are saved. Leave and shutdown release the lock.
+- Cage assignments store the full dinosaur item (`CageData.DinosaurItem`); leaving no longer wipes cages.
+- DNA Extractor and Incubator state live in `PlayerData.MachineStates` and resume (or finish) on rejoin using `StartTime` + `ProcessingTime`.
+- Services hook `DataService.onPlayerDataLoaded` to restore runtime state (timers, cage visuals).
+
+**Phase history (code written; see Known gaps for what is unverified):**
 
 **Completed phases:**
 - **Phase 1 — Project Structure:** Folder architecture, shared configurations (Rarities, Fossils, Dinosaurs, Zones, Economy, Machines, Equipment), shared modules (Types, ItemUtils, Remotes), server bootstrap (`Main.server.lua`), client bootstrap (`Main.client.lua`), and service stubs.
@@ -875,7 +895,7 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
   - Authoritative Progression Service (`ProgressionService.lua`): handles tool store purchases (`Iron Shovel`, `Golden Shovel`, `Fine Brush`, `Diamond Brush`), validates level requirements and funds, manages equipping, zone unlock progression (`Desert Canyon`), plot expansion scaling, additional cage purchases, and fossil selling for cash.
 - **Phase 9 — Persistence (TDD):**
   - Unit test specifications (`Persistence.spec.lua` and CLI test simulation suite in `tests/run_tests.py`).
-  - Authoritative DataService upgraded with DataStoreService persistence: safe `GetAsync` and `SetAsync` calls wrapped in `pcall` with retry logic, automatic schema migration and fallback handling for legacy/missing keys, auto-save loop (every 300s), auto-save on `PlayerRemoving`, server shutdown handling on `BindToClose`, and mock injection for offline tests.
+  - Original DataService (GetAsync/SetAsync, no session lock). Replaced on 2026-12-08 — see "Persistence rewrite" above.
 - **Phase 10 — Expansion and Polish (TDD):**
   - Unit test specifications (`Expansion.spec.lua` and CLI test simulation suite in `tests/run_tests.py`).
   - Expanded dinosaur species: `Tyrannosaurus Rex`, `Velociraptor`, `Triceratops`, `Spinosaurus` across Common, Uncommon, Rare, and Epic rarities.
@@ -986,7 +1006,7 @@ Workspace/
 ```
 
 **Implemented systems:**
-1. **DataService:** Central session cache with DataStoreService persistence, automatic schema validation and migration, retry logic, and mock injection.
+1. **DataService:** Central session cache; UpdateAsync persistence with session lock, schema migration, retries, kick on failed load, `onPlayerDataLoaded` hook, mock injection for tests.
 2. **InventoryService:** Authoritative inventory manipulation (`addItem`, `removeItem`, `getInventory`, `getItem`, `hasItem`), broadcasting updates to clients via `InventoryUpdated`.
 3. **DiggingService:** Authoritative excavation handling (distance, zone unlock, shovel speed/luck, cooldowns, weighted rolls, XP awards, auto-provisioned dig spot).
 4. **CarryingService:** Authoritative carrying and placement management (hand attachment, ownership checks, decoupled inventory retention, placement validation).
@@ -996,9 +1016,9 @@ Workspace/
 8. **CageService:** Authoritative dinosaur cage management and passive income system (placement validation, dinosaur consumption, passive income generation, income capping, authoritative collection into money balance, dinosaur retrieval, auto-provisioned cage).
 9. **ProgressionService:** Authoritative economy store, equipment purchasing and equipping, zone unlocks, plot expansions, cage purchases, and fossil selling.
 10. **Client Controllers:** `ExcavationController`, `CarryController`, `InventoryController`, `CleaningController`, `MachineController`, `CageController`, `HUDController`.
-11. **TDD Test Suite:** Automated unit tests covering all 10 phases (65 tests), executable both in-game via `TestRunner.server.lua` and offline via `tests/run_tests.py`.
+11. **Spec tests:** `.spec.lua` suites in `src/shared/Tests`, run in Studio by `TestRunner.server.lua`. Not yet confirmed passing after the persistence rewrite.
 
-**Game Status:** MVP & Full 10-Phase Scope Complete and Tested. Ready for player testing and building custom 3D mesh assets.
+**Game Status:** Code for all phases exists but is not playtested. Next: run the spec tests in Studio, playtest the MVP loop, then implement per-player plots (PlotService).
 
 ---
 

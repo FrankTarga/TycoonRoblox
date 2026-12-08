@@ -45,10 +45,6 @@ local DEFAULT_CAGE_ID = "CAGE_1"
 local MAX_INTERACTION_DISTANCE = 16
 local CAGE_TAG = "DinosaurCage"
 
--- In-memory cache of stored dinosaur items in cages (for accurate retrieval)
--- UserId -> { [CageID]: Types.ItemData }
-local storedDinosaurItems: { [number]: { [string]: Types.ItemData } } = {}
-
 -- In-memory spawned visual models for dinosaurs inside cages
 -- UserId -> { [CageID]: Model }
 local cageVisualModels: { [number]: { [string]: Model } } = {}
@@ -203,21 +199,24 @@ function CageService.getCageData(userId: number, cageId: string): Types.CageData
 	return getOrCreateCageData(userId, cageId)
 end
 
---- Resets all cage data and visuals for a player.
+--- Destroys a player's cage visuals only. Saved cage data is untouched.
+local function clearPlayerVisuals(userId: number)
+	if cageVisualModels[userId] then
+		for _, m in cageVisualModels[userId] do
+			m:Destroy()
+		end
+		cageVisualModels[userId] = nil
+	end
+end
+
+--- TEST HELPER: wipes all cage data AND visuals for a player.
+-- Never call this from gameplay code (it deletes caged dinosaurs from the save).
 function CageService.resetPlayerCages(userId: number)
 	local data = DataService.getPlayerData(userId)
 	if data then
 		data.CageAssignments = {}
 	end
-	if storedDinosaurItems[userId] then
-		storedDinosaurItems[userId] = {}
-	end
-	if cageVisualModels[userId] then
-		for _, m in cageVisualModels[userId] do
-			m:Destroy()
-		end
-		cageVisualModels[userId] = {}
-	end
+	clearPlayerVisuals(userId)
 end
 
 --- Calculates current pending income for a given cage.
@@ -304,14 +303,9 @@ function CageService.placeDinosaur(userId: number, cageId: string, cageInstance:
 	-- 7. Assign dinosaur to cage
 	cage.DinosaurID = consumed.DinosaurID
 	cage.DinosaurItemUID = consumed.ItemUID
+	cage.DinosaurItem = consumed -- persisted with PlayerData
 	cage.AccumulatedIncome = 0
 	cage.LastCollectionTime = os.time()
-
-	-- Store full item data for accurate retrieval
-	if not storedDinosaurItems[userId] then
-		storedDinosaurItems[userId] = {}
-	end
-	storedDinosaurItems[userId][cageId] = consumed
 
 	-- 8. Award XP
 	local data = DataService.getPlayerData(userId)
@@ -395,11 +389,10 @@ function CageService.retrieveDinosaur(userId: number, cageId: string, cageInstan
 
 	-- 2. Retrieve or reconstruct the dinosaur item
 	local dinoItem: Types.ItemData? = nil
-	if storedDinosaurItems[userId] and storedDinosaurItems[userId][cageId] then
-		dinoItem = storedDinosaurItems[userId][cageId]
-		storedDinosaurItems[userId][cageId] = nil
+	if cage.DinosaurItem then
+		dinoItem = cage.DinosaurItem
 	else
-		-- Fallback reconstruction from DinosaurID
+		-- Fallback for saves made before DinosaurItem was stored
 		dinoItem = {
 			ItemUID = cage.DinosaurItemUID or ItemUtils.generateUID(),
 			ItemType = "Dinosaur",
@@ -420,6 +413,7 @@ function CageService.retrieveDinosaur(userId: number, cageId: string, cageInstan
 	-- 4. Clear cage assignment
 	cage.DinosaurID = nil
 	cage.DinosaurItemUID = nil
+	cage.DinosaurItem = nil
 	cage.AccumulatedIncome = 0
 	cage.LastCollectionTime = os.time()
 
@@ -473,6 +467,16 @@ local function attachPromptsToCage(cage: Instance)
 		retrievePrompt.RequiresLineOfSight = false
 		retrievePrompt.Parent = basePart
 	end
+end
+
+--- Finds the world cage whose CageID attribute matches.
+local function findCageInstance(cageId: string): Instance?
+	for _, c in CollectionService:GetTagged(CAGE_TAG) do
+		if c:GetAttribute("CageID") == cageId then
+			return c
+		end
+	end
+	return nil
 end
 
 local function setupDefaultCages()
@@ -549,8 +553,28 @@ function CageService.init()
 
 	setupDefaultCages()
 
+	-- Rebuild cage visuals from saved data when a player's data finishes loading.
+	DataService.onPlayerDataLoaded(function(userId: number, data: Types.PlayerData)
+		for cageId, cage in data.CageAssignments do
+			if cage.DinosaurID then
+				local dino: Types.ItemData = cage.DinosaurItem or {
+					ItemUID = cage.DinosaurItemUID or "",
+					ItemType = "Dinosaur",
+					ConfigID = cage.DinosaurID,
+					DinosaurID = cage.DinosaurID,
+					Rarity = "Common",
+					Quality = 80,
+					IsCleaned = false,
+					ObtainedAt = os.time(),
+				}
+				spawnCageVisual(userId, cageId, dino, findCageInstance(cageId))
+			end
+		end
+	end)
+
+	-- On leave, only remove visuals. The cage data stays in PlayerData and is saved.
 	Players.PlayerRemoving:Connect(function(player)
-		CageService.resetPlayerCages(player.UserId)
+		clearPlayerVisuals(player.UserId)
 	end)
 
 	print("[CageService] Initialized.")

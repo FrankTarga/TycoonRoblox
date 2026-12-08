@@ -46,20 +46,11 @@ local MACHINE_ID = "DNA_EXTRACTOR"
 local MAX_INTERACTION_DISTANCE = 16
 local MACHINE_TAG = "DNAExtractor"
 
-export type ExtractorState = {
-	State: string,            -- Idle | Processing | OutputReady
-	InputItemUID: string?,
-	InputDinosaurID: string?,
-	InputRarity: string?,
-	InputQuality: number?,
-	StartTime: number?,
-	PendingDNAItem: Types.ItemData?, -- Available for collection when OutputReady
-}
+-- Machine state lives in PlayerData.MachineStates[MACHINE_ID] so it is saved
+-- and restored on rejoin (StartTime uses os.time(), valid across servers).
+export type ExtractorState = Types.MachineStateData
 
--- Per-player machine states: UserId → ExtractorState
-local machineStates: { [number]: ExtractorState } = {}
-
--- Active processing tasks: UserId → thread
+-- Active processing timers (runtime only): UserId → thread
 local processingTasks: { [number]: thread } = {}
 
 -------------------------------------------------------------------------
@@ -67,22 +58,35 @@ local processingTasks: { [number]: thread } = {}
 -------------------------------------------------------------------------
 
 local function getDefaultState(): ExtractorState
-	return {
-		State = MachineConfig.States.Idle,
-		InputItemUID = nil,
-		InputDinosaurID = nil,
-		InputRarity = nil,
-		InputQuality = nil,
-		StartTime = nil,
-		PendingDNAItem = nil,
-	}
+	return { State = MachineConfig.States.Idle }
 end
 
+--- Returns the player's persisted machine state (a detached default if data isn't loaded).
 local function getState(userId: number): ExtractorState
-	if not machineStates[userId] then
-		machineStates[userId] = getDefaultState()
+	local data = DataService and DataService.getPlayerData(userId)
+	if not data then
+		return getDefaultState()
 	end
-	return machineStates[userId]
+	local state = data.MachineStates[MACHINE_ID]
+	if not state then
+		state = getDefaultState()
+		data.MachineStates[MACHINE_ID] = state
+	end
+	return state
+end
+
+local function setState(userId: number, state: ExtractorState)
+	local data = DataService and DataService.getPlayerData(userId)
+	if data then
+		data.MachineStates[MACHINE_ID] = state
+	end
+end
+
+local function cancelTimer(userId: number)
+	if processingTasks[userId] then
+		task.cancel(processingTasks[userId])
+		processingTasks[userId] = nil
+	end
 end
 
 local function fireStateUpdate(userId: number)
@@ -97,8 +101,8 @@ local function fireStateUpdate(userId: number)
 		InputDinosaurID = state.InputDinosaurID,
 		InputRarity = state.InputRarity,
 		StartTime = state.StartTime,
-		ProcessingTime = MachineConfig.Machines[MACHINE_ID].BaseProcessingTime,
-		HasOutput = state.PendingDNAItem ~= nil,
+		ProcessingTime = state.ProcessingTime or MachineConfig.Machines[MACHINE_ID].BaseProcessingTime,
+		HasOutput = state.PendingOutputItem ~= nil,
 	})
 end
 
@@ -145,45 +149,65 @@ function DNAExtractorService.getMachineState(userId: number): ExtractorState
 	return getState(userId)
 end
 
---- Resets a player's machine to Idle — used in tests and on player leave.
+--- (TEST HELPER) Wipes the machine back to Idle, discarding anything inside it.
 function DNAExtractorService.resetMachine(userId: number)
-	-- Cancel any in-flight processing task
-	if processingTasks[userId] then
-		task.cancel(processingTasks[userId])
-		processingTasks[userId] = nil
-	end
-	machineStates[userId] = getDefaultState()
+	cancelTimer(userId)
+	setState(userId, getDefaultState())
 end
 
---- TEST HOOK: Forces the machine directly into OutputReady, bypassing the timer.
--- Only called in unit tests or by the test runner; never called by gameplay code.
-function DNAExtractorService.forceCompleteProcessing(userId: number)
+--- Moves a Processing machine to OutputReady, building the DNA from the saved input.
+local function finishProcessing(userId: number)
+	cancelTimer(userId)
+
 	local state = getState(userId)
 	if state.State ~= MachineConfig.States.Processing then return end
 
-	-- Cancel running task
-	if processingTasks[userId] then
-		task.cancel(processingTasks[userId])
-		processingTasks[userId] = nil
-	end
-
-	-- Build the DNA item that would have been produced
 	local dnaItem = ItemUtils.createDNAItem({
-		ItemUID = state.InputItemUID or "FORCE_TEST",
+		ItemUID = state.InputItemUID or ItemUtils.generateUID(),
 		ItemType = "Fossil",
-		ConfigID = "TREX_TOOTH",
+		ConfigID = "",
 		DinosaurID = state.InputDinosaurID or "TREX",
 		Rarity = state.InputRarity or "Common",
 		Quality = state.InputQuality or 80,
 		IsCleaned = true,
 		ObtainedAt = os.time(),
 	})
+	if not dnaItem then
+		-- Keep the machine Processing so the input is not silently destroyed.
+		warn("[DNAExtractorService] Failed to create DNA item for player", userId)
+		return
+	end
 
 	state.State = MachineConfig.States.OutputReady
-	state.PendingDNAItem = dnaItem
+	state.PendingOutputItem = dnaItem
 	state.StartTime = nil
 
 	fireStateUpdate(userId)
+	print(string.format("[DNAExtractorService] Player %d extraction complete — DNA ready for collection!", userId))
+end
+
+--- Starts (or resumes) the completion timer for a Processing machine.
+local function scheduleCompletion(userId: number)
+	cancelTimer(userId)
+	local state = getState(userId)
+	if state.State ~= MachineConfig.States.Processing then return end
+
+	local duration = state.ProcessingTime or MachineConfig.Machines[MACHINE_ID].BaseProcessingTime
+	local remaining = (state.StartTime or os.time()) + duration - os.time()
+
+	if remaining <= 0 then
+		finishProcessing(userId)
+	else
+		processingTasks[userId] = task.delay(remaining, function()
+			processingTasks[userId] = nil
+			finishProcessing(userId)
+		end)
+	end
+end
+
+--- TEST HOOK: Forces the machine directly into OutputReady, bypassing the timer.
+function DNAExtractorService.forceCompleteProcessing(userId: number)
+	finishProcessing(userId)
 end
 
 -------------------------------------------------------------------------
@@ -210,7 +234,10 @@ function DNAExtractorService.insertItem(userId: number, machine: Instance?): (bo
 		return false, "DNA Extractor only accepts cleaned fossils"
 	end
 
-	-- 3. Validate machine is Idle
+	-- 3. Validate machine is Idle (and that player data is loaded)
+	if not DataService.getPlayerData(userId) then
+		return false, "Player data not loaded"
+	end
 	local state = getState(userId)
 	if state.State ~= MachineConfig.States.Idle then
 		return false, "Machine is not Idle"
@@ -250,7 +277,8 @@ function DNAExtractorService.insertItem(userId: number, machine: Instance?): (bo
 	state.InputRarity = consumed.Rarity
 	state.InputQuality = consumed.Quality
 	state.StartTime = os.time()
-	state.PendingDNAItem = nil
+	state.ProcessingTime = processingTime
+	state.PendingOutputItem = nil
 
 	fireStateUpdate(userId)
 
@@ -258,32 +286,7 @@ function DNAExtractorService.insertItem(userId: number, machine: Instance?): (bo
 		userId, consumed.DinosaurID, consumed.Rarity, processingTime))
 
 	-- 7. Schedule completion after processing time
-	processingTasks[userId] = task.delay(processingTime, function()
-		processingTasks[userId] = nil
-
-		-- Build the pending DNA item
-		local dnaItem = ItemUtils.createDNAItem(consumed)
-		if not dnaItem then
-			warn("[DNAExtractorService] Failed to create DNA item for player", userId)
-			machineStates[userId] = getDefaultState()
-			fireStateUpdate(userId)
-			return
-		end
-
-		local currentState = getState(userId)
-		if currentState.State ~= MachineConfig.States.Processing then
-			-- Machine was reset while processing (player left, etc.) — abort
-			return
-		end
-
-		currentState.State = MachineConfig.States.OutputReady
-		currentState.PendingDNAItem = dnaItem
-		currentState.StartTime = nil
-
-		fireStateUpdate(userId)
-
-		print(string.format("[DNAExtractorService] Player %d extraction complete — DNA ready for collection!", userId))
-	end)
+	scheduleCompletion(userId)
 
 	return true, "Processing started"
 end
@@ -293,7 +296,7 @@ end
 function DNAExtractorService.collectDNA(userId: number, machine: Instance?): (boolean, any)
 	local state = getState(userId)
 
-	if state.State ~= MachineConfig.States.OutputReady or not state.PendingDNAItem then
+	if state.State ~= MachineConfig.States.OutputReady or not state.PendingOutputItem then
 		return false, "No DNA available to collect"
 	end
 
@@ -316,7 +319,7 @@ function DNAExtractorService.collectDNA(userId: number, machine: Instance?): (bo
 	end
 
 	-- Extract the pending DNA
-	local dnaItem = state.PendingDNAItem :: Types.ItemData
+	local dnaItem = state.PendingOutputItem :: Types.ItemData
 
 	-- Add to player inventory
 	local added = InventoryService.addItem(userId, dnaItem)
@@ -331,7 +334,7 @@ function DNAExtractorService.collectDNA(userId: number, machine: Instance?): (bo
 	end
 
 	-- Reset machine to Idle
-	machineStates[userId] = getDefaultState()
+	setState(userId, getDefaultState())
 	fireStateUpdate(userId)
 
 	print(string.format("[DNAExtractorService] Player %d collected %s DNA (UID: %s)",
@@ -462,9 +465,18 @@ function DNAExtractorService.init()
 
 	setupDefaultMachine()
 
-	-- Clean up on player leave
+	-- Resume an in-progress extraction after the player rejoins.
+	DataService.onPlayerDataLoaded(function(userId: number)
+		local state = getState(userId)
+		if state.State == MachineConfig.States.Processing then
+			scheduleCompletion(userId)
+		end
+		fireStateUpdate(userId)
+	end)
+
+	-- On leave, stop the timer only. The saved state keeps the fossil/DNA safe.
 	Players.PlayerRemoving:Connect(function(player)
-		DNAExtractorService.resetMachine(player.UserId)
+		cancelTimer(player.UserId)
 	end)
 
 	print("[DNAExtractorService] Initialized.")

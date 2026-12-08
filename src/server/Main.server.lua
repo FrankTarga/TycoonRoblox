@@ -80,8 +80,21 @@ print("[Server] Services initialized.")
 local function onPlayerAdded(player: Player)
 	print("[Server] Player joined:", player.Name, "(", player.UserId, ")")
 
-	-- Load player session data from DataStore (migrated & validated)
+	-- Load player session data from DataStore (session-locked, migrated & validated)
 	local data = DataService.loadPlayerData(player.UserId)
+
+	if not data then
+		-- Never let a player in with blank data that could overwrite their real save.
+		player:Kick("We couldn't load your saved progress. Please rejoin in a moment.")
+		return
+	end
+
+	-- Player left while their data was loading: release the lock right away.
+	if player.Parent ~= Players then
+		DataService.savePlayerData(player.UserId, true)
+		DataService.removePlayerData(player.UserId)
+		return
+	end
 
 	-- Send initial data to client
 	local playerDataLoaded = remoteEventsFolder:FindFirstChild("PlayerDataLoaded")
@@ -95,8 +108,9 @@ end
 local function onPlayerRemoving(player: Player)
 	print("[Server] Player leaving:", player.Name, "(", player.UserId, ")")
 
-	-- Save player progression on disconnect
-	DataService.savePlayerData(player.UserId)
+	-- Save progression and release the session lock. Services keep all persistent
+	-- state (cages, machines) inside PlayerData, so nothing needs to be flushed first.
+	DataService.savePlayerData(player.UserId, true)
 	DataService.removePlayerData(player.UserId)
 
 	print("[Server] Player data saved & cleaned up:", player.Name)
@@ -132,7 +146,7 @@ end
 -------------------------------------------------------------------------
 game:BindToClose(function()
 	print("[Server] Server shutting down — saving all player data...")
-	DataService.saveAllPlayers()
+	DataService.saveAllPlayers(true)
 	print("[Server] Shutdown complete.")
 end)
 

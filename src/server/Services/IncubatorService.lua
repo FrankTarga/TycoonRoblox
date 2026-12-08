@@ -46,19 +46,11 @@ local MACHINE_ID = "INCUBATOR"
 local MAX_INTERACTION_DISTANCE = 16
 local MACHINE_TAG = "Incubator"
 
-export type IncubatorState = {
-	State: string,            -- Idle | Processing
-	InputItemUID: string?,
-	InputDinosaurID: string?,
-	InputRarity: string?,
-	InputQuality: number?,
-	StartTime: number?,
-}
+-- Machine state lives in PlayerData.MachineStates[MACHINE_ID] so it is saved
+-- and restored on rejoin (StartTime uses os.time(), valid across servers).
+export type IncubatorState = Types.MachineStateData
 
--- Per-player machine states: UserId → IncubatorState
-local machineStates: { [number]: IncubatorState } = {}
-
--- Active processing tasks: UserId → thread
+-- Active processing timers (runtime only): UserId → thread
 local processingTasks: { [number]: thread } = {}
 
 -------------------------------------------------------------------------
@@ -66,21 +58,35 @@ local processingTasks: { [number]: thread } = {}
 -------------------------------------------------------------------------
 
 local function getDefaultState(): IncubatorState
-	return {
-		State = MachineConfig.States.Idle,
-		InputItemUID = nil,
-		InputDinosaurID = nil,
-		InputRarity = nil,
-		InputQuality = nil,
-		StartTime = nil,
-	}
+	return { State = MachineConfig.States.Idle }
 end
 
+--- Returns the player's persisted machine state (a detached default if data isn't loaded).
 local function getState(userId: number): IncubatorState
-	if not machineStates[userId] then
-		machineStates[userId] = getDefaultState()
+	local data = DataService and DataService.getPlayerData(userId)
+	if not data then
+		return getDefaultState()
 	end
-	return machineStates[userId]
+	local state = data.MachineStates[MACHINE_ID]
+	if not state then
+		state = getDefaultState()
+		data.MachineStates[MACHINE_ID] = state
+	end
+	return state
+end
+
+local function setState(userId: number, state: IncubatorState)
+	local data = DataService and DataService.getPlayerData(userId)
+	if data then
+		data.MachineStates[MACHINE_ID] = state
+	end
+end
+
+local function cancelTimer(userId: number)
+	if processingTasks[userId] then
+		task.cancel(processingTasks[userId])
+		processingTasks[userId] = nil
+	end
 end
 
 local function fireStateUpdate(userId: number, completedDino: Types.ItemData?)
@@ -95,7 +101,7 @@ local function fireStateUpdate(userId: number, completedDino: Types.ItemData?)
 		InputDinosaurID = state.InputDinosaurID,
 		InputRarity = state.InputRarity,
 		StartTime = state.StartTime,
-		ProcessingTime = MachineConfig.Machines[MACHINE_ID].BaseProcessingTime,
+		ProcessingTime = state.ProcessingTime or MachineConfig.Machines[MACHINE_ID].BaseProcessingTime,
 		HasOutput = false,
 		CompletedDinosaurID = if completedDino then completedDino.DinosaurID else nil,
 		CompletedDinosaurName = if completedDino then ItemUtils.getDisplayName(completedDino) else nil,
@@ -145,13 +151,10 @@ function IncubatorService.getMachineState(userId: number): IncubatorState
 	return getState(userId)
 end
 
---- Resets a player's machine to Idle — used in tests and on player leave.
+--- (TEST HELPER) Wipes the machine back to Idle, discarding anything inside it.
 function IncubatorService.resetMachine(userId: number)
-	if processingTasks[userId] then
-		task.cancel(processingTasks[userId])
-		processingTasks[userId] = nil
-	end
-	machineStates[userId] = getDefaultState()
+	cancelTimer(userId)
+	setState(userId, getDefaultState())
 end
 
 --- Completes processing: creates the dinosaur, adds it to inventory, awards XP, and resets to Idle.
@@ -162,10 +165,7 @@ function IncubatorService.completeProcessing(userId: number): (boolean, any)
 	end
 
 	-- Cancel any scheduled task
-	if processingTasks[userId] then
-		task.cancel(processingTasks[userId])
-		processingTasks[userId] = nil
-	end
+	cancelTimer(userId)
 
 	-- Build DNA representation to generate dinosaur
 	local dnaProxy: Types.ItemData = {
@@ -181,9 +181,8 @@ function IncubatorService.completeProcessing(userId: number): (boolean, any)
 
 	local dinoItem = ItemUtils.createDinosaurItem(dnaProxy)
 	if not dinoItem then
+		-- Keep the machine Processing so the DNA is not silently destroyed.
 		warn("[IncubatorService] Failed to create Dinosaur item for player", userId)
-		machineStates[userId] = getDefaultState()
-		fireStateUpdate(userId)
 		return false, "Failed to create dinosaur item"
 	end
 
@@ -201,13 +200,32 @@ function IncubatorService.completeProcessing(userId: number): (boolean, any)
 	end
 
 	-- Reset machine to Idle
-	machineStates[userId] = getDefaultState()
+	setState(userId, getDefaultState())
 	fireStateUpdate(userId, dinoItem)
 
 	print(string.format("[IncubatorService] Player %d successfully incubated %s (%s, UID: %s)",
 		userId, dinoItem.DinosaurID, dinoItem.Rarity, dinoItem.ItemUID))
 
 	return true, dinoItem
+end
+
+--- Starts (or resumes) the completion timer for a Processing incubator.
+local function scheduleCompletion(userId: number)
+	cancelTimer(userId)
+	local state = getState(userId)
+	if state.State ~= MachineConfig.States.Processing then return end
+
+	local duration = state.ProcessingTime or MachineConfig.Machines[MACHINE_ID].BaseProcessingTime
+	local remaining = (state.StartTime or os.time()) + duration - os.time()
+
+	if remaining <= 0 then
+		IncubatorService.completeProcessing(userId)
+	else
+		processingTasks[userId] = task.delay(remaining, function()
+			processingTasks[userId] = nil
+			IncubatorService.completeProcessing(userId)
+		end)
+	end
 end
 
 --- TEST HOOK: Forces incubation to complete immediately, bypassing the timer.
@@ -241,7 +259,10 @@ function IncubatorService.insertItem(userId: number, machine: Instance?): (boole
 		return false, "Incubator only accepts DNA items"
 	end
 
-	-- 3. Validate machine is Idle
+	-- 3. Validate machine is Idle (and that player data is loaded)
+	if not DataService.getPlayerData(userId) then
+		return false, "Player data not loaded"
+	end
 	local state = getState(userId)
 	if state.State ~= MachineConfig.States.Idle then
 		return false, "Machine is not Idle"
@@ -281,6 +302,7 @@ function IncubatorService.insertItem(userId: number, machine: Instance?): (boole
 	state.InputRarity = consumed.Rarity
 	state.InputQuality = consumed.Quality
 	state.StartTime = os.time()
+	state.ProcessingTime = processingTime
 
 	fireStateUpdate(userId)
 
@@ -288,9 +310,7 @@ function IncubatorService.insertItem(userId: number, machine: Instance?): (boole
 		userId, consumed.DinosaurID, consumed.Rarity, processingTime))
 
 	-- 7. Schedule auto-completion after incubation time
-	processingTasks[userId] = task.delay(processingTime, function()
-		IncubatorService.completeProcessing(userId)
-	end)
+	scheduleCompletion(userId)
 
 	return true, "Processing started"
 end
@@ -392,9 +412,18 @@ function IncubatorService.init()
 
 	setupDefaultMachine()
 
-	-- Clean up on player leave
+	-- Resume (or finish) an in-progress incubation after the player rejoins.
+	DataService.onPlayerDataLoaded(function(userId: number)
+		local state = getState(userId)
+		if state.State == MachineConfig.States.Processing then
+			scheduleCompletion(userId)
+		end
+		fireStateUpdate(userId)
+	end)
+
+	-- On leave, stop the timer only. The saved state keeps the DNA safe.
 	Players.PlayerRemoving:Connect(function(player)
-		IncubatorService.resetMachine(player.UserId)
+		cancelTimer(player.UserId)
 	end)
 
 	print("[IncubatorService] Initialized.")

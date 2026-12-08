@@ -28,6 +28,7 @@ export type CageData = {
 	CageID: string,
 	DinosaurItemUID: string?,  -- nil if cage is empty
 	DinosaurID: string?,       -- nil if cage is empty
+	DinosaurItem: ItemData?,   -- full item, persisted so retrieval keeps rarity/quality
 	AccumulatedIncome: number,
 	LastCollectionTime: number, -- os.time() timestamp
 }
@@ -36,13 +37,14 @@ export type CageData = {
 -- Machine state (for persistence and recovery)
 ----------------------------------------------------------------------
 export type MachineStateData = {
-	MachineID: string,
-	State: string,              -- "Idle" | "Processing" | "OutputReady" | "Completed"
+	State: string,              -- "Idle" | "Processing" | "OutputReady"
 	InputItemUID: string?,      -- UID of item placed in machine
-	InputConfigID: string?,     -- ConfigID of the input item
-	StartTime: number?,         -- os.time() when processing started
-	OutputConfigID: string?,    -- ConfigID of what will be produced
-	OutputDinosaurID: string?,  -- DinosaurID of the output
+	InputDinosaurID: string?,
+	InputRarity: string?,
+	InputQuality: number?,
+	StartTime: number?,         -- os.time() when processing started (survives rejoin)
+	ProcessingTime: number?,    -- seconds, captured at insertion
+	PendingOutputItem: ItemData?, -- output waiting for manual collection
 }
 
 ----------------------------------------------------------------------
