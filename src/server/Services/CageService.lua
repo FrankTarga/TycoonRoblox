@@ -12,6 +12,9 @@
 	  6. Supports dinosaur retrieval back to player inventory.
 	  7. Adds prompts to the cages PlotService builds in each player's plot; only the
 	     plot owner can use them (the CageID is read from the cage, not the client).
+	  8. Collect pad: the round SpawnPad at the front of each plot. When the owner steps
+	     on it, the income of all their cages is collected; a board above it shows the
+	     income waiting.
 ]]
 
 local Players = game:GetService("Players")
@@ -365,6 +368,47 @@ function CageService.collectIncome(userId: number, cageId: string, cageInstance:
 	return true, pending
 end
 
+--- Total income waiting in all of a player's cages.
+function CageService.getTotalPendingIncome(userId: number): number
+	local data = DataService and DataService.getPlayerData(userId)
+	if not data or not data.CageAssignments then return 0 end
+	local total = 0
+	for cageId, cage in data.CageAssignments do
+		if cage.DinosaurID then
+			total += CageService.calculatePendingIncome(userId, cageId)
+		end
+	end
+	return total
+end
+
+--- Collects the income of every cage at once (the plot's collect pad).
+-- Returns the amount collected (0 if there was nothing).
+function CageService.collectAllIncome(userId: number): number
+	local data = DataService and DataService.getPlayerData(userId)
+	if not data or not data.CageAssignments then return 0 end
+
+	local total = 0
+	for cageId, cage in data.CageAssignments do
+		if cage.DinosaurID then
+			local pending = CageService.calculatePendingIncome(userId, cageId)
+			if pending > 0 then
+				total += pending
+				cage.AccumulatedIncome = 0
+				cage.LastCollectionTime = os.time()
+				fireCageUpdate(userId, cage, 0)
+			end
+		end
+	end
+
+	if total > 0 then
+		data.Money += total
+		data.Statistics.TotalMoneyEarned += total
+		fireMoneyUpdate(userId, data)
+		print(string.format("[CageService] Player %d collected $%d from all cages.", userId, total))
+	end
+	return total
+end
+
 --- Retrieves a dinosaur from a cage, returning it to player inventory.
 function CageService.retrieveDinosaur(userId: number, cageId: string, cageInstance: Instance?): (boolean, any)
 	if cageInstance then
@@ -496,6 +540,135 @@ end
 
 -- Cages are built per player by PlotService (CageCount of them in each plot).
 
+-------------------------------------------------------------------------
+-- COLLECT PAD (the round SpawnPad at the front of each plot)
+-- The owner collects the income of all their cages by stepping on it.
+-- A board above it shows how much is waiting.
+-------------------------------------------------------------------------
+
+local PAD_NAME = "SpawnPad"
+local PAD_DEBOUNCE = 1 -- seconds between collections per player
+local PAD_FLASH_COLOR = Color3.fromRGB(255, 210, 70)
+local lastPadTouch: { [number]: number } = {}
+
+--- The face of a part that points up (the pad is a rotated cylinder).
+local function getTopFace(part: BasePart): Enum.NormalId
+	local best, bestY = Enum.NormalId.Top, -math.huge
+	for _, face in Enum.NormalId:GetEnumItems() do
+		local normal = face :: Enum.NormalId
+		local y = part.CFrame:VectorToWorldSpace(Vector3.FromNormalId(normal)).Y
+		if y > bestY then
+			best, bestY = normal, y
+		end
+	end
+	return best
+end
+
+local function flashPad(pad: BasePart)
+	local original = pad:GetAttribute("BaseColor")
+	if typeof(original) ~= "Color3" then
+		original = pad.Color
+		pad:SetAttribute("BaseColor", original)
+	end
+	pad.Color = PAD_FLASH_COLOR
+	task.delay(0.4, function()
+		pad.Color = original :: Color3
+	end)
+end
+
+local function setupCollectPad(plot: Instance)
+	local pad = plot:FindFirstChild(PAD_NAME)
+	if not pad or not pad:IsA("BasePart") then return end
+	if pad:FindFirstChild("IncomeDisplay") then return end
+
+	-- "$" painted on top of the pad
+	local icon = Instance.new("SurfaceGui")
+	icon.Name = "CollectPadIcon"
+	icon.Face = getTopFace(pad)
+	icon.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	icon.PixelsPerStud = 40
+	icon.LightInfluence = 0
+	icon.Parent = pad
+	local symbol = Instance.new("TextLabel")
+	symbol.BackgroundTransparency = 1
+	symbol.Size = UDim2.fromScale(1, 1)
+	symbol.Font = Enum.Font.FredokaOne
+	symbol.TextScaled = true
+	symbol.Text = "$"
+	symbol.TextColor3 = Color3.fromRGB(255, 255, 255)
+	symbol.TextTransparency = 0.25
+	symbol.Parent = icon
+
+	-- Board above the pad with the income waiting
+	local board = Instance.new("BillboardGui")
+	board.Name = "IncomeDisplay"
+	board.Size = UDim2.fromOffset(220, 64)
+	board.StudsOffsetWorldSpace = Vector3.new(0, 4.5, 0)
+	board.MaxDistance = 90
+	board.Enabled = false
+	board.Parent = pad
+
+	local amount = Instance.new("TextLabel")
+	amount.Name = "Amount"
+	amount.BackgroundTransparency = 1
+	amount.Size = UDim2.new(1, 0, 0.62, 0)
+	amount.Font = Enum.Font.FredokaOne
+	amount.TextScaled = true
+	amount.TextColor3 = Color3.fromRGB(110, 235, 120)
+	amount.TextStrokeTransparency = 0.3
+	amount.Text = "$0"
+	amount.Parent = board
+
+	local hint = Instance.new("TextLabel")
+	hint.Name = "Hint"
+	hint.BackgroundTransparency = 1
+	hint.Position = UDim2.fromScale(0, 0.62)
+	hint.Size = UDim2.new(1, 0, 0.38, 0)
+	hint.Font = Enum.Font.GothamBold
+	hint.TextScaled = true
+	hint.TextColor3 = Color3.fromRGB(255, 255, 255)
+	hint.TextStrokeTransparency = 0.4
+	hint.Text = "Step here to collect"
+	hint.Parent = board
+
+	pad.Touched:Connect(function(hit: BasePart)
+		local character = hit:FindFirstAncestorOfClass("Model")
+		local player = if character then Players:GetPlayerFromCharacter(character) else nil
+		if not player or plot:GetAttribute("OwnerUserId") ~= player.UserId then return end
+
+		local now = os.clock()
+		if (lastPadTouch[player.UserId] or 0) + PAD_DEBOUNCE > now then return end
+		lastPadTouch[player.UserId] = now
+
+		if CageService.collectAllIncome(player.UserId) > 0 then
+			flashPad(pad)
+		end
+	end)
+end
+
+--- Updates every plot's board with its owner's waiting income.
+local function refreshIncomeBoards(plots: Instance)
+	for _, plot in plots:GetChildren() do
+		local pad = plot:FindFirstChild(PAD_NAME)
+		local board = if pad then pad:FindFirstChild("IncomeDisplay") :: BillboardGui? else nil
+		if board then
+			local owner = plot:GetAttribute("OwnerUserId")
+			if typeof(owner) == "number" and owner ~= 0 and DataService.getPlayerData(owner) then
+				local total = CageService.getTotalPendingIncome(owner)
+				local amount = board:FindFirstChild("Amount") :: TextLabel?
+				local hint = board:FindFirstChild("Hint") :: TextLabel?
+				if amount then amount.Text = "$" .. total end
+				if hint then
+					hint.Text = if total > 0 then "Step here to collect" else "Dinosaur income appears here"
+				end
+				board.Enabled = true
+			else
+				board.Enabled = false
+			end
+		end
+	end
+end
+
 --- Tells the client why a cage action failed.
 local function fireCageError(player: Player, reason: string?)
 	if cageUpdatedRemote then
@@ -577,7 +750,23 @@ function CageService.init()
 	-- On leave, only remove visuals. The cage data stays in PlayerData and is saved.
 	Players.PlayerRemoving:Connect(function(player)
 		clearPlayerVisuals(player.UserId)
+		lastPadTouch[player.UserId] = nil
 	end)
+
+	-- Collect pads: one per plot, plus a board refreshed every second.
+	local plots = workspace:FindFirstChild("Plots")
+	if plots then
+		for _, plot in plots:GetChildren() do
+			setupCollectPad(plot)
+		end
+		plots.ChildAdded:Connect(setupCollectPad)
+		task.spawn(function()
+			while true do
+				refreshIncomeBoards(plots)
+				task.wait(1)
+			end
+		end)
+	end
 
 	print("[CageService] Initialized.")
 end
