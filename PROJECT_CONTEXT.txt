@@ -899,6 +899,9 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 **Smoother loop (2026-12-08):**
 - `TravelService`: a purple "Dig Site" pad (`DigPortal`) in the front corner of every plot sends the player in front of the Beginner Excavation Site; a "My Plot" pad (`Workspace.TravelPads.PlotPortal`, next to the Beginner site, outside `DigZones` because every child there is a dig spot) sends them onto their own green collect pad, which also collects cage income. Touch pads, 2 s cooldown per player. `PlotService.teleportToOwnPlot` is the shared helper.
 - Auto-equip: when an item is added (dig, DNA collected, dinosaur hatched or retrieved) and the player's hands are empty, `BackpackService` puts it straight in their hands. If they already hold something it just goes to the Backpack. Initial load and respawn syncs never auto-equip.
+- Client `NextStepHighlightController`: while an item is held, outlines (client-only `Highlight`, yellow) where it goes next in the player's own plot: dirty fossil → Cleaning Station, clean fossil → DNA Extractor, DNA → Incubator, dinosaur → every empty cage (a cage is empty when it has no `CageDinosaurVisual_*` child). Refreshes on carry change and every 0.5 s.
+- HUD: money gains show a "+$X" that floats up next to the balance while the balance pulses (replaces the "+$X Earned!" toast).
+- Walk speed 20 (set in `Main.server.lua`: `StarterPlayer.CharacterWalkSpeed` and each new character).
 - Studio: when DataStore access is disabled ("Enable Studio Access to API Services" off), `DataService` skips the remaining load retries and uses the Studio fallback at once (data in ~5 s instead of ~40 s). Live servers never get that error.
 - `src/client/UI/UIKit.lua` (shared window and button style, scales windows to small screens) and `src/client/UI/PlayerState.lua` (client copy of money, level and tools).
 - Fossil Buyer: the shop counter also has a `SellPrompt` (F, "Sell Fossils") and a "WE BUY FOSSILS" board. Client `SellController` lists fossils by price with per-item Sell and "Sell all". `RemoteFunctions.SellFossils({ itemUID })` only works at the shop, skips non-fossils, and puts down a carried fossil before selling it. The old `RequestSellFossil` event was removed.
@@ -1040,6 +1043,7 @@ StarterPlayer/
       PlotController.lua
       CarryHintController.lua
       MachineStatusController.lua
+      NextStepHighlightController.lua
       ShopController.lua
       SellController.lua
     UI/

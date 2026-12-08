@@ -179,6 +179,46 @@ local function updateHUD()
 	end
 end
 
+--- "+$X" that floats up next to the balance and fades, while the balance pulses.
+local function showMoneyGain(amount: number)
+	local label = moneyLabel
+	local gui = screenGui
+	if not label or not gui then return end
+
+	-- Pulse the balance
+	label.TextSize = 26
+	TweenService:Create(label, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		TextSize = 20,
+	}):Play()
+
+	-- Floating gain, placed just right of the balance text (in the HUD ScreenGui's space)
+	local start = label.AbsolutePosition - gui.AbsolutePosition
+	local popup = Instance.new("TextLabel")
+	popup.Name = "MoneyGain"
+	popup.BackgroundTransparency = 1
+	popup.Size = UDim2.fromOffset(140, 28)
+	popup.Position = UDim2.fromOffset(start.X + label.TextBounds.X + 12, start.Y)
+	popup.Font = Enum.Font.FredokaOne
+	popup.TextSize = 24
+	popup.TextXAlignment = Enum.TextXAlignment.Left
+	popup.TextColor3 = Color3.fromRGB(110, 240, 120)
+	popup.TextStrokeColor3 = Color3.fromRGB(10, 40, 15)
+	popup.TextStrokeTransparency = 0.2
+	popup.Text = string.format("+$%d", amount)
+	popup.ZIndex = 10
+	popup.Parent = gui
+
+	local rise = TweenService:Create(popup, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = popup.Position - UDim2.fromOffset(0, 36),
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	})
+	rise.Completed:Connect(function()
+		popup:Destroy()
+	end)
+	rise:Play()
+end
+
 --- Displays an on-screen toast notification.
 function HUDController.notify(text: string, color: Color3?)
 	if not notificationContainer then return end
@@ -248,7 +288,7 @@ function HUDController.init()
 					currentMoney = newMoney
 					updateHUD()
 					if diff > 0 then
-						HUDController.notify(string.format("+$%d Earned!", diff), Color3.fromRGB(90, 230, 110))
+						showMoneyGain(diff)
 					end
 				end
 			end)

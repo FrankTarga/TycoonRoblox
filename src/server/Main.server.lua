@@ -20,6 +20,18 @@ local Types   = require(ReplicatedStorage.Modules.Types)
 
 print("[Server] Dinosaur Fossil Tycoon — initializing...")
 
+-- A little faster than Roblox's default 16, so moving around the plot feels snappier.
+local WALK_SPEED = 20
+game:GetService("StarterPlayer").CharacterWalkSpeed = WALK_SPEED
+Players.PlayerAdded:Connect(function(player: Player)
+	player.CharacterAdded:Connect(function(character: Model)
+		local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
+		if humanoid then
+			humanoid.WalkSpeed = WALK_SPEED
+		end
+	end)
+end)
+
 -------------------------------------------------------------------------
 -- 1. CREATE REMOTE EVENTS & FUNCTIONS
 -------------------------------------------------------------------------
