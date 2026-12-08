@@ -602,16 +602,36 @@ local function setupCollectPad(plot: Instance)
 	-- Board above the pad with the income waiting
 	local board = Instance.new("BillboardGui")
 	board.Name = "IncomeDisplay"
-	board.Size = UDim2.fromOffset(220, 64)
-	board.StudsOffsetWorldSpace = Vector3.new(0, 4.5, 0)
-	board.MaxDistance = 90
+	-- Sized in studs so it reads as a sign sitting right on top of the circle
+	board.Size = UDim2.fromScale(6, 2.2)
+	board.StudsOffsetWorldSpace = Vector3.new(0, 2.5, 0)
+	board.LightInfluence = 0
+	board.MaxDistance = 120
 	board.Enabled = false
 	board.Parent = pad
+
+	-- Dark panel so the text reads over the green circle
+	local panel = Instance.new("Frame")
+	panel.Name = "Panel"
+	panel.Size = UDim2.fromScale(1, 1)
+	panel.BackgroundColor3 = Color3.fromRGB(20, 26, 22)
+	panel.BackgroundTransparency = 0.2
+	panel.BorderSizePixel = 0
+	panel.ZIndex = 0
+	panel.Parent = board
+	local panelCorner = Instance.new("UICorner")
+	panelCorner.CornerRadius = UDim.new(0.2, 0)
+	panelCorner.Parent = panel
+	local panelStroke = Instance.new("UIStroke")
+	panelStroke.Color = Color3.fromRGB(110, 235, 120)
+	panelStroke.Thickness = 2
+	panelStroke.Parent = panel
 
 	local amount = Instance.new("TextLabel")
 	amount.Name = "Amount"
 	amount.BackgroundTransparency = 1
-	amount.Size = UDim2.new(1, 0, 0.62, 0)
+	amount.Position = UDim2.fromScale(0.05, 0.06)
+	amount.Size = UDim2.new(0.9, 0, 0.56, 0)
 	amount.Font = Enum.Font.FredokaOne
 	amount.TextScaled = true
 	amount.TextColor3 = Color3.fromRGB(110, 235, 120)
@@ -622,8 +642,8 @@ local function setupCollectPad(plot: Instance)
 	local hint = Instance.new("TextLabel")
 	hint.Name = "Hint"
 	hint.BackgroundTransparency = 1
-	hint.Position = UDim2.fromScale(0, 0.62)
-	hint.Size = UDim2.new(1, 0, 0.38, 0)
+	hint.Position = UDim2.fromScale(0.05, 0.62)
+	hint.Size = UDim2.new(0.9, 0, 0.28, 0)
 	hint.Font = Enum.Font.GothamBold
 	hint.TextScaled = true
 	hint.TextColor3 = Color3.fromRGB(255, 255, 255)

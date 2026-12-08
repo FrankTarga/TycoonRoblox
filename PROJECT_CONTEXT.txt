@@ -885,7 +885,14 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 - `ShopService` uses any Workspace instance tagged `ToolShop`; if the place has none, it builds the default shop (counter, wall displays, sign, path) east of the spawn at (24, 0, 14), facing the central path. To customise it, build a model in Studio, tag it `ToolShop` and give it a `ShopPrompt` ProximityPrompt.
 - The shop's `ShopPrompt` (E, "Browse Tools") only opens the client window. `RemoteFunctions.BuyEquipment` refuses unless the player stands within 20 studs of a shop; `RemoteFunctions.EquipItem` works anywhere. Both return `{ Success, Message, Money, Equipment }`. The old `RequestBuyEquipment` / `RequestEquipItem` events were removed so buying cannot skip the shop.
 - Client `ShopController`: shovels and brushes with stats, price and level; buttons show Buy / Equip / Equipped / Level N / unaffordable price. Closes when the player walks 18+ studs away.
-- Client `InventoryUIController`: "Inventory [G]" button under the HUD; tabs All / Fossils / DNA / Dinosaurs / Tools; click an item to carry it (again to put it away); every item shows where it goes next. Bottom "Carrying" bar with the next step and "Put away [Q]".
+- (Replaced the same day, see below) Client `InventoryUIController` was a custom inventory window; it was removed in favour of the default Roblox Backpack.
+
+**Default Backpack, machine timers, income board (2026-12-08):**
+- `BackpackService` mirrors `PlayerData.Inventory` into the player's default Roblox Backpack: one Tool per item (attribute `ItemUID`, also `ItemType`/`Rarity`; name = display name; ToolTip = "Rarity · state — next step"). The handle is a small part in the rarity colour, or a model from `ReplicatedStorage.Assets.Items.<ConfigID>` when one exists. `CanBeDropped = false`. It resyncs on every inventory change (`InventoryService.onChanged`), on data load and on respawn (the Backpack empties on death).
+- Holding a tool means carrying that item: `CarryingService.bindTool` turns Equipped/Unequipped into `setCarriedItem`/`clearCarriedItem`, and the server equips/unequips the tool when carrying changes from elsewhere (clean → stays held, consume → removed). The old welded carry model is gone. Inventory stays the source of truth.
+- Client `CarryHintController`: small bar above the hotbar with the held item's name, rarity and next step. The default Backpack CoreGui is enabled.
+- Machine timers: `PlotService.setMachineStatus` (called by the DNA Extractor and Incubator `fireStateUpdate`) sets `MachineState`, `EndsAt` (os.time) and `Duration` on the machine in the owner's plot. Client `MachineStatusController` shows a progress bar with seconds left above each of the player's own machines, and a bouncing yellow "!" above the DNA Extractor when its DNA is ready to collect.
+- The collect-pad board (`IncomeDisplay`) is sized in studs (7 × 2.2) and sits 2.2 studs above the green circle.
 - `src/client/UI/UIKit.lua` (shared window and button style, scales windows to small screens) and `src/client/UI/PlayerState.lua` (client copy of money, level and tools).
 - Fossil Buyer: the shop counter also has a `SellPrompt` (F, "Sell Fossils") and a "WE BUY FOSSILS" board. Client `SellController` lists fossils by price with per-item Sell and "Sell all". `RemoteFunctions.SellFossils({ itemUID })` only works at the shop, skips non-fossils, and puts down a carried fossil before selling it. The old `RequestSellFossil` event was removed.
 - Sell price (`ItemUtils.getSellPrice`, shared by server and client): fossil Value × rarity ValueMultiplier × (1 + Quality/100 if cleaned) × `EconomyConfig.FossilSellMultiplier` (2). Common T-Rex Tooth: $10 dirty, $18 cleaned at 85%.
@@ -1008,6 +1015,7 @@ ServerScriptService/
     CageService.lua
     ProgressionService.lua
     ShopService.lua
+    BackpackService.lua
 
 StarterPlayer/
   StarterPlayerScripts/
@@ -1021,7 +1029,8 @@ StarterPlayer/
       CageController.lua
       HUDController.lua
       PlotController.lua
-      InventoryUIController.lua
+      CarryHintController.lua
+      MachineStatusController.lua
       ShopController.lua
       SellController.lua
     UI/
@@ -1052,14 +1061,15 @@ Workspace/
 1. **DataService:** Central session cache; UpdateAsync persistence with session lock, schema migration, retries, kick on failed load, `onPlayerDataLoaded` hook, mock injection for tests.
 2. **InventoryService:** Authoritative inventory manipulation (`addItem`, `removeItem`, `getInventory`, `getItem`, `hasItem`), broadcasting updates to clients via `InventoryUpdated`.
 3. **DiggingService:** Authoritative excavation handling (distance, zone unlock, shovel speed/luck, cooldowns, weighted rolls, XP awards, auto-provisioned dig spot).
-4. **CarryingService:** Authoritative carrying and placement management (hand attachment, ownership checks, decoupled inventory retention, placement validation).
+4. **CarryingService:** Authoritative carrying and placement management (carrying = holding the item's Backpack tool, ownership checks, decoupled inventory retention, placement validation).
 5. **CleaningService:** Authoritative fossil cleaning system (distance validation, carried fossil validation, equipped brush validation, duration calculation, Quality assignment, XP reward, inventory sync, auto-provisioned cleaning station).
 6. **DNAExtractorService:** Authoritative per-player state machine for DNA extraction (Idle/Processing/OutputReady states, insertion validation, fossil consumption, timer, DNA item generation, manual collection, XP award, auto-provisioned machine).
 7. **IncubatorService:** Authoritative per-player state machine for Dinosaur incubation (Idle/Processing states, DNA validation, item consumption, incubation timer, dinosaur item generation, automatic inventory collection, XP award, auto-provisioned machine).
 8. **CageService:** Authoritative dinosaur cage management and passive income system (placement validation, dinosaur consumption, passive income generation, income capping, authoritative collection into money balance, dinosaur retrieval, auto-provisioned cage).
 9. **ProgressionService:** Authoritative economy store, equipment purchasing and equipping, zone unlocks, plot expansions, cage purchases, and fossil selling.
-10. **Client Controllers:** `ExcavationController`, `CarryController`, `InventoryController`, `CleaningController`, `MachineController`, `CageController`, `HUDController`, `PlotController`, `InventoryUIController`, `ShopController`.
-11. **Spec tests:** `.spec.lua` suites in `src/shared/Tests`, run in Studio by `TestRunner.server.lua`. 101/101 passing (2026-12-08).
+10. **Client Controllers:** `ExcavationController`, `CarryController`, `InventoryController`, `CleaningController`, `MachineController`, `CageController`, `HUDController`, `PlotController`, `CarryHintController`, `MachineStatusController`, `ShopController`, `SellController`.
+13. **BackpackService:** Mirrors the inventory into default Roblox Backpack tools; equipping a tool carries the item.
+11. **Spec tests:** `.spec.lua` suites in `src/shared/Tests`, run in Studio by `TestRunner.server.lua`. 102/102 passing (2026-12-08).
 12. **PlotService:** Plot assignment/release, structure building from `ServerStorage.PlotTemplates`, ownership and reach validation for every plot interaction, cage row sized to `CageCount`, owner sign and spawn.
 
 (Notes on 1–9: the cleaning station, machines and cages are no longer auto-provisioned in the world; PlotService builds them per plot.)

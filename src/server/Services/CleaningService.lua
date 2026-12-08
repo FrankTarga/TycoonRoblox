@@ -159,15 +159,8 @@ function CleaningService.cleanCarriedFossil(userId: number, station: Instance?):
 			end
 		end
 
-		-- Refresh inventory on client
-		if remoteEventsFolder then
-			local inventoryUpdated = remoteEventsFolder:FindFirstChild("InventoryUpdated") :: RemoteEvent?
-			if inventoryUpdated then
-				inventoryUpdated:FireClient(player, data.Inventory)
-			end
-		end
-
-		-- Refresh visual carrying label/billboard
+		-- Refresh the inventory (client list and the item's hotbar Tool) and the carried item
+		InventoryService.notifyChanged(userId)
 		CarryingService.setCarriedItem(userId, item.ItemUID)
 
 		-- Notify client of successful cleaning completion

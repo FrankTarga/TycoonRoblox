@@ -27,7 +27,6 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 
 local HUDController = nil
-local InventoryUIController = nil
 local SellController = nil
 local window: UIKit.Window? = nil
 local shopPart: BasePart? = nil
@@ -213,9 +212,6 @@ end
 
 function ShopController.open(part: BasePart)
 	if not window then return end
-	if InventoryUIController then
-		InventoryUIController.close()
-	end
 	if SellController then
 		SellController.close()
 	end
@@ -243,7 +239,6 @@ end
 
 function ShopController.init()
 	HUDController = require(script.Parent:WaitForChild("HUDController"))
-	InventoryUIController = require(script.Parent:WaitForChild("InventoryUIController"))
 	SellController = require(script.Parent:WaitForChild("SellController"))
 
 	PlayerState.start()

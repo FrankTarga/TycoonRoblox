@@ -254,6 +254,11 @@ local function spawnStructure(plot: Model, kind: StructureKind): Instance?
 	end
 
 	local clone = template:Clone() :: PVInstance
+	if clone:IsA("Model") then
+		-- Stream the machine as one piece so clients never see half of it (status billboards
+		-- are placed from its bounding box).
+		clone.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	end
 	placeOnFloor(clone, template :: PVInstance, anchor, 0, getFloorTop(plot))
 	-- Parent last: services attach prompts when the tagged instance enters Workspace.
 	clone.Parent = getStructuresFolder(plot)
@@ -396,6 +401,20 @@ function PlotService.findStructure(userId: number, kind: StructureKind, cageId: 
 		end
 	end
 	return nil
+end
+
+--- Publishes a machine's state on its structure as attributes, which the client
+--- MachineStatusController turns into a timer bar or a "!" (ready to collect):
+---   MachineState ("Idle" | "Processing" | "OutputReady"), EndsAt (os.time when
+---   processing ends, 0 if not processing), Duration (seconds).
+function PlotService.setMachineStatus(userId: number, kind: StructureKind, state: any)
+	local machine = PlotService.findStructure(userId, kind)
+	if not machine or typeof(state) ~= "table" then return end
+	local processing = state.State == "Processing" and typeof(state.StartTime) == "number"
+	local duration = if typeof(state.ProcessingTime) == "number" then state.ProcessingTime else 0
+	machine:SetAttribute("MachineState", state.State)
+	machine:SetAttribute("Duration", duration)
+	machine:SetAttribute("EndsAt", if processing then state.StartTime + duration else 0)
 end
 
 --- How many cages fit side by side on a plot floor.

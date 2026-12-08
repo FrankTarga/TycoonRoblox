@@ -91,6 +91,11 @@ local function cancelTimer(userId: number)
 end
 
 local function fireStateUpdate(userId: number)
+	-- Timer bar / "!" above the DNA Extractor in the plot (MachineStatusController on the client)
+	if PlotService then
+		PlotService.setMachineStatus(userId, "DNAExtractor", getState(userId))
+	end
+
 	if not machineStateUpdatedRemote then return end
 	local player = Players:GetPlayerByUserId(userId)
 	if not player then return end

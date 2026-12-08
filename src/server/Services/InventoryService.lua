@@ -17,10 +17,37 @@ local InventoryService = {}
 local DataService = nil
 local remoteEventsFolder: Folder? = nil
 
+-- Called (synchronously) after a player's inventory changes: BackpackService mirrors it.
+local changedCallbacks: { (userId: number) -> () } = {}
+
+local function fireChanged(userId: number)
+	local player = Players:GetPlayerByUserId(userId)
+	local data = DataService and DataService.getPlayerData(userId)
+	if player and data and remoteEventsFolder then
+		local inventoryUpdated = remoteEventsFolder:FindFirstChild("InventoryUpdated") :: RemoteEvent?
+		if inventoryUpdated then
+			inventoryUpdated:FireClient(player, data.Inventory)
+		end
+	end
+	for _, callback in changedCallbacks do
+		task.spawn(callback, userId)
+	end
+end
+
 function InventoryService.init()
 	DataService = require(ServerScriptService.Services.DataService)
 	remoteEventsFolder = ReplicatedStorage:WaitForChild("RemoteEvents", 10) :: Folder?
 	print("[InventoryService] Initialized.")
+end
+
+--- Registers a callback run whenever a player's inventory changes.
+function InventoryService.onChanged(callback: (userId: number) -> ())
+	table.insert(changedCallbacks, callback)
+end
+
+--- Call after changing an item in place (e.g. cleaning a fossil) to resync clients.
+function InventoryService.notifyChanged(userId: number)
+	fireChanged(userId)
 end
 
 --- Adds an item to a player's inventory and syncs to client.
@@ -33,16 +60,7 @@ function InventoryService.addItem(userId: number, item: Types.ItemData): boolean
 	end
 
 	table.insert(data.Inventory, item)
-
-	-- Fire inventory update to the client
-	local player = Players:GetPlayerByUserId(userId)
-	if player and remoteEventsFolder then
-		local inventoryUpdated = remoteEventsFolder:FindFirstChild("InventoryUpdated") :: RemoteEvent?
-		if inventoryUpdated then
-			inventoryUpdated:FireClient(player, data.Inventory)
-		end
-	end
-
+	fireChanged(userId)
 	return true
 end
 
@@ -56,15 +74,7 @@ function InventoryService.removeItem(userId: number, itemUID: string): Types.Ite
 	if not index then return nil end
 
 	local removedItem = table.remove(data.Inventory, index)
-
-	local player = Players:GetPlayerByUserId(userId)
-	if player and remoteEventsFolder then
-		local inventoryUpdated = remoteEventsFolder:FindFirstChild("InventoryUpdated") :: RemoteEvent?
-		if inventoryUpdated then
-			inventoryUpdated:FireClient(player, data.Inventory)
-		end
-	end
-
+	fireChanged(userId)
 	return removedItem
 end
 
