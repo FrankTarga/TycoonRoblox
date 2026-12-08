@@ -328,8 +328,9 @@ local function attachPromptsToMachine(machine: Instance)
 	end
 	if not basePart then return end
 
-	-- Insert prompt if none exists
-	if not basePart:FindFirstChildWhichIsA("ProximityPrompt") then
+	-- Insert prompt if none exists anywhere in the model (a builder may have placed one
+	-- on another part, e.g. CryoTank; adding a second one would duplicate the prompt)
+	if not machine:FindFirstChild("IncubatorInsertPrompt", true) then
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "IncubatorInsertPrompt"
 		prompt.ActionText = "Insert DNA"

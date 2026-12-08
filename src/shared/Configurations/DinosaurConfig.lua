@@ -18,7 +18,7 @@ export type DinosaurInfo = {
 	Description: string,
 }
 
-DinosaurConfig.Dinosaurs: { [string]: DinosaurInfo } = {
+DinosaurConfig.Dinosaurs = {
 	TREX = {
 		DinosaurID = "TREX",
 		Name = "Tyrannosaurus Rex",
@@ -59,7 +59,7 @@ DinosaurConfig.Dinosaurs: { [string]: DinosaurInfo } = {
 		Icon = "rbxassetid://0",
 		Description = "An apex predatory leviathan with an imposing sail.",
 	},
-}
+} :: { [string]: DinosaurInfo }
 
 --- Returns a single dinosaur definition by ID, or nil.
 function DinosaurConfig.getDinosaur(dinosaurID: string): DinosaurInfo?

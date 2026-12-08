@@ -20,7 +20,7 @@ export type EquipmentInfo = {
 	Description: string,
 }
 
-EquipmentConfig.Equipment: { [string]: EquipmentInfo } = {
+EquipmentConfig.Equipment = {
 	---------- Shovels ----------
 	BASIC_SHOVEL = {
 		EquipmentID = "BASIC_SHOVEL",
@@ -96,7 +96,7 @@ EquipmentConfig.Equipment: { [string]: EquipmentInfo } = {
 		Icon = "rbxassetid://0",
 		Description = "A masterwork brush with diamond-coated bristles for pristine fossil restoration.",
 	},
-}
+} :: { [string]: EquipmentInfo }
 
 --- Returns a single equipment definition by ID, or nil.
 function EquipmentConfig.getEquipment(equipmentID: string): EquipmentInfo?

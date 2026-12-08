@@ -18,7 +18,7 @@ export type MachineInfo = {
 	Description: string,
 }
 
-MachineConfig.Machines: { [string]: MachineInfo } = {
+MachineConfig.Machines = {
 	DNA_EXTRACTOR = {
 		MachineID = "DNA_EXTRACTOR",
 		Name = "DNA Extractor",
@@ -39,7 +39,7 @@ MachineConfig.Machines: { [string]: MachineInfo } = {
 		AutoCollectOutput = true,     -- Dinosaur goes to inventory automatically
 		Description = "Incubates dinosaur DNA into a living dinosaur.",
 	},
-}
+} :: { [string]: MachineInfo }
 
 -- Machine state constants
 MachineConfig.States = {

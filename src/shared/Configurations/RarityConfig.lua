@@ -16,7 +16,7 @@ export type RarityInfo = {
 	IncomeMultiplier: number, -- Multiplier applied to dinosaur income
 }
 
-RarityConfig.Rarities: { [string]: RarityInfo } = {
+RarityConfig.Rarities = {
 	Common = {
 		Name = "Common",
 		Order = 1,
@@ -65,7 +65,7 @@ RarityConfig.Rarities: { [string]: RarityInfo } = {
 		ValueMultiplier = 25.0,
 		IncomeMultiplier = 25.0,
 	},
-}
+} :: { [string]: RarityInfo }
 
 --- Returns rarities sorted by Order (ascending).
 function RarityConfig.getSortedRarities(): { RarityInfo }

@@ -467,6 +467,27 @@ local function attachPromptsToCage(cage: Instance)
 		retrievePrompt.RequiresLineOfSight = false
 		retrievePrompt.Parent = basePart
 	end
+
+	-- One key per action: prompts sharing a key on Exclusivity OnePerButton hide each
+	-- other, which left "Place Dinosaur" unreachable behind "Retrieve Dinosaur".
+	local placePrompt = basePart:FindFirstChild("CagePlacementPrompt") :: ProximityPrompt?
+	local collectPrompt = basePart:FindFirstChild("CageCollectPrompt") :: ProximityPrompt?
+	local retrievePrompt = basePart:FindFirstChild("CageRetrievePrompt") :: ProximityPrompt?
+	if placePrompt then
+		placePrompt.KeyboardKeyCode = Enum.KeyCode.E
+		placePrompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	end
+	if collectPrompt then
+		collectPrompt.KeyboardKeyCode = Enum.KeyCode.F
+		collectPrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	end
+	if retrievePrompt then
+		retrievePrompt.KeyboardKeyCode = Enum.KeyCode.R
+		retrievePrompt.GamepadKeyCode = Enum.KeyCode.ButtonB
+		-- No client handler or remote calls CageService.retrieveDinosaur yet, so this
+		-- prompt would do nothing. Keep it hidden until retrieval is wired up.
+		retrievePrompt.Enabled = false
+	end
 end
 
 --- Finds the world cage whose CageID attribute matches.

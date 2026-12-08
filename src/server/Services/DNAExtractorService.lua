@@ -356,8 +356,11 @@ local function attachPromptsToMachine(machine: Instance)
 	end
 	if not basePart then return end
 
-	-- Insert prompt if none exists
-	if not basePart:FindFirstChildWhichIsA("ProximityPrompt") then
+	-- Reuse prompts a builder already placed anywhere in the model (e.g. on MachineBody /
+	-- OutputTray) instead of adding duplicates. Each action gets its own key: prompts that
+	-- share a key on Exclusivity OnePerButton hide each other, so only one could be used.
+	local insertPrompt = machine:FindFirstChild("ExtractorInsertPrompt", true) :: ProximityPrompt?
+	if not insertPrompt then
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "ExtractorInsertPrompt"
 		prompt.ActionText = "Insert Fossil"
@@ -366,16 +369,29 @@ local function attachPromptsToMachine(machine: Instance)
 		prompt.MaxActivationDistance = 10
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = basePart
+		insertPrompt = prompt
+	end
 
-		-- Second prompt for collecting DNA (always visible; service validates state)
-		local collectPrompt = Instance.new("ProximityPrompt")
-		collectPrompt.Name = "ExtractorCollectPrompt"
-		collectPrompt.ActionText = "Collect DNA"
-		collectPrompt.ObjectText = "DNA Extractor"
-		collectPrompt.HoldDuration = 0
-		collectPrompt.MaxActivationDistance = 10
-		collectPrompt.RequiresLineOfSight = false
-		collectPrompt.Parent = basePart
+	-- Collect prompt is always visible; the service validates state.
+	local collectPrompt = machine:FindFirstChild("ExtractorCollectPrompt", true) :: ProximityPrompt?
+	if not collectPrompt then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "ExtractorCollectPrompt"
+		prompt.ActionText = "Collect DNA"
+		prompt.ObjectText = "DNA Extractor"
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = basePart
+		collectPrompt = prompt
+	end
+
+	if insertPrompt and collectPrompt then
+		insertPrompt.KeyboardKeyCode = Enum.KeyCode.E
+		insertPrompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+		collectPrompt.KeyboardKeyCode = Enum.KeyCode.F
+		collectPrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+		collectPrompt.Enabled = true
 	end
 end
 

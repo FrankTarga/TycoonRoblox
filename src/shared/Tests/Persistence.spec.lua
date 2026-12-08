@@ -19,7 +19,10 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local TestFramework = require(ReplicatedStorage.Tests.TestFramework)
 local ItemUtils     = require(ReplicatedStorage.Modules.ItemUtils)
-local DataService   = require(ServerScriptService.Services.DataService)
+-- Require a clone so these tests get their own DataService instance (own cache,
+-- store and retry policy). Swapping the store on the shared module would race with
+-- real players loading in the same Play session and could save defaults over their data.
+local DataService   = require(ServerScriptService.Services.DataService:Clone())
 
 local describe   = TestFramework.describe
 local it         = TestFramework.it

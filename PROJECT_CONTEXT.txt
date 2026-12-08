@@ -859,8 +859,11 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 
 **Known gaps (as of 2026-12-08):**
 - **No per-player plots.** `PlotService` is still a stub. There is ONE DNA Extractor, ONE Incubator and ONE cage in the world, shared by every player on the server; machine/cage state is per-player, so two players' cage visuals overlap. Implementing plots is the next priority.
-- **Not playtested.** No evidence the full MVP loop (section 27) has been played end-to-end in Studio, nor with 2 players.
-- **Spec tests not confirmed.** The `.spec.lua` suite has not been confirmed passing in Studio after the persistence rewrite.
+- **Spec tests confirmed (2026-12-08):** 90/90 pass in Studio Play. Before that, every config module failed to parse (`Config.Field: Type = {}` is not valid Luau), so nothing ran.
+- **Single-player loop playtested in Studio (2026-12-08):** dig → clean → DNA Extractor → Incubator → cage works through the real ProximityPrompts. Prompts now use one key per action (E insert/place, F collect, R retrieve); before, shared E keys hid "Collect DNA" and "Place Dinosaur". Not tested with 2 players.
+- **No way to pick up an item in game.** Nothing calls `InventoryController.selectItem` (no inventory UI or keybind), so a real player cannot carry a fossil/DNA/dinosaur. The playtest fired `RequestCarryItem` directly.
+- **Cage retrieve not wired.** `CageService.retrieveDinosaur` has no remote or client handler; `CageRetrievePrompt` is disabled until it is.
+- **Save/restore not tested in Studio.** "Enable Studio Access to API Services" was off, so DataStore calls fail (403) and the player gets the unsaved fallback after ~25s of retries.
 - The earlier `tests/run_tests.py` (a Python re-implementation that never ran Luau code) and `tests/verify_syntax.py` were removed; their "65 tests passing" claims were not real coverage.
 
 **Persistence rewrite (2026-12-08):**

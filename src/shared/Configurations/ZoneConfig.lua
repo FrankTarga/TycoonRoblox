@@ -19,7 +19,7 @@ export type ZoneInfo = {
 	Description: string,
 }
 
-ZoneConfig.Zones: { [string]: ZoneInfo } = {
+ZoneConfig.Zones = {
 	BEGINNER_SITE = {
 		ZoneID = "BEGINNER_SITE",
 		Name = "Beginner Excavation Site",
@@ -92,7 +92,7 @@ ZoneConfig.Zones: { [string]: ZoneInfo } = {
 		ExcavationCooldown = 3,
 		Description = "Magmatic thermal ridges yielding the most ferocious apex predators.",
 	},
-}
+} :: { [string]: ZoneInfo }
 
 --- Returns a single zone definition by ID, or nil.
 function ZoneConfig.getZone(zoneID: string): ZoneInfo?

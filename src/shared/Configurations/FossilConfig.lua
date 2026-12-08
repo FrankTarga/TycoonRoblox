@@ -19,7 +19,7 @@ export type FossilInfo = {
 	Description: string,
 }
 
-FossilConfig.Fossils: { [string]: FossilInfo } = {
+FossilConfig.Fossils = {
 	TREX_TOOTH = {
 		FossilID = "TREX_TOOTH",
 		Name = "T-Rex Tooth",
@@ -60,7 +60,7 @@ FossilConfig.Fossils: { [string]: FossilInfo } = {
 		ModelName = "SpinosaurusSpineModel",
 		Description = "An immense vertebral sail spine from an amphibious super-predator.",
 	},
-}
+} :: { [string]: FossilInfo }
 
 --- Returns a single fossil definition by ID, or nil.
 function FossilConfig.getFossil(fossilID: string): FossilInfo?
