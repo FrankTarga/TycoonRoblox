@@ -30,7 +30,8 @@ type Display = {
 	Text: TextLabel,
 	Fill: Frame,
 	Ready: TextLabel,
-	ReadyBaseOffset: Vector3,
+	Part: BasePart,
+	WorldOffset: Vector3,
 }
 
 local displays: { [Instance]: Display } = {}
@@ -78,7 +79,9 @@ local function createDisplay(machine: Instance, info: { Label: string, ShowReady
 	gui.Name = machine.Name .. "Status"
 	gui.Adornee = part
 	gui.Size = UDim2.fromOffset(170, 110)
-	gui.StudsOffsetWorldSpace = offset + Vector3.new(0, 2.2, 0)
+	local worldOffset = offset + Vector3.new(0, 2.2, 0)
+	-- StudsOffsetWorldSpace is applied in the adornee's orientation, not the world's.
+	gui.StudsOffsetWorldSpace = part.CFrame:VectorToObjectSpace(worldOffset)
 	gui.MaxDistance = 70
 	gui.AlwaysOnTop = true
 	gui.ResetOnSpawn = false
@@ -152,7 +155,8 @@ local function createDisplay(machine: Instance, info: { Label: string, ShowReady
 		Text = text,
 		Fill = fill,
 		Ready = ready,
-		ReadyBaseOffset = gui.StudsOffsetWorldSpace,
+		Part = part,
+		WorldOffset = worldOffset,
 	}
 end
 
@@ -200,7 +204,8 @@ local function update()
 			display.Panel.Visible = false
 			display.Ready.Visible = true
 			-- Gentle bounce
-			display.Gui.StudsOffsetWorldSpace = display.ReadyBaseOffset + Vector3.new(0, math.sin(os.clock() * 4) * 0.3, 0)
+			local bounce = Vector3.new(0, math.sin(os.clock() * 4) * 0.3, 0)
+			display.Gui.StudsOffsetWorldSpace = display.Part.CFrame:VectorToObjectSpace(display.WorldOffset + bounce)
 		else
 			display.Panel.Visible = false
 			display.Ready.Visible = false

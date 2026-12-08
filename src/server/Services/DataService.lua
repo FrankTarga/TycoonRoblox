@@ -280,6 +280,12 @@ local function tryLoad(store: any, key: string): (string, any)
 	return outcome, loadedData
 end
 
+--- True for the error Studio gives when DataStore access is turned off in Game Settings.
+local function isApiAccessDisabled(message: string): boolean
+	return string.find(message, "StudioAccessToApisNotAllowed", 1, true) ~= nil
+		or string.find(message, "API access is not enabled", 1, true) ~= nil
+end
+
 --- Loads a player's data (with session lock) and caches it.
 -- Returns nil if the data could not be loaded safely; the caller should kick the player.
 -- In Studio, a failed load falls back to an unsaved default session so development can continue.
@@ -311,6 +317,12 @@ function DataService.loadPlayerData(userId: number): Types.PlayerData?
 		lastProblem = if outcome == "locked" then "session locked by another server" else tostring(result)
 		warn(string.format("[DataService] Load attempt %d/%d for player %d failed: %s",
 			attempt, loadAttempts, userId, lastProblem))
+
+		-- Studio without "Enable Studio Access to API Services": retrying can never work,
+		-- so go straight to the Studio fallback instead of waiting through every attempt.
+		if outcome == "error" and isApiAccessDisabled(lastProblem) then
+			break
+		end
 
 		if attempt < loadAttempts then
 			task.wait(loadRetryDelay)

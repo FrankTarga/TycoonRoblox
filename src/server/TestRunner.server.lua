@@ -29,6 +29,7 @@ local function runAllSuites()
 	local ProgressionService = require(ServerScriptService.Services.ProgressionService)
 	local PlotService = require(ServerScriptService.Services.PlotService)
 	local ShopService = require(ServerScriptService.Services.ShopService)
+	local TravelService = require(ServerScriptService.Services.TravelService)
 
 	-- Register spec files
 	local itemUtilsSpec     = require(TestsFolder:WaitForChild("ItemUtils.spec"))
@@ -43,6 +44,7 @@ local function runAllSuites()
 	local expansionSpec     = require(TestsFolder:WaitForChild("Expansion.spec"))
 	local plotSpec          = require(TestsFolder:WaitForChild("Plot.spec"))
 	local shopSpec          = require(TestsFolder:WaitForChild("Shop.spec"))
+	local travelSpec        = require(TestsFolder:WaitForChild("Travel.spec"))
 
 	TestFramework.clear()
 
@@ -58,6 +60,7 @@ local function runAllSuites()
 	expansionSpec()
 	plotSpec(PlotService, CarryingService, DNAExtractorService, CleaningService, CageService)
 	shopSpec(ShopService, CarryingService)
+	travelSpec(TravelService) -- teleport pads
 
 	local results = TestFramework.runAll()
 

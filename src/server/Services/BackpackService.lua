@@ -107,9 +107,20 @@ end
 -- SYNC
 -------------------------------------------------------------------------
 
+--- Puts a freshly obtained item straight into the player's hands, unless they are
+--- already holding something (or are dead).
+local function equipIfHandsEmpty(player: Player, itemUID: string)
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if not humanoid or humanoid.Health <= 0 then return end
+	if character:FindFirstChildOfClass("Tool") or CarryingService.isCarrying(player.UserId) then return end
+	CarryingService.setCarriedItem(player.UserId, itemUID)
+end
+
 --- Makes the player's item Tools match their inventory: adds missing ones (in inventory
 --- order, so the hotbar follows it), updates names, removes Tools of items that are gone.
-function BackpackService.sync(player: Player)
+--- With autoEquip, a newly added item is put in the player's hands if they are empty.
+function BackpackService.sync(player: Player, autoEquip: boolean?)
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	local data = DataService.getPlayerData(player.UserId)
 	if not backpack or not data then return end
@@ -130,6 +141,7 @@ function BackpackService.sync(player: Player)
 		end
 	end
 
+	local newestUID: string? = nil
 	for _, item in data.Inventory do
 		local tool = existing[item.ItemUID]
 		if tool then
@@ -139,12 +151,17 @@ function BackpackService.sync(player: Player)
 			local newTool = createTool(player, item)
 			updateTool(newTool, item)
 			newTool.Parent = backpack
+			newestUID = item.ItemUID
 		end
 	end
 
 	-- Whatever is left belongs to items no longer in the inventory.
 	for _, tool in existing do
 		tool:Destroy()
+	end
+
+	if autoEquip and newestUID then
+		equipIfHandsEmpty(player, newestUID)
 	end
 end
 
@@ -160,7 +177,7 @@ function BackpackService.init()
 	InventoryService.onChanged(function(userId: number)
 		local player = Players:GetPlayerByUserId(userId)
 		if player then
-			BackpackService.sync(player)
+			BackpackService.sync(player, true)
 		end
 	end)
 

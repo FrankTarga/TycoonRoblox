@@ -295,6 +295,14 @@ end
 -- PUBLIC API — QUERIES
 -------------------------------------------------------------------------
 
+--- Sends a player to the SpawnPad of their own plot. Returns false if they have none.
+function PlotService.teleportToOwnPlot(player: Player): boolean
+	local plot = PlotService.getPlot(player.UserId)
+	if not plot or not player.Character then return false end
+	teleportToPlot(player, plot)
+	return true
+end
+
 --- Returns the plot owned by a player, if any.
 function PlotService.getPlot(userId: number): Model?
 	return plotsByOwner[userId]

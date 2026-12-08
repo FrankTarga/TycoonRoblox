@@ -892,7 +892,14 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 - Holding a tool means carrying that item: `CarryingService.bindTool` turns Equipped/Unequipped into `setCarriedItem`/`clearCarriedItem`, and the server equips/unequips the tool when carrying changes from elsewhere (clean → stays held, consume → removed). The old welded carry model is gone. Inventory stays the source of truth.
 - Client `CarryHintController`: small bar above the hotbar with the held item's name, rarity and next step. The default Backpack CoreGui is enabled.
 - Machine timers: `PlotService.setMachineStatus` (called by the DNA Extractor and Incubator `fireStateUpdate`) sets `MachineState`, `EndsAt` (os.time) and `Duration` on the machine in the owner's plot. Client `MachineStatusController` shows a progress bar with seconds left above each of the player's own machines, and a bouncing yellow "!" above the DNA Extractor when its DNA is ready to collect.
-- The collect-pad board (`IncomeDisplay`) is sized in studs (7 × 2.2) and sits 2.2 studs above the green circle.
+- The collect-pad board (`IncomeDisplay`) is sized in studs (6 × 2.2), sits 2.5 studs above the green circle and has a dark panel so it reads over the green.
+- Note: `BillboardGui.StudsOffsetWorldSpace` is applied in the adornee's own orientation. The round pads are cylinders turned on their side, so offsets are converted with `part.CFrame:VectorToObjectSpace(...)` (CageService, TravelService, MachineStatusController).
+- With StreamingEnabled, `MachineStatusController` builds billboards lazily (retries until the machine's part has streamed in, rebuilds after it streams out); plot machines use `ModelStreamingMode.Atomic`.
+
+**Smoother loop (2026-12-08):**
+- `TravelService`: a purple "Dig Site" pad (`DigPortal`) in the front corner of every plot sends the player in front of the Beginner Excavation Site; a "My Plot" pad (`Workspace.TravelPads.PlotPortal`, next to the Beginner site, outside `DigZones` because every child there is a dig spot) sends them onto their own green collect pad, which also collects cage income. Touch pads, 2 s cooldown per player. `PlotService.teleportToOwnPlot` is the shared helper.
+- Auto-equip: when an item is added (dig, DNA collected, dinosaur hatched or retrieved) and the player's hands are empty, `BackpackService` puts it straight in their hands. If they already hold something it just goes to the Backpack. Initial load and respawn syncs never auto-equip.
+- Studio: when DataStore access is disabled ("Enable Studio Access to API Services" off), `DataService` skips the remaining load retries and uses the Studio fallback at once (data in ~5 s instead of ~40 s). Live servers never get that error.
 - `src/client/UI/UIKit.lua` (shared window and button style, scales windows to small screens) and `src/client/UI/PlayerState.lua` (client copy of money, level and tools).
 - Fossil Buyer: the shop counter also has a `SellPrompt` (F, "Sell Fossils") and a "WE BUY FOSSILS" board. Client `SellController` lists fossils by price with per-item Sell and "Sell all". `RemoteFunctions.SellFossils({ itemUID })` only works at the shop, skips non-fossils, and puts down a carried fossil before selling it. The old `RequestSellFossil` event was removed.
 - Sell price (`ItemUtils.getSellPrice`, shared by server and client): fossil Value × rarity ValueMultiplier × (1 + Quality/100 if cleaned) × `EconomyConfig.FossilSellMultiplier` (2). Common T-Rex Tooth: $10 dirty, $18 cleaned at 85%.
@@ -966,6 +973,7 @@ ReplicatedStorage/
     Expansion.spec.lua
     Plot.spec.lua
     Shop.spec.lua
+    Travel.spec.lua
   Remotes.lua
   RemoteEvents/
     RequestExcavation
@@ -1016,6 +1024,7 @@ ServerScriptService/
     ProgressionService.lua
     ShopService.lua
     BackpackService.lua
+    TravelService.lua
 
 StarterPlayer/
   StarterPlayerScripts/
@@ -1068,8 +1077,9 @@ Workspace/
 8. **CageService:** Authoritative dinosaur cage management and passive income system (placement validation, dinosaur consumption, passive income generation, income capping, authoritative collection into money balance, dinosaur retrieval, auto-provisioned cage).
 9. **ProgressionService:** Authoritative economy store, equipment purchasing and equipping, zone unlocks, plot expansions, cage purchases, and fossil selling.
 10. **Client Controllers:** `ExcavationController`, `CarryController`, `InventoryController`, `CleaningController`, `MachineController`, `CageController`, `HUDController`, `PlotController`, `CarryHintController`, `MachineStatusController`, `ShopController`, `SellController`.
-13. **BackpackService:** Mirrors the inventory into default Roblox Backpack tools; equipping a tool carries the item.
-11. **Spec tests:** `.spec.lua` suites in `src/shared/Tests`, run in Studio by `TestRunner.server.lua`. 102/102 passing (2026-12-08).
+13. **BackpackService:** Mirrors the inventory into default Roblox Backpack tools; equipping a tool carries the item; new items go straight into empty hands.
+14. **TravelService:** Teleport pads between each plot and the dig site.
+11. **Spec tests:** `.spec.lua` suites in `src/shared/Tests`, run in Studio by `TestRunner.server.lua`. 105/105 passing (2026-12-08).
 12. **PlotService:** Plot assignment/release, structure building from `ServerStorage.PlotTemplates`, ownership and reach validation for every plot interaction, cage row sized to `CageCount`, owner sign and spawn.
 
 (Notes on 1–9: the cleaning station, machines and cages are no longer auto-provisioned in the world; PlotService builds them per plot.)

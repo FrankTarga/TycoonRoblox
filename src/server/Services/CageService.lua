@@ -604,7 +604,9 @@ local function setupCollectPad(plot: Instance)
 	board.Name = "IncomeDisplay"
 	-- Sized in studs so it reads as a sign sitting right on top of the circle
 	board.Size = UDim2.fromScale(6, 2.2)
-	board.StudsOffsetWorldSpace = Vector3.new(0, 2.5, 0)
+	-- StudsOffsetWorldSpace is applied in the pad's own orientation (the pad is a cylinder
+	-- turned on its side), so convert "2.5 studs up" into the pad's space.
+	board.StudsOffsetWorldSpace = pad.CFrame:VectorToObjectSpace(Vector3.new(0, 2.5, 0))
 	board.LightInfluence = 0
 	board.MaxDistance = 120
 	board.Enabled = false
