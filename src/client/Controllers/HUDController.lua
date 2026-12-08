@@ -136,6 +136,12 @@ local function buildHUD()
 	notificationContainer.Position = UDim2.new(0.5, -160, 0, 20)
 	notificationContainer.BackgroundTransparency = 1
 	notificationContainer.Parent = screenGui
+
+	-- Stack toasts instead of drawing them on top of each other
+	local toastLayout = Instance.new("UIListLayout")
+	toastLayout.Padding = UDim.new(0, 4)
+	toastLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	toastLayout.Parent = notificationContainer
 end
 
 -------------------------------------------------------------------------

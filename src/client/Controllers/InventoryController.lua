@@ -91,6 +91,17 @@ function InventoryController.init()
 				inventoryChangedEvent:Fire(localInventory)
 			end)
 		end
+
+		-- The initial data carries the saved inventory.
+		local playerDataLoaded = remoteEvents:WaitForChild("PlayerDataLoaded", 5) :: RemoteEvent?
+		if playerDataLoaded then
+			playerDataLoaded.OnClientEvent:Connect(function(data: any)
+				if typeof(data) == "table" and typeof(data.Inventory) == "table" then
+					localInventory = data.Inventory
+					inventoryChangedEvent:Fire(localInventory)
+				end
+			end)
+		end
 	end
 
 	-- Initial fallback fetch via RemoteFunction if not yet populated

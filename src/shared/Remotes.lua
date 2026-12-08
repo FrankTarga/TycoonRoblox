@@ -36,8 +36,6 @@ Remotes.Events = {
 
 	-- Economy & Progression
 	RequestCollectIncome = "RequestCollectIncome",  -- Client → Server
-	RequestBuyEquipment  = "RequestBuyEquipment",   -- Client → Server
-	RequestEquipItem     = "RequestEquipItem",      -- Client → Server
 	RequestUnlockZone    = "RequestUnlockZone",     -- Client → Server
 	RequestExpandPlot    = "RequestExpandPlot",     -- Client → Server
 	RequestBuyCage       = "RequestBuyCage",        -- Client → Server
@@ -58,6 +56,10 @@ Remotes.Functions = {
 	GetPlayerData  = "GetPlayerData",
 	GetInventory   = "GetInventory",
 	GetMachineState = "GetMachineState",
+
+	-- Tool Shop (ShopService): both return { Success, Message, Money, Equipment }
+	BuyEquipment   = "BuyEquipment",   -- only next to the Tool Shop
+	EquipItem      = "EquipItem",
 }
 
 return Remotes

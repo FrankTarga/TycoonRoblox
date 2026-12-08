@@ -284,28 +284,11 @@ function ProgressionService.init()
 		zonesUpdatedRemote     = remoteEventsFolder:WaitForChild("ZonesUpdated", 5) :: RemoteEvent?
 		plotUpdatedRemote      = remoteEventsFolder:WaitForChild("PlotUpdated", 5) :: RemoteEvent?
 
-		local reqBuyEquip   = remoteEventsFolder:WaitForChild("RequestBuyEquipment", 5) :: RemoteEvent?
-		local reqEquip      = remoteEventsFolder:WaitForChild("RequestEquipItem", 5) :: RemoteEvent?
+		-- Buying and equipping tools go through ShopService (buying is only allowed at the shop).
 		local reqUnlockZone = remoteEventsFolder:WaitForChild("RequestUnlockZone", 5) :: RemoteEvent?
 		local reqExpandPlot = remoteEventsFolder:WaitForChild("RequestExpandPlot", 5) :: RemoteEvent?
 		local reqBuyCage    = remoteEventsFolder:WaitForChild("RequestBuyCage", 5) :: RemoteEvent?
 		local reqSellFossil = remoteEventsFolder:WaitForChild("RequestSellFossil", 5) :: RemoteEvent?
-
-		if reqBuyEquip then
-			reqBuyEquip.OnServerEvent:Connect(function(player: Player, equipId: any)
-				if typeof(equipId) == "string" then
-					ProgressionService.buyEquipment(player.UserId, equipId)
-				end
-			end)
-		end
-
-		if reqEquip then
-			reqEquip.OnServerEvent:Connect(function(player: Player, equipId: any)
-				if typeof(equipId) == "string" then
-					ProgressionService.equipItem(player.UserId, equipId)
-				end
-			end)
-		end
 
 		if reqUnlockZone then
 			reqUnlockZone.OnServerEvent:Connect(function(player: Player, zoneId: any)
