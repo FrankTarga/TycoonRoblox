@@ -57,7 +57,7 @@ local function runAllSuites()
 	persistenceSpec()
 	expansionSpec()
 	plotSpec(PlotService, CarryingService, DNAExtractorService, CleaningService, CageService)
-	shopSpec(ShopService)
+	shopSpec(ShopService, CarryingService)
 
 	local results = TestFramework.runAll()
 

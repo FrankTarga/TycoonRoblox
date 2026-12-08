@@ -135,13 +135,26 @@ local function getBounds(inst: Instance): (CFrame, Vector3)
 	return part.CFrame, part.Size
 end
 
---- Moves a structure so it stands on the floor, centred on (x, z), keeping its rotation.
-local function placeOnFloor(structure: PVInstance, x: number, z: number, floorTop: number)
+--- Only the yaw of an anchor (plots are rotated around Y only).
+local function getYaw(anchor: BasePart): CFrame
+	local look = anchor.CFrame.LookVector
+	return CFrame.Angles(0, math.atan2(-look.X, -look.Z), 0)
+end
+
+--- Moves a structure so it stands on the floor, centred on the anchor (shifted `sideOffset`
+-- studs along the anchor's right side), turned with the anchor. Templates are built facing
+-- an unrotated anchor, so a rotated plot gets its structures rotated the same way.
+local function placeOnFloor(structure: PVInstance, template: PVInstance, anchor: BasePart, sideOffset: number, floorTop: number)
+	local yaw = getYaw(anchor)
+	local templatePivot = template:GetPivot()
+	structure:PivotTo(CFrame.new(templatePivot.Position) * yaw * templatePivot.Rotation)
+
 	local pivot = structure:GetPivot()
 	local bboxCf, size = getBounds(structure)
 	local pivotAboveBottom = pivot.Y - (bboxCf.Y - size.Y / 2)
 	local centreOffset = Vector3.new(bboxCf.X - pivot.X, 0, bboxCf.Z - pivot.Z)
-	local target = Vector3.new(x, floorTop + pivotAboveBottom, z) - centreOffset
+	local spot = anchor.Position + yaw.RightVector * sideOffset
+	local target = Vector3.new(spot.X, floorTop + pivotAboveBottom, spot.Z) - centreOffset
 	structure:PivotTo(CFrame.new(target) * pivot.Rotation)
 end
 
@@ -231,7 +244,7 @@ local function getStructuresFolder(plot: Model): Folder
 	return folder :: Folder
 end
 
-local function spawnStructure(plot: Model, kind: StructureKind, x: number?, z: number?): Instance?
+local function spawnStructure(plot: Model, kind: StructureKind): Instance?
 	local spec = specsByKind[kind]
 	local template = templates[kind]
 	local anchor = plot:FindFirstChild(spec.Anchor) :: BasePart?
@@ -241,7 +254,7 @@ local function spawnStructure(plot: Model, kind: StructureKind, x: number?, z: n
 	end
 
 	local clone = template:Clone() :: PVInstance
-	placeOnFloor(clone, x or anchor.Position.X, z or anchor.Position.Z, getFloorTop(plot))
+	placeOnFloor(clone, template :: PVInstance, anchor, 0, getFloorTop(plot))
 	-- Parent last: services attach prompts when the tagged instance enters Workspace.
 	clone.Parent = getStructuresFolder(plot)
 	return clone
@@ -255,16 +268,14 @@ local function getCageSpacing(): number
 	return size.X + CAGE_GAP
 end
 
---- X positions of a row of `count` cages centred on the anchor.
-local function getCageXPositions(plot: Model, count: number): { number }
-	local anchor = plot:FindFirstChild(specsByKind.Cage.Anchor) :: BasePart?
-	local positions = {}
-	if not anchor then return positions end
+--- Side offsets (along the anchor's right side) of a row of `count` cages centred on the anchor.
+local function getCageOffsets(count: number): { number }
+	local offsets = {}
 	local spacing = getCageSpacing()
 	for i = 1, count do
-		table.insert(positions, anchor.Position.X + (i - (count + 1) / 2) * spacing)
+		table.insert(offsets, (i - (count + 1) / 2) * spacing)
 	end
-	return positions
+	return offsets
 end
 
 local function teleportToPlot(player: Player, plot: Model)
@@ -408,20 +419,21 @@ function PlotService.syncCages(userId: number)
 	local data = DataService and DataService.getPlayerData(userId)
 	local owned = if data then data.PlotData.CageCount else 1
 	local count = math.clamp(owned, 1, PlotService.getCageCapacity())
-	local xs = getCageXPositions(plot, count)
+	local offsets = getCageOffsets(count)
 	local anchor = plot:FindFirstChild(specsByKind.Cage.Anchor) :: BasePart?
 	if not anchor then return end
+	local template = templates.Cage :: PVInstance
 
 	for i = 1, count do
 		local cageId = "CAGE_" .. i
 		local cage = PlotService.findStructure(userId, "Cage", cageId) :: PVInstance?
 		if cage then
-			placeOnFloor(cage, xs[i], anchor.Position.Z, getFloorTop(plot))
+			placeOnFloor(cage, template, anchor, offsets[i], getFloorTop(plot))
 		else
-			local clone = templates.Cage:Clone() :: PVInstance
+			local clone = template:Clone() :: PVInstance
 			clone.Name = "Cage" .. i
 			clone:SetAttribute("CageID", cageId)
-			placeOnFloor(clone, xs[i], anchor.Position.Z, getFloorTop(plot))
+			placeOnFloor(clone, template, anchor, offsets[i], getFloorTop(plot))
 			clone.Parent = getStructuresFolder(plot)
 		end
 	end

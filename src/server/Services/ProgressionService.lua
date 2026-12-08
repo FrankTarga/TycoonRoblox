@@ -16,7 +16,7 @@ local Types = require(ReplicatedStorage.Modules.Types)
 local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig)
 local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
-local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
+local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 
 local ProgressionService = {}
 
@@ -249,9 +249,7 @@ function ProgressionService.sellFossil(userId: number, itemUID: string): (boolea
 		return false, "Only fossils can be sold"
 	end
 
-	local fossilInfo = FossilConfig.getFossil(item.ConfigID)
-	local baseValue = if fossilInfo then fossilInfo.Value else 10
-	local earned = math.max(1, math.floor(baseValue * EconomyConfig.FossilSellMultiplier))
+	local earned = ItemUtils.getSellPrice(item)
 
 	-- Remove from inventory
 	local removed = InventoryService.removeItem(userId, itemUID)
@@ -284,11 +282,10 @@ function ProgressionService.init()
 		zonesUpdatedRemote     = remoteEventsFolder:WaitForChild("ZonesUpdated", 5) :: RemoteEvent?
 		plotUpdatedRemote      = remoteEventsFolder:WaitForChild("PlotUpdated", 5) :: RemoteEvent?
 
-		-- Buying and equipping tools go through ShopService (buying is only allowed at the shop).
+		-- Buying/equipping tools and selling fossils go through ShopService (only at the shop).
 		local reqUnlockZone = remoteEventsFolder:WaitForChild("RequestUnlockZone", 5) :: RemoteEvent?
 		local reqExpandPlot = remoteEventsFolder:WaitForChild("RequestExpandPlot", 5) :: RemoteEvent?
 		local reqBuyCage    = remoteEventsFolder:WaitForChild("RequestBuyCage", 5) :: RemoteEvent?
-		local reqSellFossil = remoteEventsFolder:WaitForChild("RequestSellFossil", 5) :: RemoteEvent?
 
 		if reqUnlockZone then
 			reqUnlockZone.OnServerEvent:Connect(function(player: Player, zoneId: any)
@@ -307,14 +304,6 @@ function ProgressionService.init()
 		if reqBuyCage then
 			reqBuyCage.OnServerEvent:Connect(function(player: Player)
 				ProgressionService.buyCage(player.UserId)
-			end)
-		end
-
-		if reqSellFossil then
-			reqSellFossil.OnServerEvent:Connect(function(player: Player, itemUID: any)
-				if typeof(itemUID) == "string" then
-					ProgressionService.sellFossil(player.UserId, itemUID)
-				end
 			end)
 		end
 	end

@@ -13,6 +13,7 @@ local FossilConfig  = require(ReplicatedStorage.Configurations.FossilConfig)
 local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
 local MachineConfig = require(ReplicatedStorage.Configurations.MachineConfig)
 local RarityConfig  = require(ReplicatedStorage.Configurations.RarityConfig)
+local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 
 local ItemUtils = {}
 
@@ -136,6 +137,18 @@ function ItemUtils.getDisplayName(item: Types.ItemData): string
 	end
 
 	return "Unknown Item"
+end
+
+--- Price the Tool Shop pays for a fossil (0 for anything else).
+-- Fossil value × rarity multiplier × cleaning bonus (1 + Quality%) × FossilSellMultiplier.
+function ItemUtils.getSellPrice(item: Types.ItemData): number
+	if item.ItemType ~= "Fossil" then return 0 end
+	local fossilInfo = FossilConfig.getFossil(item.ConfigID)
+	local rarityInfo = RarityConfig.getRarity(item.Rarity)
+	local base = if fossilInfo then fossilInfo.Value else 5
+	local rarityMultiplier = if rarityInfo then rarityInfo.ValueMultiplier else 1
+	local cleanBonus = if item.IsCleaned then 1 + math.clamp(item.Quality, 0, 100) / 100 else 1
+	return math.max(1, math.floor(base * rarityMultiplier * cleanBonus * EconomyConfig.FossilSellMultiplier))
 end
 
 --- Returns the rarity color for an item.

@@ -34,7 +34,9 @@ EconomyConfig.PlotExpansionScaling    = 2.0
 EconomyConfig.CageBaseCost            = 200
 
 ---------- Sell ----------
-EconomyConfig.FossilSellMultiplier = 0.5  -- Fraction of base Value when selling
+-- Sell price = fossil Value × rarity ValueMultiplier × (1 + Quality% if cleaned) × this.
+-- A dirty common T-Rex Tooth sells for $10, a cleaned one (85%) for $18.
+EconomyConfig.FossilSellMultiplier = 2
 
 --- Returns the total XP required to reach the given level.
 function EconomyConfig.getXPForLevel(level: number): number

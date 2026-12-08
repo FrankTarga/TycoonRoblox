@@ -5,14 +5,17 @@
 
 	- The shop is any Workspace instance tagged "ToolShop". If the place has none,
 	  a default shop is built near the spawn so the game always has one.
-	- The shop's ProximityPrompt ("ShopPrompt") only opens the shop window on the client.
-	- Buying is only allowed next to a shop (checked on the server).
+	- The shop's ProximityPrompts only open windows on the client:
+	  "ShopPrompt" (E) the tool shop, "SellPrompt" (F) the fossil buyer.
+	- Buying tools and selling fossils are only allowed next to a shop (checked on the server).
 	  Equipping an owned tool works anywhere (from the inventory).
-	- Prices, levels and ownership are checked by ProgressionService.buyEquipment.
+	- Prices, levels and ownership are checked by ProgressionService; fossil prices come
+	  from ItemUtils.getSellPrice (the client shows the same price).
 
-	RemoteFunctions (client → server), both return a ShopResult:
+	RemoteFunctions (client → server), all return a ShopResult:
 	  BuyEquipment(equipmentId)
 	  EquipItem(equipmentId)
+	  SellFossils({ itemUID })
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -24,6 +27,8 @@ local ShopService = {}
 
 local SHOP_TAG = "ToolShop"
 local SHOP_PROMPT_NAME = "ShopPrompt"
+local SELL_PROMPT_NAME = "SellPrompt"
+local MAX_SELL_BATCH = 200
 local SHOP_REACH = 20 -- studs from the shop's pivot where buying is allowed
 
 -- Where the default shop is built: east of the spawn, its counter facing the central path.
@@ -34,11 +39,14 @@ export type ShopResult = {
 	Message: string,
 	Money: number?,
 	Equipment: any?,
+	Earned: number?,
 }
 
 -- Service dependencies
 local DataService = nil
 local ProgressionService = nil
+local InventoryService = nil
+local CarryingService = nil
 
 -------------------------------------------------------------------------
 -- DEFAULT SHOP BUILDER
@@ -106,6 +114,34 @@ local function buildDefaultShop(): Model
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = counterTop
+
+	local sellPrompt = Instance.new("ProximityPrompt")
+	sellPrompt.Name = SELL_PROMPT_NAME
+	sellPrompt.ActionText = "Sell Fossils"
+	sellPrompt.ObjectText = "Fossil Buyer"
+	sellPrompt.KeyboardKeyCode = Enum.KeyCode.F
+	sellPrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	sellPrompt.HoldDuration = 0
+	sellPrompt.MaxActivationDistance = 10
+	sellPrompt.RequiresLineOfSight = false
+	sellPrompt.Parent = counterTop
+
+	-- "We buy fossils" board on the counter front
+	local sellBoard = makePart(shop, "SellBoard", Vector3.new(4.4, 1.4, 0.2), CFrame.new(3.6, 1.6, -4.4), Color3.fromRGB(40, 32, 26), Enum.Material.Wood, false)
+	local sellGui = Instance.new("SurfaceGui")
+	sellGui.Face = Enum.NormalId.Front
+	sellGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sellGui.PixelsPerStud = 50
+	sellGui.LightInfluence = 0
+	sellGui.Parent = sellBoard
+	local sellText = Instance.new("TextLabel")
+	sellText.BackgroundTransparency = 1
+	sellText.Size = UDim2.fromScale(1, 1)
+	sellText.Font = Enum.Font.FredokaOne
+	sellText.TextScaled = true
+	sellText.TextColor3 = Color3.fromRGB(120, 230, 130)
+	sellText.Text = "WE BUY FOSSILS"
+	sellText.Parent = sellGui
 
 	-- Tools on the back wall: shovels on the left, brushes on the right (by tier)
 	addShovelDisplay(shop, -5.5, Color3.fromRGB(130, 130, 130), Enum.Material.Metal)
@@ -186,20 +222,52 @@ function ShopService.isNearShop(position: Vector3): boolean
 	return false
 end
 
---- Buys a tool. A real player must be standing at a shop; server-side callers
---- without a Player instance (tests) skip the distance check.
-function ShopService.buy(userId: number, equipmentId: string): (boolean, string)
+--- True if the player is standing at a shop. Server-side callers without a Player
+--- instance (tests) count as at the shop.
+local function isPlayerAtShop(userId: number): boolean
 	local player = Players:GetPlayerByUserId(userId)
-	if player then
-		local character = player.Character
-		local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
-		if not root or not ShopService.isNearShop(root.Position) then
-			return false, "Visit the Tool Shop to buy tools"
-		end
+	if not player then return true end
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+	return root ~= nil and ShopService.isNearShop(root.Position)
+end
+
+--- Buys a tool (only at the shop).
+function ShopService.buy(userId: number, equipmentId: string): (boolean, string)
+	if not isPlayerAtShop(userId) then
+		return false, "Visit the Tool Shop to buy tools"
 	end
 
 	local success, message = ProgressionService.buyEquipment(userId, equipmentId)
 	return success, message or ""
+end
+
+--- Sells fossils from the inventory (only at the shop). A carried fossil is put down first.
+-- Anything that is not a fossil is skipped and kept. Returns success, message, money earned.
+function ShopService.sell(userId: number, itemUIDs: { string }): (boolean, string, number)
+	if not isPlayerAtShop(userId) then
+		return false, "Visit the Tool Shop to sell fossils", 0
+	end
+
+	local earned, sold = 0, 0
+	for _, uid in itemUIDs do
+		local item = InventoryService.getItem(userId, uid)
+		if item and item.ItemType == "Fossil" then
+			if CarryingService.getCarriedUID(userId) == uid then
+				CarryingService.clearCarriedItem(userId)
+			end
+			local success, amount = ProgressionService.sellFossil(userId, uid)
+			if success and typeof(amount) == "number" then
+				earned += amount
+				sold += 1
+			end
+		end
+	end
+
+	if sold == 0 then
+		return false, "No fossils to sell", 0
+	end
+	return true, string.format("Sold %d fossil%s for $%d", sold, if sold == 1 then "" else "s", earned), earned
 end
 
 --- Equips an owned tool (allowed anywhere).
@@ -225,6 +293,8 @@ end
 function ShopService.init()
 	DataService = require(ServerScriptService.Services.DataService)
 	ProgressionService = require(ServerScriptService.Services.ProgressionService)
+	InventoryService = require(ServerScriptService.Services.InventoryService)
+	CarryingService = require(ServerScriptService.Services.CarryingService)
 
 	if #ShopService.getShops() == 0 then
 		buildDefaultShop()
@@ -243,6 +313,25 @@ function ShopService.init()
 				end
 				local success, message = ShopService.buy(player.UserId, equipmentId)
 				return makeResult(player.UserId, success, message)
+			end
+		end
+
+		local sellRemote = remoteFunctions:WaitForChild("SellFossils", 5) :: RemoteFunction?
+		if sellRemote then
+			sellRemote.OnServerInvoke = function(player: Player, itemUIDs: any): ShopResult
+				if typeof(itemUIDs) ~= "table" or #itemUIDs > MAX_SELL_BATCH then
+					return makeResult(player.UserId, false, "Invalid request")
+				end
+				local uids: { string } = {}
+				for _, uid in itemUIDs do
+					if typeof(uid) == "string" then
+						table.insert(uids, uid)
+					end
+				end
+				local success, message, earned = ShopService.sell(player.UserId, uids)
+				local result = makeResult(player.UserId, success, message)
+				result.Earned = earned
+				return result
 			end
 		end
 

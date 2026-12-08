@@ -7,6 +7,8 @@
 	  1. The world has a Tool Shop with a "Browse Tools" prompt.
 	  2. Only positions next to the shop count as "at the shop" (buying is refused elsewhere).
 	  3. Buying through the shop charges the price, adds the tool and equips it.
+	  4. Selling fossils pays ItemUtils.getSellPrice, puts down a carried fossil and
+	     never sells anything that is not a fossil.
 
 	Uses a stand-in player (no Player instance), so the distance check of
 	ShopService.buy itself is skipped; the distance rule is tested through isNearShop.
@@ -15,8 +17,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local TestFramework = require(ReplicatedStorage.Tests.TestFramework)
-local DataService   = require(ServerScriptService.Services.DataService)
+local TestFramework    = require(ReplicatedStorage.Tests.TestFramework)
+local ItemUtils        = require(ReplicatedStorage.Modules.ItemUtils)
+local DataService      = require(ServerScriptService.Services.DataService)
+local InventoryService = require(ServerScriptService.Services.InventoryService)
 
 local describe   = TestFramework.describe
 local it         = TestFramework.it
@@ -26,15 +30,17 @@ local afterEach  = TestFramework.afterEach
 
 local BUYER = { UserId = 999060, Name = "ShopBuyer" }
 
-return function(ShopService: any)
+return function(ShopService: any, CarryingService: any)
 
 	describe("ShopService - Public Tool Shop", function()
 		beforeEach(function()
+			CarryingService.clearCarriedItem(BUYER.UserId)
 			DataService.removePlayerData(BUYER.UserId)
 			DataService.initPlayerData(BUYER :: any)
 		end)
 
 		afterEach(function()
+			CarryingService.clearCarriedItem(BUYER.UserId)
 			DataService.removePlayerData(BUYER.UserId)
 		end)
 
@@ -67,6 +73,42 @@ return function(ShopService: any)
 			local again = ShopService.buy(BUYER.UserId, "IRON_SHOVEL")
 			expect(again).toBe(false)
 			expect(data.Money).toBe(750)
+		end)
+
+		it("should sell fossils for the shown price, drop a carried one and keep non-fossils", function()
+			local data = DataService.getPlayerData(BUYER.UserId)
+			local startMoney = data.Money
+
+			local clean = ItemUtils.createFossilItem("TREX_TOOTH")
+			local dirty = ItemUtils.createFossilItem("TREX_TOOTH")
+			assert(clean and dirty, "could not create fossils")
+			clean.IsCleaned = true
+			clean.Quality = 80
+			local dna = ItemUtils.createDNAItem(clean)
+			assert(dna, "could not create DNA")
+			InventoryService.addItem(BUYER.UserId, clean)
+			InventoryService.addItem(BUYER.UserId, dirty)
+			InventoryService.addItem(BUYER.UserId, dna)
+			CarryingService.setCarriedItem(BUYER.UserId, clean.ItemUID)
+
+			-- A cleaned fossil is worth more than a dirty one.
+			local cleanPrice = ItemUtils.getSellPrice(clean)
+			local dirtyPrice = ItemUtils.getSellPrice(dirty)
+			expect(cleanPrice > dirtyPrice).toBe(true)
+
+			local success, _, earned = ShopService.sell(BUYER.UserId, { clean.ItemUID, dirty.ItemUID, dna.ItemUID })
+			expect(success).toBe(true)
+			expect(earned).toBe(cleanPrice + dirtyPrice)
+			expect(data.Money).toBe(startMoney + cleanPrice + dirtyPrice)
+			expect(InventoryService.hasItem(BUYER.UserId, clean.ItemUID)).toBe(false)
+			expect(InventoryService.hasItem(BUYER.UserId, dirty.ItemUID)).toBe(false)
+			expect(InventoryService.hasItem(BUYER.UserId, dna.ItemUID)).toBe(true)
+			expect(CarryingService.getCarriedUID(BUYER.UserId)).toBeNil()
+
+			-- Selling again finds nothing and pays nothing.
+			local again = ShopService.sell(BUYER.UserId, { clean.ItemUID })
+			expect(again).toBe(false)
+			expect(data.Money).toBe(startMoney + cleanPrice + dirtyPrice)
 		end)
 	end)
 

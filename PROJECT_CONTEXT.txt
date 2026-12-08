@@ -862,7 +862,8 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 - **Max Players must match the plot count.** The place has 4 plots; a player who joins with no free plot is kicked. Set the place's Max Players to 4 (it was 60).
 - **Tool purchase success path only covered by specs.** In Studio the test player had $100 and Level 1, so no tool could be bought in play; `Shop.spec` and `Progression.spec` cover the purchase. Refusals (level, unowned equip, far from the shop) were checked through the real remotes.
 - **UI not checked on a phone-sized screen.** Windows scale down with the viewport (`UIKit.window`), but no mobile emulation was run.
-- **Spec tests confirmed (2026-12-08):** 101/101 pass in Studio Play (90 + 8 in `Plot.spec` + 3 in `Shop.spec`). Before that, every config module failed to parse (`Config.Field: Type = {}` is not valid Luau), so nothing ran.
+- **Fossil selling and rotated plots not run yet.** Written without a Studio run at the user's request: the sell counter, the new sell-price formula, the 4th `Shop.spec` test and structures turning with rotated plots have not been played or run. Run the specs (Play) before relying on them.
+- **Spec tests confirmed (2026-12-08):** 101/101 pass in Studio Play (90 + 8 in `Plot.spec` + 3 in `Shop.spec`), before the fossil-selling change. Before that, every config module failed to parse (`Config.Field: Type = {}` is not valid Luau), so nothing ran.
 - **Single-player loop playtested in Studio (2026-12-08):** dig → clean → DNA Extractor → Incubator → cage works through the real ProximityPrompts. Prompts now use one key per action (E insert/place, F collect, R retrieve); before, shared E keys hid "Collect DNA" and "Place Dinosaur". Not tested with 2 players.
 - **Cage retrieve not wired.** `CageService.retrieveDinosaur` has no remote or client handler; `CageRetrievePrompt` is disabled until it is.
 - **Save/restore not tested in Studio.** "Enable Studio Access to API Services" was off, so DataStore calls fail (403) and the player gets the unsaved fallback after ~25s of retries.
@@ -870,6 +871,7 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 
 **Per-player plots (2026-12-08):**
 - `Workspace.Plots` holds the builder-made plots (`Plot1`–`Plot4`, attribute `PlotID`), each with anchors `DNAExtractorAnchor`, `IncubatorAnchor`, `CleaningStationAnchor`, `CagesAnchor`, a `SpawnPad` and a `SignBoard.OwnerSign`.
+- Plot layout: the front (sign and SpawnPad) faces the hub/spawn to the north (+Z); machines in the middle row; cages at the back (south). The plots were rotated 180° in Studio on 2026-12-08 for this. Structures turn with their anchor (yaw only), so a plot can be rotated freely; templates are authored for an unrotated anchor.
 - `PlotService` assigns the first free plot on join (before data loads), sets `OwnerUserId` on the plot, fills the sign, spawns the player on the pad (also on respawn), and clones the structures from `ServerStorage.PlotTemplates` into `<Plot>.Structures`: DNA Extractor, Incubator, Cleaning Station, and `PlotData.CageCount` cages (`Cage1`, `Cage2`… with `CageID` `CAGE_1`…) in a row centred on `CagesAnchor`. On leave (after saving) the plot is released and its structures destroyed.
 - Edit the look of a structure by editing its template in `ServerStorage.PlotTemplates`. If a template is missing, PlotService falls back to the old shared model in Workspace, then to a placeholder part.
 - Every interaction is validated server-side with `PlotService.validateInteraction` (structure kind, plot owner, distance). Remotes require the structure instance; the cage's `CageID` is read from the cage, never from the client.
@@ -883,6 +885,8 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 - Client `ShopController`: shovels and brushes with stats, price and level; buttons show Buy / Equip / Equipped / Level N / unaffordable price. Closes when the player walks 18+ studs away.
 - Client `InventoryUIController`: "Inventory [G]" button under the HUD; tabs All / Fossils / DNA / Dinosaurs / Tools; click an item to carry it (again to put it away); every item shows where it goes next. Bottom "Carrying" bar with the next step and "Put away [Q]".
 - `src/client/UI/UIKit.lua` (shared window and button style, scales windows to small screens) and `src/client/UI/PlayerState.lua` (client copy of money, level and tools).
+- Fossil Buyer: the shop counter also has a `SellPrompt` (F, "Sell Fossils") and a "WE BUY FOSSILS" board. Client `SellController` lists fossils by price with per-item Sell and "Sell all". `RemoteFunctions.SellFossils({ itemUID })` only works at the shop, skips non-fossils, and puts down a carried fossil before selling it. The old `RequestSellFossil` event was removed.
+- Sell price (`ItemUtils.getSellPrice`, shared by server and client): fossil Value × rarity ValueMultiplier × (1 + Quality/100 if cleaned) × `EconomyConfig.FossilSellMultiplier` (2). Common T-Rex Tooth: $10 dirty, $18 cleaned at 85%.
 - Playtested in Studio: shop window and refusals, then dig → carry from inventory → clean → DNA Extractor → carry DNA → Incubator → carry dinosaur → cage, all through the UI and prompts, plus Q to put away.
 
 **Persistence rewrite (2026-12-08):**
@@ -972,7 +976,6 @@ ReplicatedStorage/
     RequestUnlockZone
     RequestExpandPlot
     RequestBuyCage
-    RequestSellFossil
     MoneyUpdated
     XPUpdated
     LevelUpdated
@@ -986,6 +989,7 @@ ReplicatedStorage/
     GetMachineState
     BuyEquipment   (only next to the Tool Shop)
     EquipItem
+    SellFossils    (only next to the Tool Shop)
 
 ServerScriptService/
   Main.server.lua
@@ -1017,6 +1021,7 @@ StarterPlayer/
       PlotController.lua
       InventoryUIController.lua
       ShopController.lua
+      SellController.lua
     UI/
       UIKit.lua
       PlayerState.lua
@@ -1057,9 +1062,9 @@ Workspace/
 
 (Notes on 1–9: the cleaning station, machines and cages are no longer auto-provisioned in the world; PlotService builds them per plot.)
 
-13. **ShopService:** Public Tool Shop (default build near the spawn), shop-only purchases, equip anywhere.
+13. **ShopService:** Public Tool Shop (default build near the spawn), shop-only tool purchases and fossil selling, equip anywhere.
 
-**Game Status:** The full single-player loop is playable in Studio through the UI (inventory, carrying bar, Tool Shop). Next: save/restore test with Studio API access on, a 2-player test, fossil selling and a way for new players to earn their first money faster (tools cost $200+ and need Level 2).
+**Game Status:** The full single-player loop is playable in Studio through the UI (inventory, carrying bar, Tool Shop). Fossil selling and the rotated plots are written but not yet run. Next: run the specs and play the sell counter, save/restore test with Studio API access on, a 2-player test.
 
 ---
 

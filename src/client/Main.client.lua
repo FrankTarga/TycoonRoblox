@@ -114,6 +114,7 @@ local HUDController = require(Controllers:WaitForChild("HUDController"))
 local PlotController = require(Controllers:WaitForChild("PlotController"))
 local InventoryUIController = require(Controllers:WaitForChild("InventoryUIController"))
 local ShopController = require(Controllers:WaitForChild("ShopController"))
+local SellController = require(Controllers:WaitForChild("SellController"))
 
 PlotController.init()
 CarryController.init()
@@ -125,6 +126,7 @@ CageController.init()
 HUDController.init()
 InventoryUIController.init()
 ShopController.init()
+SellController.init()
 
 -- Controllers to be hooked in future phases:
 -- local UIController = require(Controllers.UIController)

@@ -41,6 +41,7 @@ local InventoryController = nil
 local CarryController = nil
 local HUDController = nil
 local ShopController = nil
+local SellController = nil
 
 local window: UIKit.Window? = nil
 local grid: ScrollingFrame? = nil
@@ -404,6 +405,9 @@ function InventoryUIController.open()
 	if ShopController then
 		ShopController.close()
 	end
+	if SellController then
+		SellController.close()
+	end
 	window.Gui.Enabled = true
 	render()
 end
@@ -431,6 +435,7 @@ function InventoryUIController.init()
 	CarryController = require(script.Parent:WaitForChild("CarryController"))
 	HUDController = require(script.Parent:WaitForChild("HUDController"))
 	ShopController = require(script.Parent:WaitForChild("ShopController"))
+	SellController = require(script.Parent:WaitForChild("SellController"))
 
 	PlayerState.start()
 

@@ -39,7 +39,6 @@ Remotes.Events = {
 	RequestUnlockZone    = "RequestUnlockZone",     -- Client → Server
 	RequestExpandPlot    = "RequestExpandPlot",     -- Client → Server
 	RequestBuyCage       = "RequestBuyCage",        -- Client → Server
-	RequestSellFossil    = "RequestSellFossil",     -- Client → Server
 	MoneyUpdated         = "MoneyUpdated",          -- Server → Client
 	XPUpdated            = "XPUpdated",             -- Server → Client
 	LevelUpdated         = "LevelUpdated",          -- Server → Client
@@ -57,9 +56,10 @@ Remotes.Functions = {
 	GetInventory   = "GetInventory",
 	GetMachineState = "GetMachineState",
 
-	-- Tool Shop (ShopService): both return { Success, Message, Money, Equipment }
+	-- Tool Shop (ShopService): all return { Success, Message, Money, Equipment, Earned? }
 	BuyEquipment   = "BuyEquipment",   -- only next to the Tool Shop
 	EquipItem      = "EquipItem",
+	SellFossils    = "SellFossils",    -- { ItemUID }, only next to the Tool Shop
 }
 
 return Remotes
