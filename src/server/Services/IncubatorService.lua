@@ -33,6 +33,7 @@ local IncubatorService = {}
 local DataService = nil
 local InventoryService = nil
 local CarryingService = nil
+local PlotService = nil
 
 -- Remotes
 local remoteEventsFolder: Folder? = nil
@@ -130,16 +131,6 @@ local function fireXPUpdate(userId: number, data: Types.PlayerData)
 			print(string.format("[IncubatorService] Player %d leveled up to Level %d!", userId, nextLevel))
 		end
 	end
-end
-
-local function getStationPosition(machine: Instance): Vector3?
-	if machine:IsA("BasePart") then
-		return machine.Position
-	elseif machine:IsA("Model") then
-		local primary = machine.PrimaryPart or machine:FindFirstChildWhichIsA("BasePart")
-		return if primary then primary.Position else nil
-	end
-	return nil
 end
 
 -------------------------------------------------------------------------
@@ -268,21 +259,12 @@ function IncubatorService.insertItem(userId: number, machine: Instance?): (boole
 		return false, "Machine is not Idle"
 	end
 
-	-- 4. Validate physical distance if a machine instance is provided
+	-- 4. The incubator must be the one in this player's plot, and within reach.
+	-- (machine is nil only in unit tests; the remote handler always passes one)
 	if machine then
-		if not machine:IsDescendantOf(workspace) then
-			return false, "Invalid machine instance"
-		end
-
-		local machinePos = getStationPosition(machine)
-		if machinePos then
-			local player = Players:GetPlayerByUserId(userId)
-			if player and player.Character then
-				local root = player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if root and (root.Position - machinePos).Magnitude > MAX_INTERACTION_DISTANCE then
-					return false, "Too far from Dinosaur Incubator"
-				end
-			end
+		local _, reason = PlotService.validateInteraction(userId, machine, "Incubator", MAX_INTERACTION_DISTANCE)
+		if reason then
+			return false, reason
 		end
 	end
 
@@ -316,7 +298,7 @@ function IncubatorService.insertItem(userId: number, machine: Instance?): (boole
 end
 
 -------------------------------------------------------------------------
--- WORLD — AUTO-PROVISION & PROMPTS
+-- WORLD — PROMPTS
 -------------------------------------------------------------------------
 
 local function attachPromptsToMachine(machine: Instance)
@@ -342,38 +324,7 @@ local function attachPromptsToMachine(machine: Instance)
 	end
 end
 
-local function setupDefaultMachine()
-	local machinesFolder = workspace:FindFirstChild("Machines")
-	if not machinesFolder then
-		machinesFolder = Instance.new("Folder")
-		machinesFolder.Name = "Machines"
-		machinesFolder.Parent = workspace
-	end
-
-	local tagged = CollectionService:GetTagged(MACHINE_TAG)
-	local existing = machinesFolder:FindFirstChild("IncubatorMachine")
-
-	if #tagged == 0 and not existing then
-		-- Auto-provision a placeholder machine
-		local machine = Instance.new("Part")
-		machine.Name = "IncubatorMachine"
-		machine.Size = Vector3.new(6, 5, 5)
-		machine.Position = Vector3.new(44, 2, 0)
-		machine.Anchored = true
-		machine.CanCollide = true
-		machine.Material = Enum.Material.Glass
-		machine.Color = Color3.fromRGB(0, 180, 120)
-		machine:SetAttribute("MachineID", MACHINE_ID)
-		machine.Parent = machinesFolder
-
-		CollectionService:AddTag(machine, MACHINE_TAG)
-		attachPromptsToMachine(machine)
-		print("[IncubatorService] Auto-provisioned placeholder Incubator at (44, 2, 0).")
-	else
-		for _, m in tagged do attachPromptsToMachine(m) end
-		if existing then attachPromptsToMachine(existing) end
-	end
-end
+-- Incubators are built per player by PlotService (one in each plot); this only adds prompts.
 
 -------------------------------------------------------------------------
 -- INITIALIZATION
@@ -383,6 +334,7 @@ function IncubatorService.init()
 	DataService = require(ServerScriptService.Services.DataService)
 	InventoryService = require(ServerScriptService.Services.InventoryService)
 	CarryingService = require(ServerScriptService.Services.CarryingService)
+	PlotService = require(ServerScriptService.Services.PlotService)
 
 	remoteEventsFolder = ReplicatedStorage:WaitForChild("RemoteEvents", 10) :: Folder?
 	if remoteEventsFolder then
@@ -394,8 +346,13 @@ function IncubatorService.init()
 		if requestUseMachineRemote then
 			requestUseMachineRemote.OnServerEvent:Connect(function(player: Player, machineInst: any, machineIDArg: any)
 				if typeof(machineIDArg) ~= "string" or machineIDArg ~= MACHINE_ID then return end
-				local inst = if typeof(machineInst) == "Instance" then machineInst else nil
-				local success, result = IncubatorService.insertItem(player.UserId, inst)
+				-- Always require the machine: a nil instance would skip the ownership check.
+				local success, result
+				if typeof(machineInst) == "Instance" then
+					success, result = IncubatorService.insertItem(player.UserId, machineInst)
+				else
+					success, result = false, "Invalid structure"
+				end
 				if not success and machineStateUpdatedRemote then
 					machineStateUpdatedRemote:FireClient(player, {
 						MachineID = MACHINE_ID,
@@ -406,12 +363,13 @@ function IncubatorService.init()
 		end
 	end
 
-	-- New tagged machines get prompts automatically
+	-- Incubators (and the template in ServerStorage) get prompts as they appear
 	CollectionService:GetInstanceAddedSignal(MACHINE_TAG):Connect(function(m)
 		attachPromptsToMachine(m)
 	end)
-
-	setupDefaultMachine()
+	for _, m in CollectionService:GetTagged(MACHINE_TAG) do
+		attachPromptsToMachine(m)
+	end
 
 	-- Resume (or finish) an in-progress incubation after the player rejoins.
 	DataService.onPlayerDataLoaded(function(userId: number)

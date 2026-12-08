@@ -34,10 +34,14 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 	if triggeredPlayer ~= player then return end
 	if pendingRequest then return end
 
-	local cage = prompt.Parent
+	-- The prompt sits on a part of the cage; the cage itself carries the CageID.
+	local cage: Instance? = prompt.Parent
+	while cage and cage:GetAttribute("CageID") == nil do
+		cage = cage.Parent
+	end
 	if not cage then return end
 
-	local cageId = cage:GetAttribute("CageID") or "CAGE_1"
+	local cageId = cage:GetAttribute("CageID")
 
 	-- -----------------------------------------------------------
 	-- Place Dinosaur
@@ -76,6 +80,11 @@ end
 
 local function onCageUpdated(payload: any)
 	if typeof(payload) ~= "table" then return end
+	if payload.Error then
+		showCageFeedback(false, tostring(payload.Error))
+		pendingRequest = false
+		return
+	end
 	if payload.DinosaurID then
 		showCageFeedback(true, string.format("Cage %s now houses %s!", tostring(payload.CageID), tostring(payload.DinosaurID)))
 	else

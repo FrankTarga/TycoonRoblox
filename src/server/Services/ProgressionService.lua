@@ -23,6 +23,7 @@ local ProgressionService = {}
 -- Service dependencies
 local DataService = nil
 local InventoryService = nil
+local PlotService = nil
 
 -- Remotes
 local remoteEventsFolder: Folder? = nil
@@ -204,6 +205,11 @@ function ProgressionService.buyCage(userId: number): (boolean, string?)
 	local data = DataService.getPlayerData(userId)
 	if not data then return false, "Player data not found" end
 
+	-- Every cage must physically fit in the plot.
+	if PlotService and data.PlotData.CageCount >= PlotService.getCageCapacity() then
+		return false, "No room for another cage in your plot"
+	end
+
 	local cost = EconomyConfig.CageBaseCost
 	if data.Money < cost then
 		return false, "Insufficient funds"
@@ -211,6 +217,11 @@ function ProgressionService.buyCage(userId: number): (boolean, string?)
 
 	data.Money -= cost
 	data.PlotData.CageCount += 1
+
+	-- Build the new cage in the player's plot right away.
+	if PlotService then
+		PlotService.syncCages(userId)
+	end
 
 	notifyMoney(userId, data)
 	notifyPlot(userId, data)
@@ -264,6 +275,7 @@ end
 function ProgressionService.init()
 	DataService = require(ServerScriptService.Services.DataService)
 	InventoryService = require(ServerScriptService.Services.InventoryService)
+	PlotService = require(ServerScriptService.Services.PlotService)
 
 	remoteEventsFolder = ReplicatedStorage:WaitForChild("RemoteEvents", 10) :: Folder?
 	if remoteEventsFolder then

@@ -858,13 +858,24 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 **Development stage:** Foundation fixes. Code exists for all 10 phases, but it has NOT been verified by playtesting and has known structural gaps (see "Known gaps" below).
 
 **Known gaps (as of 2026-12-08):**
-- **No per-player plots.** `PlotService` is still a stub. There is ONE DNA Extractor, ONE Incubator and ONE cage in the world, shared by every player on the server; machine/cage state is per-player, so two players' cage visuals overlap. Implementing plots is the next priority.
-- **Spec tests confirmed (2026-12-08):** 90/90 pass in Studio Play. Before that, every config module failed to parse (`Config.Field: Type = {}` is not valid Luau), so nothing ran.
+- **Plots not tested with 2 real players.** Ownership is covered by `Plot.spec` (two stand-in owners) and the loop was played inside Plot1, but Test → Clients and Servers has not been run, so `PlotController` hiding other players' prompts is unverified.
+- **Max Players must match the plot count.** The place has 4 plots; a player who joins with no free plot is kicked. Set the place's Max Players to 4 (it was 60).
+- **No tool shop yet.** `ProgressionService.buyEquipment` and `RequestBuyEquipment` exist, but there is no shop structure or UI. The shop is meant to be the one public structure (with the excavation zones).
+- **Spec tests confirmed (2026-12-08):** 98/98 pass in Studio Play (90 + 8 in `Plot.spec`). Before that, every config module failed to parse (`Config.Field: Type = {}` is not valid Luau), so nothing ran.
 - **Single-player loop playtested in Studio (2026-12-08):** dig → clean → DNA Extractor → Incubator → cage works through the real ProximityPrompts. Prompts now use one key per action (E insert/place, F collect, R retrieve); before, shared E keys hid "Collect DNA" and "Place Dinosaur". Not tested with 2 players.
 - **No way to pick up an item in game.** Nothing calls `InventoryController.selectItem` (no inventory UI or keybind), so a real player cannot carry a fossil/DNA/dinosaur. The playtest fired `RequestCarryItem` directly.
 - **Cage retrieve not wired.** `CageService.retrieveDinosaur` has no remote or client handler; `CageRetrievePrompt` is disabled until it is.
 - **Save/restore not tested in Studio.** "Enable Studio Access to API Services" was off, so DataStore calls fail (403) and the player gets the unsaved fallback after ~25s of retries.
 - The earlier `tests/run_tests.py` (a Python re-implementation that never ran Luau code) and `tests/verify_syntax.py` were removed; their "65 tests passing" claims were not real coverage.
+
+**Per-player plots (2026-12-08):**
+- `Workspace.Plots` holds the builder-made plots (`Plot1`–`Plot4`, attribute `PlotID`), each with anchors `DNAExtractorAnchor`, `IncubatorAnchor`, `CleaningStationAnchor`, `CagesAnchor`, a `SpawnPad` and a `SignBoard.OwnerSign`.
+- `PlotService` assigns the first free plot on join (before data loads), sets `OwnerUserId` on the plot, fills the sign, spawns the player on the pad (also on respawn), and clones the structures from `ServerStorage.PlotTemplates` into `<Plot>.Structures`: DNA Extractor, Incubator, Cleaning Station, and `PlotData.CageCount` cages (`Cage1`, `Cage2`… with `CageID` `CAGE_1`…) in a row centred on `CagesAnchor`. On leave (after saving) the plot is released and its structures destroyed.
+- Edit the look of a structure by editing its template in `ServerStorage.PlotTemplates`. If a template is missing, PlotService falls back to the old shared model in Workspace, then to a placeholder part.
+- Every interaction is validated server-side with `PlotService.validateInteraction` (structure kind, plot owner, distance). Remotes require the structure instance; the cage's `CageID` is read from the cage, never from the client.
+- Cage purchases are capped by how many cages fit side by side on the plot floor (`PlotService.getCageCapacity()`, currently 2); a purchase builds the new cage immediately.
+- Public structures: the excavation zones (`Workspace.DigZones`) and, once built, the tool shop. Everything else is per plot.
+- Client `PlotController` hides prompts on other players' plots (presentation only).
 
 **Persistence rewrite (2026-12-08):**
 - `DataService` uses `UpdateAsync` only, with a session lock (JobId + timestamp, stale after 600s, auto-save every 120s refreshes it). Record format v2 `{ Version, Data, Session }`; legacy plain records are migrated on load.
@@ -932,6 +943,7 @@ ReplicatedStorage/
     Progression.spec.lua
     Persistence.spec.lua
     Expansion.spec.lua
+    Plot.spec.lua
   Remotes.lua
   RemoteEvents/
     RequestExcavation
@@ -992,20 +1004,26 @@ StarterPlayer/
       MachineController.lua
       CageController.lua
       HUDController.lua
+      PlotController.lua
 
 StarterGui/
   (HUD procedural fallback managed by HUDController)
 
+ServerStorage/  (built in Studio, not synced by Rojo)
+  PlotTemplates/
+    DNAExtractorMachine (tag "DNAExtractor", attribute MachineID; insert prompt E, collect prompt F)
+    IncubatorMachine (tag "Incubator", attribute MachineID; insert prompt E)
+    BeginnerCleaningStation (tag "CleaningStation"; CleanPrompt E)
+    StarterCage (tag "DinosaurCage", attribute CageID; place E, collect income F, retrieve R disabled)
+
 Workspace/
-  DigZones/
-    BeginnerExcavationSpot (Auto-provisioned or builder-placed with ProximityPrompt & ZoneID attribute)
-  CleaningStations/
-    BeginnerCleaningStation (Auto-provisioned or builder-placed with ProximityPrompt)
-  Machines/
-    DNAExtractorMachine (Auto-provisioned at position (28, 2, 0) with ExtractorInsertPrompt & ExtractorCollectPrompt, tagged "DNAExtractor")
-    IncubatorMachine (Auto-provisioned at position (44, 2, 0) with IncubatorInsertPrompt, tagged "Incubator")
-  Cages/
-    StarterCage (Auto-provisioned at position (0, 3, 25) with CagePlacementPrompt, CageCollectPrompt, CageRetrievePrompt, tagged "DinosaurCage")
+  DigZones/            public excavation zones
+    BeginnerExcavationSpot, DesertCanyonSpot, FrozenTundraSpot, VolcanicRidgeSpot
+  Plots/               built in Studio; PlotService fills them at runtime
+    Plot1..Plot4 (attribute PlotID; OwnerUserId set at runtime, 0 = free)
+      PlotFloor, *Anchor parts, SpawnPad, SignBoard.OwnerSign, fences
+      Structures/      (runtime) DNAExtractorMachine, IncubatorMachine, BeginnerCleaningStation, Cage1..CageN
+  Map/                 decoration and paths
 ```
 
 **Implemented systems:**
@@ -1018,10 +1036,13 @@ Workspace/
 7. **IncubatorService:** Authoritative per-player state machine for Dinosaur incubation (Idle/Processing states, DNA validation, item consumption, incubation timer, dinosaur item generation, automatic inventory collection, XP award, auto-provisioned machine).
 8. **CageService:** Authoritative dinosaur cage management and passive income system (placement validation, dinosaur consumption, passive income generation, income capping, authoritative collection into money balance, dinosaur retrieval, auto-provisioned cage).
 9. **ProgressionService:** Authoritative economy store, equipment purchasing and equipping, zone unlocks, plot expansions, cage purchases, and fossil selling.
-10. **Client Controllers:** `ExcavationController`, `CarryController`, `InventoryController`, `CleaningController`, `MachineController`, `CageController`, `HUDController`.
-11. **Spec tests:** `.spec.lua` suites in `src/shared/Tests`, run in Studio by `TestRunner.server.lua`. Not yet confirmed passing after the persistence rewrite.
+10. **Client Controllers:** `ExcavationController`, `CarryController`, `InventoryController`, `CleaningController`, `MachineController`, `CageController`, `HUDController`, `PlotController`.
+11. **Spec tests:** `.spec.lua` suites in `src/shared/Tests`, run in Studio by `TestRunner.server.lua`. 98/98 passing (2026-12-08).
+12. **PlotService:** Plot assignment/release, structure building from `ServerStorage.PlotTemplates`, ownership and reach validation for every plot interaction, cage row sized to `CageCount`, owner sign and spawn.
 
-**Game Status:** Code for all phases exists but is not playtested. Next: run the spec tests in Studio, playtest the MVP loop, then implement per-player plots (PlotService).
+(Notes on 1–9: the cleaning station, machines and cages are no longer auto-provisioned in the world; PlotService builds them per plot.)
+
+**Game Status:** Single-player loop works in Studio inside a personal plot. Next: inventory/carry UI (players cannot pick up items yet), the public tool shop, save/restore test with Studio API access on, and a 2-player test.
 
 ---
 

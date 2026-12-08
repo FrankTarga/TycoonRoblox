@@ -80,11 +80,20 @@ print("[Server] Services initialized.")
 local function onPlayerAdded(player: Player)
 	print("[Server] Player joined:", player.Name, "(", player.UserId, ")")
 
-	-- Load player session data from DataStore (session-locked, migrated & validated)
+	-- Every player needs their own plot (machines and cages are private).
+	-- Set the place's Max Players to the number of plots so this never happens.
+	if not PlotService.assignPlot(player) then
+		player:Kick("This server has no free plot. Please join another server.")
+		return
+	end
+
+	-- Load player session data from DataStore (session-locked, migrated & validated).
+	-- Loading also restores cages and machines into the plot (onPlayerDataLoaded callbacks).
 	local data = DataService.loadPlayerData(player.UserId)
 
 	if not data then
 		-- Never let a player in with blank data that could overwrite their real save.
+		PlotService.releasePlot(player.UserId)
 		player:Kick("We couldn't load your saved progress. Please rejoin in a moment.")
 		return
 	end
@@ -93,6 +102,7 @@ local function onPlayerAdded(player: Player)
 	if player.Parent ~= Players then
 		DataService.savePlayerData(player.UserId, true)
 		DataService.removePlayerData(player.UserId)
+		PlotService.releasePlot(player.UserId)
 		return
 	end
 
@@ -112,6 +122,7 @@ local function onPlayerRemoving(player: Player)
 	-- state (cages, machines) inside PlayerData, so nothing needs to be flushed first.
 	DataService.savePlayerData(player.UserId, true)
 	DataService.removePlayerData(player.UserId)
+	PlotService.releasePlot(player.UserId)
 
 	print("[Server] Player data saved & cleaned up:", player.Name)
 end

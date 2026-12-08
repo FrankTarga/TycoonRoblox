@@ -111,7 +111,9 @@ local CleaningController = require(Controllers:WaitForChild("CleaningController"
 local MachineController = require(Controllers:WaitForChild("MachineController"))
 local CageController = require(Controllers:WaitForChild("CageController"))
 local HUDController = require(Controllers:WaitForChild("HUDController"))
+local PlotController = require(Controllers:WaitForChild("PlotController"))
 
+PlotController.init()
 CarryController.init()
 InventoryController.init()
 ExcavationController.init()

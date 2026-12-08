@@ -27,6 +27,7 @@ local function runAllSuites()
 	local IncubatorService = require(ServerScriptService.Services.IncubatorService)
 	local CageService = require(ServerScriptService.Services.CageService)
 	local ProgressionService = require(ServerScriptService.Services.ProgressionService)
+	local PlotService = require(ServerScriptService.Services.PlotService)
 
 	-- Register spec files
 	local itemUtilsSpec     = require(TestsFolder:WaitForChild("ItemUtils.spec"))
@@ -39,6 +40,7 @@ local function runAllSuites()
 	local progressionSpec   = require(TestsFolder:WaitForChild("Progression.spec"))
 	local persistenceSpec   = require(TestsFolder:WaitForChild("Persistence.spec"))
 	local expansionSpec     = require(TestsFolder:WaitForChild("Expansion.spec"))
+	local plotSpec          = require(TestsFolder:WaitForChild("Plot.spec"))
 
 	TestFramework.clear()
 
@@ -52,6 +54,7 @@ local function runAllSuites()
 	progressionSpec(ProgressionService)
 	persistenceSpec()
 	expansionSpec()
+	plotSpec(PlotService, CarryingService, DNAExtractorService, CleaningService, CageService)
 
 	local results = TestFramework.runAll()
 

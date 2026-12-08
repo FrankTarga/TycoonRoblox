@@ -7,7 +7,7 @@
 	  1. Validates player cleaning requests (distance, station, fossil, uncleaned, brush equipped).
 	  2. Processes fossil cleaning: sets IsCleaned = true, assigns Quality rating, awards XP.
 	  3. Syncs updated fossil state across InventoryService and CarryingService.
-	  4. Auto-provisions and manages physical Cleaning Stations in Workspace.
+	  4. Adds prompts to the Cleaning Stations PlotService builds in each player's plot.
 ]]
 
 local Players = game:GetService("Players")
@@ -27,6 +27,7 @@ local CleaningService = {}
 local DataService = nil
 local InventoryService = nil
 local CarryingService = nil
+local PlotService = nil
 
 -- Remotes
 local remoteEventsFolder: Folder? = nil
@@ -43,16 +44,6 @@ local BASE_CLEANING_DURATION = 2.0 -- seconds
 -------------------------------------------------------------------------
 -- INTERNAL HELPERS
 -------------------------------------------------------------------------
-
-local function getStationPosition(station: Instance): Vector3?
-	if station:IsA("BasePart") then
-		return station.Position
-	elseif station:IsA("Model") then
-		local primary = station.PrimaryPart or station:FindFirstChildWhichIsA("BasePart")
-		return if primary then primary.Position else nil
-	end
-	return nil
-end
 
 -------------------------------------------------------------------------
 -- VALIDATION & DURATION
@@ -109,26 +100,12 @@ function CleaningService.validateCleaning(userId: number, station: Instance?): (
 		return false, "Equipped tool is not a brush", nil
 	end
 
-	-- 5. If a physical station is provided, validate distance
+	-- 5. The station must be the one in this player's plot, and within reach.
+	-- (station is nil only in unit tests; the remote handler always passes one)
 	if station then
-		if not station:IsDescendantOf(workspace) then
-			return false, "Invalid cleaning station", nil
-		end
-
-		local stationPos = getStationPosition(station)
-		if not stationPos then
-			return false, "Cleaning station has no physical position", nil
-		end
-
-		local player = Players:GetPlayerByUserId(userId)
-		if player and player.Character then
-			local root = player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root then
-				local distance = (root.Position - stationPos).Magnitude
-				if distance > MAX_INTERACTION_DISTANCE then
-					return false, "Too far from cleaning station", nil
-				end
-			end
+		local _, reason = PlotService.validateInteraction(userId, station, "CleaningStation", MAX_INTERACTION_DISTANCE)
+		if reason then
+			return false, reason, nil
 		end
 	end
 
@@ -237,44 +214,7 @@ function CleaningService.attachPromptToStation(station: Instance)
 	end
 end
 
---- Auto-provisions a default cleaning station in Workspace if none exists.
-function CleaningService.setupDefaultStations()
-	local stationsFolder = workspace:FindFirstChild("CleaningStations")
-	if not stationsFolder then
-		stationsFolder = Instance.new("Folder")
-		stationsFolder.Name = "CleaningStations"
-		stationsFolder.Parent = workspace
-	end
-
-	local tagged = CollectionService:GetTagged(CLEANING_STATION_TAG)
-	local children = stationsFolder:GetChildren()
-
-	if #tagged == 0 and #children == 0 then
-		local station = Instance.new("Part")
-		station.Name = "BeginnerCleaningStation"
-		station.Size = Vector3.new(5, 2, 4)
-		station.Position = Vector3.new(12, 1, 0)
-		station.Anchored = true
-		station.CanCollide = true
-		station.Material = Enum.Material.WoodPlanks
-		station.Color = Color3.fromRGB(130, 95, 60)
-		station.Parent = stationsFolder
-
-		CollectionService:AddTag(station, CLEANING_STATION_TAG)
-		CleaningService.attachPromptToStation(station)
-		print("[CleaningService] Auto-provisioned default Beginner Cleaning Station at (12, 1, 0).")
-	else
-		for _, st in tagged do
-			CleaningService.attachPromptToStation(st)
-		end
-		for _, st in children do
-			if st:IsA("BasePart") or st:IsA("Model") then
-				CollectionService:AddTag(st, CLEANING_STATION_TAG)
-				CleaningService.attachPromptToStation(st)
-			end
-		end
-	end
-end
+-- Cleaning stations are built per player by PlotService (one in each plot).
 
 -------------------------------------------------------------------------
 -- SERVICE INITIALIZATION
@@ -284,6 +224,7 @@ function CleaningService.init()
 	DataService = require(ServerScriptService.Services.DataService)
 	InventoryService = require(ServerScriptService.Services.InventoryService)
 	CarryingService = require(ServerScriptService.Services.CarryingService)
+	PlotService = require(ServerScriptService.Services.PlotService)
 
 	remoteEventsFolder = ReplicatedStorage:WaitForChild("RemoteEvents", 10) :: Folder?
 	if remoteEventsFolder then
@@ -294,8 +235,13 @@ function CleaningService.init()
 
 		if requestCleanFossilRemote then
 			requestCleanFossilRemote.OnServerEvent:Connect(function(player: Player, station: any)
-				local stationInst = if typeof(station) == "Instance" then station else nil
-				local success, result = CleaningService.cleanCarriedFossil(player.UserId, stationInst)
+				-- Always require the station: a nil instance would skip the ownership check.
+				local success, result
+				if typeof(station) == "Instance" then
+					success, result = CleaningService.cleanCarriedFossil(player.UserId, station)
+				else
+					success, result = false, "Invalid structure"
+				end
 				if not success and cleaningProgressRemote then
 					cleaningProgressRemote:FireClient(player, {
 						Status = "Failed",
@@ -307,11 +253,13 @@ function CleaningService.init()
 		end
 	end
 
+	-- Stations (and the template in ServerStorage) get prompts as they appear
 	CollectionService:GetInstanceAddedSignal(CLEANING_STATION_TAG):Connect(function(station)
 		CleaningService.attachPromptToStation(station)
 	end)
-
-	CleaningService.setupDefaultStations()
+	for _, station in CollectionService:GetTagged(CLEANING_STATION_TAG) do
+		CleaningService.attachPromptToStation(station)
+	end
 
 	print("[CleaningService] Initialized.")
 end

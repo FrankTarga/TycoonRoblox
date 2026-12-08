@@ -10,7 +10,8 @@
 	  4. Caps accumulated income at EconomyConfig.MaxAccumulatedIncome.
 	  5. Handles authoritative income collection and PlayerData updates.
 	  6. Supports dinosaur retrieval back to player inventory.
-	  7. Auto-provisions starter cage in Workspace.Cages.StarterCage.
+	  7. Adds prompts to the cages PlotService builds in each player's plot; only the
+	     plot owner can use them (the CageID is read from the cage, not the client).
 ]]
 
 local Players = game:GetService("Players")
@@ -30,6 +31,7 @@ local CageService = {}
 local DataService = nil
 local InventoryService = nil
 local CarryingService = nil
+local PlotService = nil
 
 -- Remotes
 local remoteEventsFolder: Folder? = nil
@@ -121,14 +123,18 @@ local function fireCageUpdate(userId: number, cage: Types.CageData, pendingIncom
 	end
 end
 
-local function getCagePosition(cage: Instance): Vector3?
-	if cage:IsA("BasePart") then
-		return cage.Position
-	elseif cage:IsA("Model") then
-		local primary = cage.PrimaryPart or cage:FindFirstChildWhichIsA("BasePart")
-		return if primary then primary.Position else nil
+--- Resolves a cage instance sent by a client to (cage structure, CageID) in the player's own plot.
+-- The CageID comes from the structure, never from the client.
+local function resolveCage(userId: number, cageInstance: Instance): (Instance?, string?, string?)
+	local structure, reason = PlotService.validateInteraction(userId, cageInstance, "Cage", MAX_INTERACTION_DISTANCE)
+	if not structure then
+		return nil, nil, reason
 	end
-	return nil
+	local cageId = structure:GetAttribute("CageID")
+	if typeof(cageId) ~= "string" then
+		return nil, nil, "Cage has no CageID"
+	end
+	return structure, cageId, nil
 end
 
 local function destroyCageVisual(userId: number, cageId: string)
@@ -266,32 +272,27 @@ function CageService.placeDinosaur(userId: number, cageId: string, cageInstance:
 		return false, "Only dinosaurs can be placed in cages"
 	end
 
-	-- 3. Validate cage data
+	-- 3. The cage must be in this player's plot and within reach; its CageID comes
+	-- from the structure. (cageInstance is nil only in unit tests.)
+	local structure: Instance? = nil
+	if cageInstance then
+		local resolvedId, reason
+		structure, resolvedId, reason = resolveCage(userId, cageInstance)
+		if not structure or not resolvedId then
+			return false, reason
+		end
+		cageId = resolvedId
+	end
+
+	-- 4. Validate cage data
 	local cage = getOrCreateCageData(userId, cageId)
 	if not cage then
 		return false, "Cage not found or not owned"
 	end
 
-	-- 4. Check if cage is already occupied
+	-- 5. Check if cage is already occupied
 	if cage.DinosaurID ~= nil then
 		return false, "Cage is already occupied"
-	end
-
-	-- 5. Distance check if cage instance is provided
-	if cageInstance then
-		if not cageInstance:IsDescendantOf(workspace) then
-			return false, "Invalid cage instance"
-		end
-		local cagePos = getCagePosition(cageInstance)
-		if cagePos then
-			local player = Players:GetPlayerByUserId(userId)
-			if player and player.Character then
-				local root = player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if root and (root.Position - cagePos).Magnitude > MAX_INTERACTION_DISTANCE then
-					return false, "Too far from cage"
-				end
-			end
-		end
 	end
 
 	-- 6. Consume dinosaur from carrying and inventory
@@ -314,7 +315,7 @@ function CageService.placeDinosaur(userId: number, cageId: string, cageInstance:
 	end
 
 	-- 9. Spawn physical visual
-	spawnCageVisual(userId, cageId, consumed, cageInstance)
+	spawnCageVisual(userId, cageId, consumed, structure)
 
 	-- 10. Notify client
 	fireCageUpdate(userId, cage, 0)
@@ -325,23 +326,18 @@ end
 
 --- Collects passive income from an occupied cage.
 function CageService.collectIncome(userId: number, cageId: string, cageInstance: Instance?): (boolean, any)
+	-- The cage must be in this player's plot and within reach (nil only in unit tests).
+	if cageInstance then
+		local structure, resolvedId, reason = resolveCage(userId, cageInstance)
+		if not structure or not resolvedId then
+			return false, reason
+		end
+		cageId = resolvedId
+	end
+
 	local cage = getOrCreateCageData(userId, cageId)
 	if not cage or not cage.DinosaurID then
 		return false, "No income to collect"
-	end
-
-	-- Distance check if instance provided
-	if cageInstance then
-		local cagePos = getCagePosition(cageInstance)
-		if cagePos then
-			local player = Players:GetPlayerByUserId(userId)
-			if player and player.Character then
-				local root = player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if root and (root.Position - cagePos).Magnitude > MAX_INTERACTION_DISTANCE then
-					return false, "Too far from cage"
-				end
-			end
-		end
 	end
 
 	local pending = CageService.calculatePendingIncome(userId, cageId)
@@ -371,6 +367,14 @@ end
 
 --- Retrieves a dinosaur from a cage, returning it to player inventory.
 function CageService.retrieveDinosaur(userId: number, cageId: string, cageInstance: Instance?): (boolean, any)
+	if cageInstance then
+		local structure, resolvedId, reason = resolveCage(userId, cageInstance)
+		if not structure or not resolvedId then
+			return false, reason
+		end
+		cageId = resolvedId
+	end
+
 	local cage = getOrCreateCageData(userId, cageId)
 	if not cage or not cage.DinosaurID then
 		return false, "No dinosaur in cage"
@@ -490,46 +494,12 @@ local function attachPromptsToCage(cage: Instance)
 	end
 end
 
---- Finds the world cage whose CageID attribute matches.
-local function findCageInstance(cageId: string): Instance?
-	for _, c in CollectionService:GetTagged(CAGE_TAG) do
-		if c:GetAttribute("CageID") == cageId then
-			return c
-		end
-	end
-	return nil
-end
+-- Cages are built per player by PlotService (CageCount of them in each plot).
 
-local function setupDefaultCages()
-	local cagesFolder = workspace:FindFirstChild("Cages")
-	if not cagesFolder then
-		cagesFolder = Instance.new("Folder")
-		cagesFolder.Name = "Cages"
-		cagesFolder.Parent = workspace
-	end
-
-	local tagged = CollectionService:GetTagged(CAGE_TAG)
-	local existing = cagesFolder:FindFirstChild("StarterCage")
-
-	if #tagged == 0 and not existing then
-		-- Create a starter cage
-		local cage = Instance.new("Part")
-		cage.Name = "StarterCage"
-		cage.Size = Vector3.new(14, 6, 14)
-		cage.Position = Vector3.new(0, 3, 25)
-		cage.Anchored = true
-		cage.CanCollide = true
-		cage.Material = Enum.Material.Metal
-		cage.Color = Color3.fromRGB(110, 110, 110)
-		cage:SetAttribute("CageID", DEFAULT_CAGE_ID)
-		cage.Parent = cagesFolder
-
-		CollectionService:AddTag(cage, CAGE_TAG)
-		attachPromptsToCage(cage)
-		print("[CageService] Auto-provisioned StarterCage at (0, 3, 25).")
-	else
-		for _, c in tagged do attachPromptsToCage(c) end
-		if existing then attachPromptsToCage(existing) end
+--- Tells the client why a cage action failed.
+local function fireCageError(player: Player, reason: string?)
+	if cageUpdatedRemote then
+		cageUpdatedRemote:FireClient(player, { Error = tostring(reason or "Action failed") })
 	end
 end
 
@@ -541,6 +511,7 @@ function CageService.init()
 	DataService = require(ServerScriptService.Services.DataService)
 	InventoryService = require(ServerScriptService.Services.InventoryService)
 	CarryingService = require(ServerScriptService.Services.CarryingService)
+	PlotService = require(ServerScriptService.Services.PlotService)
 
 	remoteEventsFolder = ReplicatedStorage:WaitForChild("RemoteEvents", 10) :: Folder?
 	if remoteEventsFolder then
@@ -552,27 +523,37 @@ function CageService.init()
 		levelUpdatedRemote         = remoteEventsFolder:WaitForChild("LevelUpdated", 5) :: RemoteEvent?
 
 		if requestPlaceDinosaurRemote then
-			requestPlaceDinosaurRemote.OnServerEvent:Connect(function(player: Player, cageInst: any, cageIdArg: any)
-				local cid = if typeof(cageIdArg) == "string" then cageIdArg else DEFAULT_CAGE_ID
-				local inst = if typeof(cageInst) == "Instance" then cageInst else nil
-				CageService.placeDinosaur(player.UserId, cid, inst)
+			-- The cage instance is required (a nil one would skip the ownership check);
+			-- the CageID is read from it, so the client's cageId argument is ignored.
+			requestPlaceDinosaurRemote.OnServerEvent:Connect(function(player: Player, cageInst: any)
+				if typeof(cageInst) ~= "Instance" then
+					fireCageError(player, "Invalid structure")
+					return
+				end
+				local success, result = CageService.placeDinosaur(player.UserId, DEFAULT_CAGE_ID, cageInst)
+				if not success then fireCageError(player, result) end
 			end)
 		end
 
 		if requestCollectIncomeRemote then
-			requestCollectIncomeRemote.OnServerEvent:Connect(function(player: Player, cageInst: any, cageIdArg: any)
-				local cid = if typeof(cageIdArg) == "string" then cageIdArg else DEFAULT_CAGE_ID
-				local inst = if typeof(cageInst) == "Instance" then cageInst else nil
-				CageService.collectIncome(player.UserId, cid, inst)
+			requestCollectIncomeRemote.OnServerEvent:Connect(function(player: Player, cageInst: any)
+				if typeof(cageInst) ~= "Instance" then
+					fireCageError(player, "Invalid structure")
+					return
+				end
+				local success, result = CageService.collectIncome(player.UserId, DEFAULT_CAGE_ID, cageInst)
+				if not success then fireCageError(player, result) end
 			end)
 		end
 	end
 
+	-- Cages (and the template in ServerStorage) get prompts as they appear
 	CollectionService:GetInstanceAddedSignal(CAGE_TAG):Connect(function(c)
 		attachPromptsToCage(c)
 	end)
-
-	setupDefaultCages()
+	for _, c in CollectionService:GetTagged(CAGE_TAG) do
+		attachPromptsToCage(c)
+	end
 
 	-- Rebuild cage visuals from saved data when a player's data finishes loading.
 	DataService.onPlayerDataLoaded(function(userId: number, data: Types.PlayerData)
@@ -588,7 +569,7 @@ function CageService.init()
 					IsCleaned = false,
 					ObtainedAt = os.time(),
 				}
-				spawnCageVisual(userId, cageId, dino, findCageInstance(cageId))
+				spawnCageVisual(userId, cageId, dino, PlotService.findStructure(userId, "Cage", cageId))
 			end
 		end
 	end)

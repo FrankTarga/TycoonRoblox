@@ -32,6 +32,7 @@ local DNAExtractorService = {}
 local DataService = nil
 local InventoryService = nil
 local CarryingService = nil
+local PlotService = nil
 
 -- Remotes
 local remoteEventsFolder: Folder? = nil
@@ -128,16 +129,6 @@ local function fireXPUpdate(userId: number, data: Types.PlayerData)
 			print(string.format("[DNAExtractorService] Player %d leveled up to Level %d!", userId, nextLevel))
 		end
 	end
-end
-
-local function getStationPosition(machine: Instance): Vector3?
-	if machine:IsA("BasePart") then
-		return machine.Position
-	elseif machine:IsA("Model") then
-		local primary = machine.PrimaryPart or machine:FindFirstChildWhichIsA("BasePart")
-		return if primary then primary.Position else nil
-	end
-	return nil
 end
 
 -------------------------------------------------------------------------
@@ -243,21 +234,12 @@ function DNAExtractorService.insertItem(userId: number, machine: Instance?): (bo
 		return false, "Machine is not Idle"
 	end
 
-	-- 4. Validate physical distance if a machine instance is provided
+	-- 4. The machine must be the one in this player's plot, and within reach.
+	-- (machine is nil only in unit tests; the remote handler always passes one)
 	if machine then
-		if not machine:IsDescendantOf(workspace) then
-			return false, "Invalid machine instance"
-		end
-
-		local machinePos = getStationPosition(machine)
-		if machinePos then
-			local player = Players:GetPlayerByUserId(userId)
-			if player and player.Character then
-				local root = player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if root and (root.Position - machinePos).Magnitude > MAX_INTERACTION_DISTANCE then
-					return false, "Too far from DNA Extractor"
-				end
-			end
+		local _, reason = PlotService.validateInteraction(userId, machine, "DNAExtractor", MAX_INTERACTION_DISTANCE)
+		if reason then
+			return false, reason
 		end
 	end
 
@@ -300,21 +282,11 @@ function DNAExtractorService.collectDNA(userId: number, machine: Instance?): (bo
 		return false, "No DNA available to collect"
 	end
 
-	-- Validate physical distance if machine instance provided
+	-- The machine must be the one in this player's plot, and within reach.
 	if machine then
-		if not machine:IsDescendantOf(workspace) then
-			return false, "Invalid machine instance"
-		end
-
-		local machinePos = getStationPosition(machine)
-		if machinePos then
-			local player = Players:GetPlayerByUserId(userId)
-			if player and player.Character then
-				local root = player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if root and (root.Position - machinePos).Magnitude > MAX_INTERACTION_DISTANCE then
-					return false, "Too far from DNA Extractor"
-				end
-			end
+		local _, reason = PlotService.validateInteraction(userId, machine, "DNAExtractor", MAX_INTERACTION_DISTANCE)
+		if reason then
+			return false, reason
 		end
 	end
 
@@ -344,7 +316,7 @@ function DNAExtractorService.collectDNA(userId: number, machine: Instance?): (bo
 end
 
 -------------------------------------------------------------------------
--- WORLD — AUTO-PROVISION & PROMPTS
+-- WORLD — PROMPTS
 -------------------------------------------------------------------------
 
 local function attachPromptsToMachine(machine: Instance)
@@ -395,38 +367,7 @@ local function attachPromptsToMachine(machine: Instance)
 	end
 end
 
-local function setupDefaultMachine()
-	local machinesFolder = workspace:FindFirstChild("Machines")
-	if not machinesFolder then
-		machinesFolder = Instance.new("Folder")
-		machinesFolder.Name = "Machines"
-		machinesFolder.Parent = workspace
-	end
-
-	local tagged = CollectionService:GetTagged(MACHINE_TAG)
-	local existing = machinesFolder:FindFirstChild("DNAExtractorMachine")
-
-	if #tagged == 0 and not existing then
-		-- Auto-provision a placeholder machine
-		local machine = Instance.new("Part")
-		machine.Name = "DNAExtractorMachine"
-		machine.Size = Vector3.new(5, 4, 4)
-		machine.Position = Vector3.new(28, 2, 0)
-		machine.Anchored = true
-		machine.CanCollide = true
-		machine.Material = Enum.Material.Metal
-		machine.Color = Color3.fromRGB(0, 120, 180)
-		machine:SetAttribute("MachineID", MACHINE_ID)
-		machine.Parent = machinesFolder
-
-		CollectionService:AddTag(machine, MACHINE_TAG)
-		attachPromptsToMachine(machine)
-		print("[DNAExtractorService] Auto-provisioned placeholder DNA Extractor at (28, 2, 0).")
-	else
-		for _, m in tagged do attachPromptsToMachine(m) end
-		if existing then attachPromptsToMachine(existing) end
-	end
-end
+-- Machines are built per player by PlotService (one in each plot); this only adds prompts.
 
 -------------------------------------------------------------------------
 -- INITIALIZATION
@@ -436,6 +377,7 @@ function DNAExtractorService.init()
 	DataService = require(ServerScriptService.Services.DataService)
 	InventoryService = require(ServerScriptService.Services.InventoryService)
 	CarryingService = require(ServerScriptService.Services.CarryingService)
+	PlotService = require(ServerScriptService.Services.PlotService)
 
 	remoteEventsFolder = ReplicatedStorage:WaitForChild("RemoteEvents", 10) :: Folder?
 	if remoteEventsFolder then
@@ -448,8 +390,13 @@ function DNAExtractorService.init()
 		if requestUseMachineRemote then
 			requestUseMachineRemote.OnServerEvent:Connect(function(player: Player, machineInst: any, machineIDArg: any)
 				if typeof(machineIDArg) ~= "string" or machineIDArg ~= MACHINE_ID then return end
-				local inst = if typeof(machineInst) == "Instance" then machineInst else nil
-				local success, result = DNAExtractorService.insertItem(player.UserId, inst)
+				-- Always require the machine: a nil instance would skip the ownership check.
+				local success, result
+				if typeof(machineInst) == "Instance" then
+					success, result = DNAExtractorService.insertItem(player.UserId, machineInst)
+				else
+					success, result = false, "Invalid structure"
+				end
 				if not success and machineStateUpdatedRemote then
 					machineStateUpdatedRemote:FireClient(player, {
 						MachineID = MACHINE_ID,
@@ -462,8 +409,12 @@ function DNAExtractorService.init()
 		if requestCollectOutputRemote then
 			requestCollectOutputRemote.OnServerEvent:Connect(function(player: Player, machineInst: any, machineIDArg: any)
 				if typeof(machineIDArg) ~= "string" or machineIDArg ~= MACHINE_ID then return end
-				local inst = if typeof(machineInst) == "Instance" then machineInst else nil
-				local success, result = DNAExtractorService.collectDNA(player.UserId, inst)
+				local success, result
+				if typeof(machineInst) == "Instance" then
+					success, result = DNAExtractorService.collectDNA(player.UserId, machineInst)
+				else
+					success, result = false, "Invalid structure"
+				end
 				if not success and machineStateUpdatedRemote then
 					machineStateUpdatedRemote:FireClient(player, {
 						MachineID = MACHINE_ID,
@@ -474,12 +425,13 @@ function DNAExtractorService.init()
 		end
 	end
 
-	-- New tagged machines get prompts automatically
+	-- Machines (and the template in ServerStorage) get prompts as they appear
 	CollectionService:GetInstanceAddedSignal(MACHINE_TAG):Connect(function(m)
 		attachPromptsToMachine(m)
 	end)
-
-	setupDefaultMachine()
+	for _, m in CollectionService:GetTagged(MACHINE_TAG) do
+		attachPromptsToMachine(m)
+	end
 
 	-- Resume an in-progress extraction after the player rejoins.
 	DataService.onPlayerDataLoaded(function(userId: number)
