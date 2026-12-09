@@ -278,6 +278,66 @@ BUILDERS.CARNOTAURUS_HORN = function(model)
 	end
 end
 
+-- Pachyrhinosaurus nose boss: a thick, flat, rugged pad of bone on a snout, with two
+-- small curved horns from the frill edge.
+BUILDERS.PACHYRHINOSAURUS_BOSS = function(model)
+	local base = CFrame.new(0, -0.9, 0)
+	newPart(model, "Snout", Vector3.new(1.8, 0.6, 0.9), base, ROOT)
+	newPart(model, "Boss", Vector3.new(1.4, 0.55, 1.1), base * CFrame.new(0.1, 0.55, 0), IVORY)
+	newPart(model, "BossTop", Vector3.new(1.1, 0.3, 0.9), base * CFrame.new(0.1, 0.9, 0), IVORY_DARK:Lerp(IVORY, 0.5))
+	-- rugged texture on top of the boss
+	for i = 1, 8 do
+		local a = math.rad(i * 45)
+		newPart(model, "Rugosity", Vector3.new(0.22, 0.18, 0.22), base * CFrame.new(0.1 + math.cos(a) * 0.45, 1.05, math.sin(a) * 0.35), GROOVE, nil, Enum.PartType.Ball)
+	end
+	-- two little horns curving up from the back edge
+	for _, z in { -0.35, 0.35 } do
+		local tip = chain(model, "Horn", base * CFrame.new(-0.8, 0.3, z), 3, 0.3, 0.13, 0.05, math.rad(20), IVORY)
+		newPart(model, "HornTip", Vector3.new(0.1, 0.1, 0.1), tip, IVORY, nil, Enum.PartType.Ball)
+	end
+end
+
+-- Troodon skull: a slender, low skull with very large round eye sockets.
+BUILDERS.TROODON_SKULL = function(model)
+	local base = CFrame.new(0, -0.6, 0)
+	newPart(model, "Cranium", Vector3.new(1.0, 0.85, 0.8), base * CFrame.new(-0.4, 0.1, 0), IVORY, nil, Enum.PartType.Ball)
+	-- long, narrowing snout
+	for i = 1, 4 do
+		local h = 0.55 - i * 0.08
+		newPart(model, "Snout", Vector3.new(0.4, h, 0.5 - i * 0.07), base * CFrame.new(-0.05 + i * 0.36, -0.05 - i * 0.03, 0), if i % 2 == 0 then IVORY else IVORY_DARK)
+	end
+	-- the big eye sockets on both sides
+	for _, z in { -0.36, 0.36 } do
+		newPart(model, "EyeSocket", Vector3.new(0.5, 0.5, 0.14), base * CFrame.new(-0.2, 0.18, z), ROOT, nil, Enum.PartType.Ball)
+		newPart(model, "EyeRim", Vector3.new(0.6, 0.6, 0.08), base * CFrame.new(-0.2, 0.18, z * 0.92), IVORY_DARK, nil, Enum.PartType.Ball)
+	end
+	-- little teeth along the jaw
+	for i = 1, 5 do
+		newPart(model, "Tooth", Vector3.new(0.07, 0.16, 0.07), base * CFrame.new(0.05 + i * 0.28, -0.36 - i * 0.02, 0.15), IVORY)
+		newPart(model, "Tooth", Vector3.new(0.07, 0.16, 0.07), base * CFrame.new(0.05 + i * 0.28, -0.36 - i * 0.02, -0.15), IVORY)
+	end
+end
+
+-- Nanuqsaurus fang: two long serrated fangs still set in a chunk of jawbone.
+BUILDERS.NANUQSAURUS_FANG = function(model)
+	local base = CFrame.new(0, -1.25, 0)
+	newPart(model, "Jaw", Vector3.new(1.7, 0.5, 0.7), base, ROOT)
+	for i = 1, 4 do
+		newPart(model, "Socket", Vector3.new(0.22, 0.12, 0.3), base * CFrame.new(-0.6 + i * 0.3, 0.26, 0), GROOVE)
+	end
+	for idx, x in { -0.3, 0.35 } do
+		local tip = chain(model, "Fang", base * CFrame.new(x, 0.25, 0), 6, 0.36, 0.3, 0.06, math.rad(-6 - idx * 2), IVORY)
+		newPart(model, "Tip", Vector3.new(0.12, 0.12, 0.12), tip, IVORY, nil, Enum.PartType.Ball)
+		-- serrations on the back edge
+		local edge = base * CFrame.new(x, 0.25, 0)
+		for k = 1, 5 do
+			edge = edge * CFrame.Angles(0, 0, math.rad(-6 - idx * 2)) * CFrame.new(0, 0.36, 0)
+			local r = 0.3 + (0.06 - 0.3) * ((k - 1) / 5)
+			newPart(model, "Serration", Vector3.new(0.06, 0.2, 0.1), edge * CFrame.new(-r * 0.92, -0.18, 0), GROOVE)
+		end
+	end
+end
+
 -- Tail club: short handle of fused vertebrae ending in a big two-lobed knob.
 BUILDERS.ANKYLOSAURUS_CLUB = function(model)
 	local base = CFrame.new(0, -1.3, 0)

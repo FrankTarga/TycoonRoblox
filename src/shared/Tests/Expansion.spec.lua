@@ -203,5 +203,51 @@ return function()
 		end)
 	end)
 
+	-- =========================================================
+	-- SUITE 5: Frozen Tundra species
+	-- =========================================================
+	describe("Expansion - Frozen Tundra species", function()
+		local new = {
+			{ Fossil = "PACHYRHINOSAURUS_BOSS", Dino = "PACHYRHINOSAURUS", Rarity = "Uncommon" },
+			{ Fossil = "TROODON_SKULL", Dino = "TROODON", Rarity = "Rare" },
+			{ Fossil = "NANUQSAURUS_FANG", Dino = "NANUQSAURUS", Rarity = "Epic" },
+		}
+
+		it("should map each new fossil to exactly one new dinosaur of the same rarity", function()
+			for _, e in new do
+				local fossil = FossilConfig.getFossil(e.Fossil)
+				local dino = DinosaurConfig.getDinosaur(e.Dino)
+				expect(fossil).toNotBeNil()
+				expect(dino).toNotBeNil()
+				if fossil and dino then
+					expect(fossil.DinosaurID).toBe(e.Dino)
+					expect(fossil.Rarity).toBe(e.Rarity)
+					expect(dino.Rarity).toBe(e.Rarity)
+					expect(#FossilConfig.getFossilsByDinosaur(e.Dino)).toBe(1)
+				end
+			end
+		end)
+
+		it("should put every new fossil in the Frozen Tundra pool, rarer ones less often", function()
+			local zone = ZoneConfig.getZone("FROZEN_TUNDRA") :: any
+			local w = zone.FossilWeights
+			for _, e in new do
+				expect(table.find(zone.AvailableFossils, e.Fossil)).toNotBeNil()
+				expect(w[e.Fossil] or 0).toBeGreaterThan(0)
+			end
+			expect(w.PACHYRHINOSAURUS_BOSS).toBeGreaterThan(w.TROODON_SKULL)
+			expect(w.TROODON_SKULL).toBeGreaterThan(w.NANUQSAURUS_FANG)
+		end)
+
+		it("should sit between the Desert Canyon and Volcanic Ridge species in income", function()
+			local function base(id: string): number
+				return (DinosaurConfig.getDinosaur(id) :: any).BaseIncome
+			end
+			expect(base("PACHYRHINOSAURUS")).toBeGreaterThan(base("OVIRAPTOR"))
+			expect(base("TROODON")).toBeGreaterThan(base("CARNOTAURUS"))
+			expect(base("NANUQSAURUS") < base("SPINOSAURUS")).toBe(true)
+		end)
+	end)
+
 end
 
