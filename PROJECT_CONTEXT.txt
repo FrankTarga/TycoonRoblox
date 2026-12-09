@@ -1175,10 +1175,12 @@ Workspace/
       - Auto: size first.
       - Colossal + Prismatic is refused.
     - Result: keeps the species and rarity, takes the best Quality of the three, and gets a new UID.
-    - Location: a public structure, never inside the plots. It is any Workspace instance tagged MergeMachine; with none, MergeService builds the default "Genetic Fusion Chamber".
-      - Default spot: (−44, 38) in the hub, north of the Tool Shop, front facing the plaza.
+    - Location: a public structure, never inside the plots. It is any Workspace instance tagged MergeMachine; with none, MergeService builds the default from src/server/MapBuild/MergeStation.lua.
+      - Default spot: (−44, 38) in the hub, north of the Tool Shop, front facing the plaza. The station saved in the place sits at (−32, 36), 45°.
       - The build removes the Map.Nature props under its footprint.
-      - Structure: platform with steps, 3 pedestals with glowing tubes to a glass capsule with an energy core, the "FUSÃO / EVOLUÇÃO" sign, and a HologramAnchor part.
+      - Look (steampunk expedition workshop): round cobblestone base with 3 steps and a wooden fence open at the front, 4 wooden pillars with brass clamps, an open canvas gable roof with 2 lanterns, a framed "MERGE & EVOLVE" sign on the ridge, a brass/copper capsule with a cyan helix and 2 smoking chimneys, 3 brass pedestals piped to it, and a brass console with gauges and levers.
+      - Rebuild in place (keeps position, tags, attributes): MapBuild.MergeStation.rebuild() at edit time.
+      - The capsule is translucent SmoothPlastic, not Glass: Glass hides the transparent parts behind it (the ForceField holograms).
     - Prompts (on the Console part):
       - MergeOpenPrompt (E) opens the window on the client.
       - MergeCollectPrompt (F) collects, handled on the server.

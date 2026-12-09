@@ -7,8 +7,8 @@
 
 	- The station is any Workspace instance tagged "MergeMachine" (Workspace.MergeStation,
 	  saved in the place, can be edited in Studio). If the place has none,
-	  the default Genetic Fusion Chamber is built in the hub (between the plaza and the
-	  Tool Shop), clearing the decorative trees under it.
+	  the default station (MapBuild/MergeStation: steampunk expedition workshop) is built
+	  in the hub (between the plaza and the Tool Shop), clearing the decorative trees under it.
 	- Prompts: "MergeOpenPrompt" (E) opens the window on the client; "MergeCollectPrompt"
 	  (F) collects the player's ready dinosaur (handled here on the server).
 	- Every player has their own state, saved in PlayerData.MachineStates.MergeMachine,
@@ -439,84 +439,8 @@ function MergeService.collectMerge(userId: number): (boolean, string, Types.Item
 end
 
 -------------------------------------------------------------------------
--- DEFAULT STATION (Genetic Fusion Chamber)
+-- DEFAULT STATION (steampunk expedition workshop, MapBuild/MergeStation)
 -------------------------------------------------------------------------
-
-local METAL = Color3.fromRGB(70, 78, 92)
-local METAL_LIGHT = Color3.fromRGB(150, 160, 175)
-local GLOW = Color3.fromRGB(80, 255, 200)
-
-local function part(parent: Instance, name: string, size: Vector3, localCf: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?, collide: boolean?): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.Size = size
-	p.CFrame = DEFAULT_CFRAME * localCf
-	p.Color = color
-	p.Material = material
-	if shape then p.Shape = shape end
-	p.CanCollide = if collide == nil then true else collide
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = parent
-	return p
-end
-
---- A glowing tube between two local points.
-local function tube(parent: Instance, a: Vector3, b: Vector3)
-	local length = (b - a).Magnitude
-	local p = Instance.new("Part")
-	p.Name = "Tube"
-	p.Anchored = true
-	p.CanCollide = false
-	p.Shape = Enum.PartType.Cylinder
-	p.Size = Vector3.new(length, 0.5, 0.5)
-	p.Material = Enum.Material.Neon
-	p.Color = GLOW
-	p.Transparency = 0.15
-	-- Cylinders run along their X axis
-	p.CFrame = DEFAULT_CFRAME * (CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0))
-	p.Parent = parent
-end
-
-local function signText(parent: BasePart, face: Enum.NormalId)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = face
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
-	gui.LightInfluence = 0
-	gui.Parent = parent
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.fromScale(1, 0.62)
-	title.Font = Enum.Font.FredokaOne
-	title.TextScaled = true
-	title.TextColor3 = GLOW
-	title.Text = "MERGE / EVOLVE"
-	title.Parent = gui
-	local sub = Instance.new("TextLabel")
-	sub.BackgroundTransparency = 1
-	sub.Position = UDim2.fromScale(0, 0.6)
-	sub.Size = UDim2.fromScale(1, 0.34)
-	sub.Font = Enum.Font.GothamBold
-	sub.TextScaled = true
-	sub.TextColor3 = Color3.fromRGB(235, 245, 255)
-	sub.Text = "3 identical dinosaurs → 1 evolved"
-	sub.Parent = gui
-end
-
-local function prompt(parent: Instance, name: string, action: string, key: Enum.KeyCode, pad: Enum.KeyCode)
-	local p = Instance.new("ProximityPrompt")
-	p.Name = name
-	p.ActionText = action
-	p.ObjectText = "Merge Machine"
-	p.KeyboardKeyCode = key
-	p.GamepadKeyCode = pad
-	p.HoldDuration = 0
-	p.MaxActivationDistance = 12
-	p.RequiresLineOfSight = false
-	p.Parent = parent
-end
 
 --- Removes the decorative trees / bushes / rocks (Workspace.Map.Nature) under the station.
 local function clearFootprint()
@@ -546,74 +470,12 @@ local function clearFootprint()
 	end
 end
 
+--- Fallback when the place has no station: the same model as Workspace.MergeStation
+--- (MapBuild/MergeStation), at the default spot in the hub.
 local function buildDefaultStation(): Model
 	clearFootprint()
-	local m = Instance.new("Model")
-	m.Name = "MergeStation"
-
-	-- Raised platform (local −Z is the front, towards the plaza) with steps
-	local base = part(m, "Platform", Vector3.new(22, 1.6, 20), CFrame.new(0, 0.8, 2), METAL, Enum.Material.DiamondPlate)
-	part(m, "PlatformTrim", Vector3.new(22.6, 0.3, 20.6), CFrame.new(0, 1.65, 2), GLOW, Enum.Material.Neon, nil, false).Transparency = 0.4
-	for i = 1, 3 do
-		local h = 1.6 - (i - 1) * 0.53
-		part(m, "Step", Vector3.new(10, h, 1.4), CFrame.new(0, h / 2, -8 - i * 1.4), METAL_LIGHT, Enum.Material.DiamondPlate)
-	end
-
-	-- Central capsule at the back: glass tube, rings and the energy core
-	local capsuleCf = CFrame.new(0, 1.6, 6)
-	part(m, "CapsuleBase", Vector3.new(1.2, 8, 8), capsuleCf * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.pi / 2), METAL_LIGHT, Enum.Material.Metal, Enum.PartType.Cylinder)
-	part(m, "CapsuleGlass", Vector3.new(9, 6.4, 6.4), capsuleCf * CFrame.new(0, 5.7, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(170, 240, 255), Enum.Material.Glass, Enum.PartType.Cylinder, false).Transparency = 0.6
-	for _, y in { 1.4, 10.3 } do
-		part(m, "CapsuleRing", Vector3.new(0.6, 7.4, 7.4), capsuleCf * CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.pi / 2), METAL, Enum.Material.Metal, Enum.PartType.Cylinder)
-		part(m, "CapsuleRingGlow", Vector3.new(0.25, 7.6, 7.6), capsuleCf * CFrame.new(0, y + 0.35, 0) * CFrame.Angles(0, 0, math.pi / 2), GLOW, Enum.Material.Neon, Enum.PartType.Cylinder, false)
-	end
-	part(m, "CapsuleTop", Vector3.new(1.6, 8, 8), capsuleCf * CFrame.new(0, 11.2, 0) * CFrame.Angles(0, 0, math.pi / 2), METAL_LIGHT, Enum.Material.Metal, Enum.PartType.Cylinder)
-	local core = part(m, "Core", Vector3.new(2.2, 2.2, 2.2), capsuleCf * CFrame.new(0, 9, 0), GLOW, Enum.Material.Neon, Enum.PartType.Ball, false)
-	local light = Instance.new("PointLight")
-	light.Color = GLOW
-	light.Range = 18
-	light.Brightness = 1.6
-	light.Parent = core
-	local sparks = Instance.new("ParticleEmitter")
-	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	sparks.Color = ColorSequence.new(GLOW)
-	sparks.LightEmission = 1
-	sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
-	sparks.Lifetime = NumberRange.new(0.8, 1.4)
-	sparks.Speed = NumberRange.new(1, 3)
-	sparks.SpreadAngle = Vector2.new(180, 180)
-	sparks.Rate = 12
-	sparks.Parent = core
-	-- where the client shows the player's dinosaurs while they merge
-	local anchor = part(m, "HologramAnchor", Vector3.new(1, 1, 1), capsuleCf * CFrame.new(0, 4.2, 0), GLOW, Enum.Material.SmoothPlastic, nil, false)
-	anchor.Transparency = 1
-	anchor.CanQuery = false
-
-	-- 3 input pedestals in an arc in front of the capsule, piped to it
-	local pedestals = { Vector3.new(-6.5, 0, -2), Vector3.new(0, 0, -4), Vector3.new(6.5, 0, -2) }
-	for i, p in pedestals do
-		local cf = CFrame.new(p + Vector3.new(0, 1.6, 0))
-		part(m, "Pedestal" .. i, Vector3.new(2.6, 2.6, 2.6), cf * CFrame.new(0, 1.3, 0), METAL_LIGHT, Enum.Material.Metal)
-		part(m, "PedestalPad" .. i, Vector3.new(0.3, 2.4, 2.4), cf * CFrame.new(0, 2.7, 0) * CFrame.Angles(0, 0, math.pi / 2), GLOW, Enum.Material.Neon, Enum.PartType.Cylinder, false)
-		tube(m, p + Vector3.new(0, 4.1, 0), Vector3.new(0, 6.6, 6) + (p - Vector3.new(0, 0, 6)).Unit * 3.2)
-	end
-
-	-- Sign frame above the capsule
-	part(m, "SignPostL", Vector3.new(0.8, 15, 0.8), CFrame.new(-6.2, 1.6 + 7.5, 9.2), METAL, Enum.Material.Metal)
-	part(m, "SignPostR", Vector3.new(0.8, 15, 0.8), CFrame.new(6.2, 1.6 + 7.5, 9.2), METAL, Enum.Material.Metal)
-	local sign = part(m, "Sign", Vector3.new(13.4, 3, 0.5), CFrame.new(0, 1.6 + 14, 9.2), Color3.fromRGB(20, 30, 40), Enum.Material.SmoothPlastic)
-	signText(sign, Enum.NormalId.Front)
-	signText(sign, Enum.NormalId.Back)
-
-	-- Console at the top of the steps: the prompts live here
-	local console = part(m, "Console", Vector3.new(4, 3, 1.6), CFrame.new(0, 1.6 + 1.5, -7), METAL, Enum.Material.Metal)
-	local screen = part(m, "ConsoleScreen", Vector3.new(3.4, 1.6, 0.1), CFrame.new(0, 1.6 + 2.4, -7.85) * CFrame.Angles(math.rad(-15), 0, 0), GLOW, Enum.Material.Neon, nil, false)
-	screen.Transparency = 0.2
-	prompt(console, OPEN_PROMPT_NAME, "Open Merge", Enum.KeyCode.E, Enum.KeyCode.ButtonX)
-	prompt(console, COLLECT_PROMPT_NAME, "Collect Dinosaur", Enum.KeyCode.F, Enum.KeyCode.ButtonY)
-
-	m.PrimaryPart = base
-	m.WorldPivot = DEFAULT_CFRAME
+	local builder = require(ServerScriptService.MapBuild.MergeStation)
+	local m = builder.build(DEFAULT_CFRAME)
 	CollectionService:AddTag(m, MergeConfig.Tag)
 	m.Parent = workspace
 	return m
