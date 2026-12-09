@@ -169,9 +169,57 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 	return p
 end
 
+--- The board's label for a panel key, made if the panel has none.
+local function panelLabel(screen: BasePart): TextLabel
+	local gui = screen:FindFirstChildOfClass("SurfaceGui")
+	if not gui then
+		gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0
+		gui.Parent = screen
+	end
+	local label = gui:FindFirstChildOfClass("TextLabel")
+	if not label then
+		label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.new(1, -40, 1, -40)
+		label.Position = UDim2.fromOffset(20, 20)
+		label.Font = Enum.Font.FredokaOne
+		label.TextSize = 24
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.RichText = true
+		label.TextWrapped = true
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextYAlignment = Enum.TextYAlignment.Top
+		label.Parent = gui
+	end
+	return label :: TextLabel
+end
+
+local PANEL_KEYS = { "Server", "Income", "Colossal", "Index" }
+local function panelTitles(): { string }
+	return { "⭐ TOP DO SERVIDOR", BOARDS[1].Title, BOARDS[2].Title, BOARDS[3].Title }
+end
+
+--- Builds the hub board, or uses the one placed in the map (Workspace.Leaderboards with
+--- Panel_Server / Panel_Income / Panel_Colossal / Panel_Index), so it can be moved and
+--- restyled in Studio.
 local function buildBoard()
 	local existing = workspace:FindFirstChild("Leaderboards")
-	if existing then existing:Destroy() end
+	if existing then
+		local titles = panelTitles()
+		for i, key in PANEL_KEYS do
+			local screen = existing:FindFirstChild("Panel_" .. key, true)
+			if screen and screen:IsA("BasePart") then
+				local label = panelLabel(screen)
+				label.Text = renderLines(titles[i], {})
+				panels[key] = label
+			end
+		end
+		return
+	end
 	local model = Instance.new("Model")
 	model.Name = "Leaderboards"
 
@@ -321,5 +369,8 @@ function LeaderboardService.init()
 
 	print("[LeaderboardService] Initialized.")
 end
+
+--- Studio tool: builds the hub board into the place (run once in Edit mode, then save).
+LeaderboardService.buildBoard = buildBoard
 
 return LeaderboardService

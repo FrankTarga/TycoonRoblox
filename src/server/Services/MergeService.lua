@@ -5,7 +5,8 @@
 	3 identical dinosaurs from their inventory (same DinosaurID, SizeTier and SkinTier)
 	into 1 dinosaur one tier higher in size or skin (MergeConfig).
 
-	- The station is any Workspace instance tagged "MergeMachine". If the place has none,
+	- The station is any Workspace instance tagged "MergeMachine" (Workspace.MergeStation,
+	  saved in the place, can be edited in Studio). If the place has none,
 	  the default Genetic Fusion Chamber is built in the hub (between the plaza and the
 	  Tool Shop), clearing the decorative trees under it.
 	- Prompts: "MergeOpenPrompt" (E) opens the window on the client; "MergeCollectPrompt"
@@ -735,5 +736,9 @@ function MergeService.init()
 
 	print("[MergeService] Initialized.")
 end
+
+--- Studio tool: builds the default station into the place (run once in Edit mode, then
+--- save). A station placed in the map (tagged "MergeMachine") is used as it is.
+MergeService.buildDefaultStation = buildDefaultStation
 
 return MergeService
