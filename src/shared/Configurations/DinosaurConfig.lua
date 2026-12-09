@@ -66,6 +66,14 @@ function DinosaurConfig.getDinosaur(dinosaurID: string): DinosaurInfo?
 	return DinosaurConfig.Dinosaurs[dinosaurID]
 end
 
+--- Dinosaur Index: money paid once, the first time this species is placed in a cage.
+function DinosaurConfig.getDiscoveryReward(dinosaurID: string): number
+	local dino = DinosaurConfig.Dinosaurs[dinosaurID]
+	if not dino then return 0 end
+	local EconomyConfig = require(script.Parent.EconomyConfig)
+	return math.floor(dino.BaseIncome * EconomyConfig.DiscoveryRewardMultiplier)
+end
+
 --- Returns all dinosaurs of a given rarity.
 function DinosaurConfig.getDinosaursByRarity(rarity: string): { DinosaurInfo }
 	local result: { DinosaurInfo } = {}

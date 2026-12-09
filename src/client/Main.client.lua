@@ -121,6 +121,7 @@ local SellController = require(Controllers:WaitForChild("SellController"))
 local CageDinoAnimator = require(Controllers:WaitForChild("CageDinoAnimator"))
 local PromptUIController = require(Controllers:WaitForChild("PromptUIController"))
 local ZoneBarrierController = require(Controllers:WaitForChild("ZoneBarrierController"))
+local IndexController = require(Controllers:WaitForChild("IndexController"))
 
 PromptUIController.init()
 PlotController.init()
@@ -139,6 +140,7 @@ ShopController.init()
 SellController.init()
 CageDinoAnimator.init()
 ZoneBarrierController.init()
+IndexController.init()
 
 -- Controllers to be hooked in future phases:
 -- local UIController = require(Controllers.UIController)

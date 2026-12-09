@@ -166,6 +166,9 @@ local function onNotice(notice: any)
 		showBanner(title, text, UIKit.Colors.Gold)
 	elseif kind == "Quest" then
 		showBanner(title, text, UIKit.Colors.Money)
+	elseif kind == "Discovery" then
+		-- Dinosaur Index: a species was placed in a cage for the first time
+		showBanner(title, text, Color3.fromRGB(80, 170, 255))
 	elseif HUDController then
 		local message = if text ~= "" then title .. " — " .. text else title
 		HUDController.notify(message, if kind == "Error" then UIKit.Colors.Danger else UIKit.Colors.Money)

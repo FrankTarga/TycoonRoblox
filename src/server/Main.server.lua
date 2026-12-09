@@ -133,6 +133,11 @@ local function onPlayerAdded(player: Player)
 	if playerDataLoaded then
 		(playerDataLoaded :: RemoteEvent):FireClient(player, data)
 	end
+	-- Dinosaur Index sync on login
+	local indexUpdated = remoteEventsFolder:FindFirstChild("IndexUpdated")
+	if indexUpdated then
+		(indexUpdated :: RemoteEvent):FireClient(player, data.DiscoveredDinosaurs or {})
+	end
 
 	print("[Server] Player initialized:", player.Name)
 end

@@ -184,6 +184,19 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 		raw.QuestIndex = default.QuestIndex
 	end
 
+	-- Dinosaur Index: keep only DinosaurID (string) → true entries; older profiles get {}.
+	if typeof(raw.DiscoveredDinosaurs) ~= "table" then
+		raw.DiscoveredDinosaurs = default.DiscoveredDinosaurs
+	else
+		local clean = {}
+		for dinoId, found in raw.DiscoveredDinosaurs do
+			if typeof(dinoId) == "string" and found == true then
+				clean[dinoId] = true
+			end
+		end
+		raw.DiscoveredDinosaurs = clean
+	end
+
 	-- Statistics
 	if typeof(raw.Statistics) ~= "table" then
 		raw.Statistics = default.Statistics

@@ -45,6 +45,7 @@ local function runAllSuites()
 	local plotSpec          = require(TestsFolder:WaitForChild("Plot.spec"))
 	local shopSpec          = require(TestsFolder:WaitForChild("Shop.spec"))
 	local travelSpec        = require(TestsFolder:WaitForChild("Travel.spec"))
+	local indexSpec         = require(TestsFolder:WaitForChild("Index.spec"))
 
 	TestFramework.clear()
 
@@ -61,6 +62,7 @@ local function runAllSuites()
 	plotSpec(PlotService, CarryingService, DNAExtractorService, CleaningService, CageService)
 	shopSpec(ShopService, CarryingService)
 	travelSpec(TravelService) -- teleport pads
+	indexSpec(CarryingService, CageService) -- Dinosaur Index
 
 	local results = TestFramework.runAll()
 

@@ -85,6 +85,7 @@ export type PlayerData = {
 	MachineStates: { [string]: MachineStateData }, -- MachineID → state
 	MachineUpgrades: { [string]: number },         -- MachineID → speed upgrade level (0 = none)
 	QuestIndex: number,                            -- Current mission (index into QuestConfig.Quests)
+	DiscoveredDinosaurs: { [string]: boolean },    -- Dinosaur Index: DinosaurID → true once first placed in a cage (reward paid)
 	Statistics: PlayerStatistics,
 }
 
@@ -111,6 +112,7 @@ function Types.getDefaultPlayerData(): PlayerData
 		MachineStates = {},
 		MachineUpgrades = { DNA_EXTRACTOR = 0, INCUBATOR = 0 },
 		QuestIndex = 1,
+		DiscoveredDinosaurs = {},
 		Statistics = {
 			TotalFossilsExcavated = 0,
 			TotalFossilsCleaned = 0,

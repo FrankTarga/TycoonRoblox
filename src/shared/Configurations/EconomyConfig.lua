@@ -37,6 +37,11 @@ EconomyConfig.CageBaseCost            = 200 -- legacy: plots now have one big ca
 -- Its slots are the CageAssignments keys "CAGE_1" … "CAGE_<n>".
 EconomyConfig.DinosaursPerCage        = 10
 
+---------- Dinosaur Index ----------
+-- One-time reward the first time a species is placed in a cage:
+-- BaseIncome × this ($100 T-Rex, $180 Velociraptor, $300 Triceratops, $550 Spinosaurus).
+EconomyConfig.DiscoveryRewardMultiplier = 10
+
 ---------- Sell ----------
 -- Sell price = fossil Value × rarity ValueMultiplier × (1 + Quality% if cleaned) × this.
 -- A dirty common T-Rex Tooth sells for $10, a cleaned one (85%) for $18.

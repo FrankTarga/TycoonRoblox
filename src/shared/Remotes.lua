@@ -49,6 +49,7 @@ Remotes.Events = {
 	PlotUpdated          = "PlotUpdated",           -- Server → Client
 	QuestUpdated         = "QuestUpdated",          -- Server → Client (current mission + progress)
 	ProgressNotice       = "ProgressNotice",        -- Server → Client (level up, mission done, purchase messages)
+	IndexUpdated         = "IndexUpdated",          -- Server -> Client (Dinosaur Index: { [DinosaurID] = true }, NewDinosaurID?, Reward?)
 
 	-- Player Data
 	PlayerDataLoaded = "PlayerDataLoaded",          -- Server → Client (initial sync)

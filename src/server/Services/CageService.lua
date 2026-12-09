@@ -36,6 +36,7 @@ local DataService = nil
 local InventoryService = nil
 local CarryingService = nil
 local PlotService = nil
+local QuestService = nil
 
 -- Remotes
 local remoteEventsFolder: Folder? = nil
@@ -45,6 +46,7 @@ local cageUpdatedRemote: RemoteEvent? = nil
 local moneyUpdatedRemote: RemoteEvent? = nil
 local xpUpdatedRemote: RemoteEvent? = nil
 local levelUpdatedRemote: RemoteEvent? = nil
+local indexUpdatedRemote: RemoteEvent? = nil
 
 -- Constants
 local DEFAULT_CAGE_ID = "CAGE_1"
@@ -110,6 +112,43 @@ local function fireMoneyUpdate(userId: number, data: Types.PlayerData)
 	if moneyUpdatedRemote then
 		moneyUpdatedRemote:FireClient(player, data.Money)
 	end
+end
+
+local function fireIndexUpdate(userId: number, data: Types.PlayerData, newDinosaurId: string?, reward: number?)
+	local player = Players:GetPlayerByUserId(userId)
+	if player and indexUpdatedRemote then
+		indexUpdatedRemote:FireClient(player, data.DiscoveredDinosaurs, newDinosaurId, reward)
+	end
+end
+
+--- Dinosaur Index: records a species the first time it goes into a cage and pays its
+--- one-time discovery reward (DinosaurConfig.getDiscoveryReward). Idempotent per
+--- DinosaurID: a species already in DiscoveredDinosaurs is never paid again.
+--- Returns whether this call discovered it, and the reward paid.
+function CageService.registerDiscovery(userId: number, dinosaurId: string): (boolean, number)
+	local data = DataService and DataService.getPlayerData(userId)
+	if not data or not DinosaurConfig.getDinosaur(dinosaurId) then
+		return false, 0
+	end
+	data.DiscoveredDinosaurs = data.DiscoveredDinosaurs or {}
+	if data.DiscoveredDinosaurs[dinosaurId] then
+		return false, 0
+	end
+
+	local reward = DinosaurConfig.getDiscoveryReward(dinosaurId)
+	data.DiscoveredDinosaurs[dinosaurId] = true
+	data.Money += reward
+
+	fireMoneyUpdate(userId, data)
+	fireIndexUpdate(userId, data, dinosaurId, reward)
+	local player = Players:GetPlayerByUserId(userId)
+	if player and QuestService then
+		local dino = DinosaurConfig.getDinosaur(dinosaurId)
+		QuestService.notice(player, "Discovery", "Novo Dinossauro Descoberto!",
+			string.format("%s  +$%d", if dino then dino.Name else dinosaurId, reward))
+	end
+	print(string.format("[CageService] Player %d discovered %s (+$%d).", userId, dinosaurId, reward))
+	return true, reward
 end
 
 local function fireCageUpdate(userId: number, cage: Types.CageData, pendingIncome: number)
@@ -387,10 +426,15 @@ function CageService.placeDinosaur(userId: number, cageId: string, cageInstance:
 		fireXPUpdate(userId, data, EconomyConfig.XPPerDinosaurPlaced)
 	end
 
-	-- 9. Spawn physical visual
+	-- 9. Dinosaur Index: first time this species is caged → discovered + one-time reward
+	if consumed.DinosaurID then
+		CageService.registerDiscovery(userId, consumed.DinosaurID)
+	end
+
+	-- 10. Spawn physical visual
 	spawnCageVisual(userId, cageId, consumed, structure)
 
-	-- 10. Notify client
+	-- 11. Notify client
 	fireCageUpdate(userId, cage, 0)
 
 	print(string.format("[CageService] Player %d placed %s into cage %s.", userId, consumed.DinosaurID, cageId))
@@ -782,6 +826,7 @@ function CageService.init()
 	InventoryService = require(ServerScriptService.Services.InventoryService)
 	CarryingService = require(ServerScriptService.Services.CarryingService)
 	PlotService = require(ServerScriptService.Services.PlotService)
+	QuestService = require(ServerScriptService.Services.QuestService)
 
 	remoteEventsFolder = ReplicatedStorage:WaitForChild("RemoteEvents", 10) :: Folder?
 	if remoteEventsFolder then
@@ -791,6 +836,7 @@ function CageService.init()
 		moneyUpdatedRemote         = remoteEventsFolder:WaitForChild("MoneyUpdated", 5) :: RemoteEvent?
 		xpUpdatedRemote            = remoteEventsFolder:WaitForChild("XPUpdated", 5) :: RemoteEvent?
 		levelUpdatedRemote         = remoteEventsFolder:WaitForChild("LevelUpdated", 5) :: RemoteEvent?
+		indexUpdatedRemote         = remoteEventsFolder:WaitForChild("IndexUpdated", 5) :: RemoteEvent?
 
 		if requestPlaceDinosaurRemote then
 			-- The cage instance is required (a nil one would skip the ownership check);
@@ -841,8 +887,13 @@ function CageService.init()
 				}
 				-- All slots live in the plot's one cage
 				spawnCageVisual(userId, cageId, dino, PlotService.findStructure(userId, "Cage"))
+				-- Profiles from before the Index: species already caged count as discovered
+				-- (registerDiscovery pays each one once, then never again).
+				CageService.registerDiscovery(userId, cage.DinosaurID)
 			end
 		end
+		-- Initial Index sync (the client also reads it from PlayerDataLoaded)
+		fireIndexUpdate(userId, data, nil, nil)
 	end)
 
 	-- On leave, only remove visuals. The cage data stays in PlayerData and is saved.
