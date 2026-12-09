@@ -130,6 +130,7 @@ local FriendController = require(Controllers:WaitForChild("FriendController"))
 local RewardsController = require(Controllers:WaitForChild("RewardsController"))
 local EventController = require(Controllers:WaitForChild("EventController"))
 local VisitController = require(Controllers:WaitForChild("VisitController"))
+local TradeController = require(Controllers:WaitForChild("TradeController"))
 
 PromptUIController.init()
 PlotController.init()
@@ -157,6 +158,7 @@ FriendController.init()
 RewardsController.init()
 EventController.init()
 VisitController.init()
+TradeController.init()
 
 -- Controllers to be hooked in future phases:
 -- local UIController = require(Controllers.UIController)

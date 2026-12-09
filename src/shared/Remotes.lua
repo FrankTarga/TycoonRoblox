@@ -53,6 +53,8 @@ Remotes.Events = {
 	MergeStateUpdated    = "MergeStateUpdated",     -- Server -> Client (the player's own Merge Station state, see MergeService)
 	RareAnnouncement     = "RareAnnouncement",      -- Server -> All clients (a rare find: AnnounceService)
 	WelcomeBack          = "WelcomeBack",           -- Server -> Client ({ Away, Pending }: RewardService)
+	TradeUpdated         = "TradeUpdated",          -- Server -> Client (trade state or nil: TradeService)
+	TradeInvite          = "TradeInvite",           -- Server -> Client ({ FromUserId, FromName, ExpiresIn })
 
 	-- Player Data
 	PlayerDataLoaded = "PlayerDataLoaded",          -- Server → Client (initial sync)
@@ -92,6 +94,13 @@ Remotes.Functions = {
 
 	-- Visiting parks (VisitService)
 	VisitPlot = "VisitPlot",    -- (targetUserId?) → { Success, Message }
+
+	-- Trading (TradeService); all → { Success, Message }
+	TradeRequest  = "TradeRequest",   -- (targetUserId)
+	TradeRespond  = "TradeRespond",   -- (fromUserId, accept)
+	TradeSetOffer = "TradeSetOffer",  -- ({ itemUID })
+	TradeSetReady = "TradeSetReady",  -- (ready)
+	TradeCancel   = "TradeCancel",    -- ()
 }
 
 return Remotes
