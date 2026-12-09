@@ -528,12 +528,17 @@ local function clearFootprint()
 	local hits = workspace:GetPartBoundsInBox(DEFAULT_CFRAME + Vector3.new(0, FOOTPRINT.Y / 2, 0), FOOTPRINT, params)
 	local removed: { [Instance]: boolean } = {}
 	for _, hit in hits do
-		-- the whole prop (the child of Map.Nature it belongs to)
+		-- the whole prop: the outermost Model it belongs to, never a category
+		-- folder (Map.Nature.Trees etc. — destroying that wiped every tree)
 		local prop: Instance = hit
-		while prop.Parent and prop.Parent ~= nature do
-			prop = prop.Parent
+		local node: Instance? = hit.Parent
+		while node and node ~= nature do
+			if node:IsA("Model") then
+				prop = node
+			end
+			node = node.Parent
 		end
-		if prop.Parent == nature and not removed[prop] then
+		if node == nature and not prop:IsA("Folder") and not removed[prop] then
 			removed[prop] = true
 			prop:Destroy()
 		end
