@@ -1,14 +1,13 @@
 --!strict
 --[[
 	CarryHintController
-	The inventory itself is Roblox's own Backpack and hotbar (BackpackService on the
-	server turns every item into a Tool). This controller only adds a small bar above
-	the hotbar while an item is held, saying what it is and where it goes next.
+	The inventory is the Backpack window (BackpackController; the items are Tools made
+	by BackpackService). This controller only adds a small bar above the Backpack
+	button while an item is held, saying what it is and where it goes next.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local StarterGui = game:GetService("StarterGui")
 
 local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
@@ -59,7 +58,7 @@ local function build()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Sits just above Roblox's hotbar.
+	-- Sits just above the Backpack button.
 	local frame = Instance.new("Frame")
 	frame.Name = "Bar"
 	frame.AnchorPoint = Vector2.new(0.5, 1)
@@ -93,11 +92,6 @@ end
 
 function CarryHintController.init()
 	CarryController = require(script.Parent:WaitForChild("CarryController"))
-
-	-- Make sure Roblox's Backpack/hotbar is shown (it is the inventory).
-	pcall(function()
-		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
-	end)
 
 	build()
 	CarryController.CarriedItemChanged:Connect(refresh)

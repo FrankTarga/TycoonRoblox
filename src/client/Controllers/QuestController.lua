@@ -107,7 +107,7 @@ local function updateCard(payload: any)
 	header.Text = string.format("MISSION %d/%d", payload.Index or 0, payload.Total or 0)
 	titleLabel.Text = tostring(payload.Title or "")
 	local current, target = tonumber(payload.Current) or 0, math.max(1, tonumber(payload.Target) or 1)
-	progressLabel.Text = string.format("%d / %d   ·   💵 $%d", current, target, tonumber(payload.Reward) or 0)
+	progressLabel.Text = string.format("%d / %d   ·   💵 $%d   ⭐ %d XP", current, target, tonumber(payload.Reward) or 0, tonumber(payload.XP) or 0)
 	TweenService:Create(fill, TweenInfo.new(0.3), { Size = UDim2.fromScale(math.clamp(current / target, 0, 1), 1) }):Play()
 end
 

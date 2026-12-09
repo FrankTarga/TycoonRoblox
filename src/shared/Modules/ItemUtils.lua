@@ -209,8 +209,8 @@ function ItemUtils.getVariantTags(item: Types.ItemData): string
 	return tags
 end
 
---- A find worth announcing to the whole server: size Titanic+, skin Diamond+ or
---- rarity Legendary+ (VariantConfig.Announce*).
+--- A find worth announcing to the whole server: size Titanic/Colossal or skin
+--- Prismatic (VariantConfig.Announce*).
 function ItemUtils.isAnnounceWorthy(item: Types.ItemData): boolean
 	return VariantConfig.getSize(item.SizeTier).Order >= VariantConfig.AnnounceMinSizeOrder
 		or VariantConfig.getSkin(item.SkinTier).Order >= VariantConfig.AnnounceMinSkinOrder

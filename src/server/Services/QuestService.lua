@@ -19,6 +19,7 @@ local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 local QuestConfig = require(ReplicatedStorage.Configurations.QuestConfig)
 local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
 local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig)
+local UpgradeConfig = require(ReplicatedStorage.Configurations.UpgradeConfig)
 
 local QuestService = {}
 
@@ -105,6 +106,7 @@ local function sendQuest(player: Player, data: any)
 			Current = current,
 			Target = quest.Target,
 			Reward = quest.Reward,
+			XP = UpgradeConfig.scaleXP(data, quest.XP or 0), -- shown on the mission card
 		}
 	else
 		payload = { Index = data.QuestIndex, Total = #QuestConfig.Quests, Done = true }
@@ -133,16 +135,27 @@ function QuestService.check(player: Player)
 	seenLevel[player.UserId] = data.Level
 
 	local paid = false
+	local leveled = false
 	while true do
 		local quest = QuestConfig.getQuest(data.QuestIndex)
 		if not quest or quest.Progress(data) < quest.Target then break end
 		data.Money += quest.Reward
+		local xp = UpgradeConfig.scaleXP(data, quest.XP or 0)
+		data.XP = (data.XP or 0) + xp
+		-- level now, so a "Reach level N" mission right after can complete in this loop
+		if EconomyConfig.syncLevel(data) then leveled = true end
 		data.QuestIndex += 1
 		paid = true
-		QuestService.notice(player, "Quest", "Mission complete!", string.format("%s  ·  +$%d", quest.Title, quest.Reward))
+		QuestService.notice(player, "Quest", "Mission complete!", string.format("%s  ·  +$%d  ·  +%d XP", quest.Title, quest.Reward, xp))
 	end
 	if paid then
 		fireMoney(player, data.Money)
+		local xpRemote = getRemote("XPUpdated")
+		if xpRemote then xpRemote:FireClient(player, data.XP) end
+		if leveled then
+			local levelRemote = getRemote("LevelUpdated")
+			if levelRemote then levelRemote:FireClient(player, data.Level) end
+		end
 	end
 
 	sendQuest(player, data)
