@@ -200,6 +200,17 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 		end
 	end
 
+	-- Park Upgrades (UpgradeConfig): keep only numeric levels
+	if typeof(raw.ParkUpgrades) ~= "table" then
+		raw.ParkUpgrades = {}
+	else
+		for id, level in raw.ParkUpgrades do
+			if typeof(level) ~= "number" then
+				raw.ParkUpgrades[id] = nil
+			end
+		end
+	end
+
 	-- Machine speed upgrades
 	if typeof(raw.MachineUpgrades) ~= "table" then
 		raw.MachineUpgrades = default.MachineUpgrades

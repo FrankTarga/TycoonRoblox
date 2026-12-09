@@ -91,6 +91,7 @@ export type PlayerData = {
 	CageAssignments: { [string]: CageData }, -- CageID → CageData
 	MachineStates: { [string]: MachineStateData }, -- MachineID → state
 	MachineUpgrades: { [string]: number },         -- MachineID → speed upgrade level (0 = none)
+	ParkUpgrades: { [string]: number },            -- Park Upgrades console: UpgradeID → level (UpgradeConfig)
 	QuestIndex: number,                            -- Current mission (index into QuestConfig.Quests)
 	DiscoveredDinosaurs: { [string]: boolean },    -- Dinosaur Index: DinosaurID → true once first placed in a cage (reward paid)
 	Daily: { LastClaimDay: number, Streak: number }, -- daily reward: UTC day index of the last claim, days in a row
@@ -123,6 +124,7 @@ function Types.getDefaultPlayerData(): PlayerData
 		CageAssignments = {},
 		MachineStates = {},
 		MachineUpgrades = { DNA_EXTRACTOR = 0, INCUBATOR = 0 },
+		ParkUpgrades = {},
 		QuestIndex = 1,
 		DiscoveredDinosaurs = {},
 		Daily = { LastClaimDay = 0, Streak = 0 },
