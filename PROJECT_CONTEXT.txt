@@ -1253,6 +1253,9 @@ Workspace/
   - Sizes: Small 35, Medium 27, Large 18, Giant 11, Titanic 8, Colossal 1.
   - Skins: Normal 52, Silver 22, Gold 16, Diamond 9, Prismatic 1.
   - Luck still raises them, e.g. luck 2 ≈ 1.7%.
+  - Hard cap: `VariantConfig.MaxTopTierChance = 0.025`. `getRollWeights` applies luck, then the event boost, then caps the top tier, whatever the zone, shovel, event or future upgrade.
+  - Design rule: a future luck upgrade improves fossil rarity only, not size or skin. More Colossal and Prismatic come from Merge.
+  - Before this, luck 3.5 gave ~11% Prismatic, because luck lifts each tier by Order × 0.25.
 - **Level from XP:** `EconomyConfig.getLevelForXP(xp)` is the single source of truth. Every XP award calls `EconomyConfig.syncLevel(data)` (can jump several levels, runs even when the player is offline). `DataService.validateAndMigrate` runs it on load, and HUDController shows max(server level, level from XP). It never lowers a level. Before, the services stepped one level per award and skipped the check for offline XP (Incubator / DNA / Cage), so saves showed e.g. "Level 1 · 660 / 150 XP".
 - **Machine upgrades (10 levels):** `MachineConfig.Upgrades` = { MaxLevel 10, FastestTime 2, BaseCost 150, CostGrowth 1.75 }. Time per level shrinks geometrically from BaseProcessingTime to 2 s at level 10 (DNA 15 → 2 s, Incubator 30 → 2 s); price $150 × 1.75^level (≈ $53 000 in all). The console shows "Lv a → b · Xs → Ys".
 - **Cage size tiers:** `VariantConfig.Sizes[*].CageScale` / `CageFit` decide the dinosaur's size in the cage (CageFit = max length as a fraction of the cage's shorter side). Small–Giant stay inside the fence, Titanic fills it, Colossal (CageScale 4.5, CageFit 1.7) spills out of the cage on purpose. Dinosaur parts are non-colliding and CanQuery false (DinoModels), so they never block machines, prompts, clicks or the camera. `Scale` still sizes carried fossils/DNA.

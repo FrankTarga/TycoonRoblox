@@ -132,7 +132,13 @@ function VariantConfig.getWeights(list: { any }, luck: number): { [string]: numb
 	return weights
 end
 
-local function roll(list: { any }, luck: number, rng: Random?, boost: number?): string
+--- The top tier (Colossal / Prismatic) never rolls above this, whatever the luck
+--- (zone, shovel, events, upgrades). Luck still lifts it from its base 1% up to here.
+--- Players get more of them by merging (3 × the tier below → 1).
+VariantConfig.MaxTopTierChance = 0.025
+
+--- Final roll weights: luck, then the event boost, then the top-tier cap.
+function VariantConfig.getRollWeights(list: { any }, luck: number, boost: number?): { [string]: number }
 	local weights = VariantConfig.getWeights(list, luck)
 	-- boost (events): every tier above the first weighs boost× more
 	if boost and boost ~= 1 then
@@ -142,6 +148,21 @@ local function roll(list: { any }, luck: number, rng: Random?, boost: number?): 
 			end
 		end
 	end
+	local top = list[#list].Name
+	local rest = 0
+	for name, w in weights do
+		if name ~= top then
+			rest += w
+		end
+	end
+	local cap = VariantConfig.MaxTopTierChance
+	-- top / (rest + top) ≤ cap  ⇔  top ≤ rest × cap / (1 − cap)
+	weights[top] = math.min(weights[top], rest * cap / (1 - cap))
+	return weights
+end
+
+local function roll(list: { any }, luck: number, rng: Random?, boost: number?): string
+	local weights = VariantConfig.getRollWeights(list, luck, boost)
 	local total = 0
 	for _, w in weights do
 		total += w
