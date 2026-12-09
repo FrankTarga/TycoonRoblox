@@ -13,7 +13,10 @@ EconomyConfig.StartingLevel = 1
 EconomyConfig.StartingXP    = 0
 
 ---------- Passive Income ----------
-EconomyConfig.IncomeTickInterval   = 15    -- Seconds between income accumulation ticks (a common T-Rex: $10 every 15 s)
+EconomyConfig.IncomeTickInterval   = 15    -- Income values are "per 15 s" (a Medium T-Rex: $25 every 15 s)
+-- …but they are paid in steps this long, at the same rate (the T-Rex above: ~$1.67 each
+-- second), so the money board climbs every second. Earnings per minute are unchanged.
+EconomyConfig.IncomeStepSeconds    = 1
 EconomyConfig.MaxAccumulatedIncome = 10000 -- Max income a cage can accumulate before collection
 -- Every dinosaur's income is multiplied by this (2× buff). Income per tick =
 -- BaseIncome × this × size × skin (ItemUtils.getDinosaurIncomePerTick).

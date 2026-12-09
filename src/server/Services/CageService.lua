@@ -411,8 +411,8 @@ function CageService.findFreeSlot(userId: number): string?
 	return nil
 end
 
---- Calculates current pending income for a given cage.
-function CageService.calculatePendingIncome(userId: number, cageId: string): number
+--- Income waiting in a cage, with its fraction of a dollar (not capped).
+local function rawPendingIncome(userId: number, cageId: string): number
 	local cage = getOrCreateCageData(userId, cageId)
 	if not cage or not cage.DinosaurID then
 		return 0
@@ -426,12 +426,28 @@ function CageService.calculatePendingIncome(userId: number, cageId: string): num
 	end
 	local perTick = ItemUtils.getDinosaurIncomePerTick(item)
 
+	-- Paid in small steps (EconomyConfig.IncomeStepSeconds, 1 s) at the same rate as one
+	-- perTick every IncomeTickInterval, so the money visibly climbs every second.
+	-- AccumulatedIncome holds the fraction of a dollar left over from the last collection.
 	local now = os.time()
 	local elapsed = math.max(0, now - cage.LastCollectionTime)
-	local intervals = math.floor(elapsed / EconomyConfig.IncomeTickInterval)
+	local step = EconomyConfig.IncomeStepSeconds
+	local paidSeconds = math.floor(elapsed / step) * step
+	return cage.AccumulatedIncome + paidSeconds * perTick / EconomyConfig.IncomeTickInterval
+end
 
-	local calculated = cage.AccumulatedIncome + math.floor(intervals * perTick)
-	return math.clamp(calculated, 0, EconomyConfig.MaxAccumulatedIncome)
+--- Calculates current pending income for a given cage (whole dollars, capped).
+function CageService.calculatePendingIncome(userId: number, cageId: string): number
+	local raw = rawPendingIncome(userId, cageId)
+	return math.clamp(math.floor(raw), 0, EconomyConfig.MaxAccumulatedIncome)
+end
+
+--- After paying a cage's pending income: restart its clock and keep the fraction of a
+--- dollar that was not paid (nothing is lost between collections; dropped at the cap).
+local function settleCollected(userId: number, cageId: string, cage: Types.CageData)
+	local raw = rawPendingIncome(userId, cageId)
+	cage.AccumulatedIncome = if raw < EconomyConfig.MaxAccumulatedIncome then raw - math.floor(raw) else 0
+	cage.LastCollectionTime = os.time()
 end
 
 --- TEST HOOK: Simulates elapsed time by shifting LastCollectionTime backward.
@@ -561,9 +577,8 @@ function CageService.collectIncome(userId: number, cageId: string, cageInstance:
 	data.Money += pending
 	data.Statistics.TotalMoneyEarned += pending
 
-	-- Reset accumulated income and update collection time
-	cage.AccumulatedIncome = 0
-	cage.LastCollectionTime = os.time()
+	-- Restart the clock, keeping the unpaid fraction of a dollar
+	settleCollected(userId, cageId, cage)
 
 	fireMoneyUpdate(userId, data)
 	fireCageUpdate(userId, cage, 0)
@@ -597,8 +612,7 @@ function CageService.collectAllIncome(userId: number): number
 			local pending = CageService.calculatePendingIncome(userId, cageId)
 			if pending > 0 then
 				total += pending
-				cage.AccumulatedIncome = 0
-				cage.LastCollectionTime = os.time()
+				settleCollected(userId, cageId, cage)
 				fireCageUpdate(userId, cage, 0)
 			end
 		end
