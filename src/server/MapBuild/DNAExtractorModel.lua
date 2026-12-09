@@ -134,8 +134,6 @@ local function base(b: Builder, w: number, d: number): Part
 	-- two steps at the front (−Z)
 	local z0 = -d / 2
 	part(b, "Step", Vector3.new(4.5, BASE_H * 0.5, 1.2), CFrame.new(0, BASE_H * 0.25, z0 - 0.5), STONE, Enum.Material.Cobblestone)
-	part(b, "StepNosing", Vector3.new(4.6, 0.1, 0.25), CFrame.new(0, BASE_H * 0.5 + 0.02, z0 - 1.0), BRONZE, Enum.Material.Metal, { CanCollide = false })
-	part(b, "StepNosing", Vector3.new(4.6, 0.1, 0.25), CFrame.new(0, BASE_H + 0.02, z0 + 0.1), BRONZE, Enum.Material.Metal, { CanCollide = false })
 	return platform
 end
 
@@ -155,8 +153,8 @@ local function roof(b: Builder, px: number, zf: number, zb: number, title: strin
 	end
 	-- flat canvas roof, slightly tilted to the back, with a brass edge
 	local roofCf = CFrame.new(0, top + 0.75, (zf + zb) / 2) * CFrame.Angles(math.rad(-4), 0, 0)
-	part(b, "Canvas", Vector3.new(2 * px + 2.4, 0.3, zb - zf + 2.4), roofCf, CANVAS, Enum.Material.Fabric)
-	part(b, "RoofEdge", Vector3.new(2 * px + 2.6, 0.18, 0.3), roofCf * CFrame.new(0, 0, -(zb - zf + 2.4) / 2), BRASS, Enum.Material.Metal, { CanCollide = false })
+	part(b, "Canvas", Vector3.new(2 * px + 1.6, 0.3, zb - zf + 2.4), roofCf, CANVAS, Enum.Material.Fabric)
+	part(b, "RoofEdge", Vector3.new(2 * px + 1.8, 0.18, 0.3), roofCf * CFrame.new(0, 0, -(zb - zf + 2.4) / 2), BRASS, Enum.Material.Metal, { CanCollide = false })
 
 	-- lanterns under the front eave
 	for _, x in { -px + 1.2, px - 1.2 } do
@@ -245,24 +243,26 @@ local function tank(b: Builder, i: number, x: number, z: number)
 end
 
 --- Copper tub with cyan liquid at (x, z), piped to the tank at (tx, tz).
-local function tub(b: Builder, x: number, z: number, tx: number, tz: number)
+local function tub(b: Builder, x: number, z: number, tx: number, tz: number, liquid: Color3?)
 	local y0 = BASE_H
+	local glow = liquid or GLOW
 	disc(b, "Tub", 1.4, 2.2, Vector3.new(x, y0 + 0.7, z), BRONZE, Enum.Material.Metal)
 	disc(b, "TubRim", 0.2, 2.4, Vector3.new(x, y0 + 1.35, z), BRASS, Enum.Material.Metal, { CanCollide = false })
-	disc(b, "TubLiquid", 0.1, 1.9, Vector3.new(x, y0 + 1.3, z), GLOW, Enum.Material.Neon, { CanCollide = false, Transparency = 0.15 })
+	disc(b, "TubLiquid", 0.1, 1.9, Vector3.new(x, y0 + 1.3, z), glow, Enum.Material.Neon, { CanCollide = false, Transparency = 0.15 })
 	local from = Vector3.new(x, y0 + 0.35, z)
 	local to = Vector3.new(tx, y0 + 0.35, tz)
 	local dir = (to - from).Unit
 	pipe(b, "Pipe", from + dir * 1.1, to - dir * 2.1, 0.4, COPPER, Enum.Material.Metal)
-	pipe(b, "PipeGlow", from + dir * 1.1 + Vector3.new(0, 0.22, 0), to - dir * 2.1 + Vector3.new(0, 0.22, 0), 0.14, GLOW, Enum.Material.Neon, { CanQuery = false })
+	pipe(b, "PipeGlow", from + dir * 1.1 + Vector3.new(0, 0.22, 0), to - dir * 2.1 + Vector3.new(0, 0.22, 0), 0.14, glow, Enum.Material.Neon, { CanQuery = false })
 end
 
-local function console(b: Builder, z: number, width: number)
+--- Brass control desk at depth `z`; `addPrompts(body)` puts the machine's prompts on it.
+local function console(b: Builder, z: number, width: number, addPrompts: ((body: BasePart) -> ())?, screenColor: Color3?)
 	local y0 = BASE_H
 	local body = part(b, "Console", Vector3.new(width, 2.4, 1.3), CFrame.new(0, y0 + 1.2, z), BRONZE, Enum.Material.Metal)
 	part(b, "ConsoleTop", Vector3.new(width + 0.4, 0.25, 1.6), CFrame.new(0, y0 + 2.53, z), WOOD_DARK, Enum.Material.Wood)
 	part(b, "ConsoleTrim", Vector3.new(width + 0.2, 0.2, 1.45), CFrame.new(0, y0 + 0.1, z), COPPER, Enum.Material.Metal, { CanCollide = false })
-	local screen = part(b, "ConsoleScreen", Vector3.new(width * 0.5, 1, 0.08), CFrame.new(0, y0 + 1.6, z - 0.68) * CFrame.Angles(math.rad(-12), 0, 0), GLOW, Enum.Material.Neon, { CanCollide = false })
+	local screen = part(b, "ConsoleScreen", Vector3.new(width * 0.5, 1, 0.08), CFrame.new(0, y0 + 1.6, z - 0.68) * CFrame.Angles(math.rad(-12), 0, 0), screenColor or GLOW, Enum.Material.Neon, { CanCollide = false })
 	screen.Transparency = 0.15
 	part(b, "ScreenFrame", Vector3.new(width * 0.5 + 0.25, 1.25, 0.06), CFrame.new(0, y0 + 1.6, z - 0.66) * CFrame.Angles(math.rad(-12), 0, 0), BRASS, Enum.Material.Metal, { CanCollide = false })
 	for _, sx in { -1, 1 } do
@@ -278,8 +278,12 @@ local function console(b: Builder, z: number, width: number)
 		part(b, "Lever", Vector3.new(0.1, 0.9, 0.1), pivot * CFrame.new(0, 0.45, 0), Color3.fromRGB(70, 70, 75), Enum.Material.Metal, { CanCollide = false })
 		part(b, "LeverKnob", Vector3.new(0.28, 0.28, 0.28), pivot * CFrame.new(0, 0.9, 0), if k == 2 then GLOW else Color3.fromRGB(200, 40, 40), Enum.Material.SmoothPlastic, { Shape = Enum.PartType.Ball, CanCollide = false })
 	end
-	prompt(body, "ExtractorInsertPrompt", "Insert Fossil", Enum.KeyCode.E, Enum.KeyCode.ButtonX, 0.5)
-	prompt(body, "ExtractorCollectPrompt", "Collect DNA", Enum.KeyCode.F, Enum.KeyCode.ButtonY, 0)
+	if addPrompts then
+		addPrompts(body)
+	else
+		prompt(body, "ExtractorInsertPrompt", "Insert Fossil", Enum.KeyCode.E, Enum.KeyCode.ButtonX, 0.5)
+		prompt(body, "ExtractorCollectPrompt", "Collect DNA", Enum.KeyCode.F, Enum.KeyCode.ButtonY, 0)
+	end
 end
 
 -------------------------------------------------------------------------
@@ -293,18 +297,18 @@ function DNAExtractorModel.build(slots: number): Model
 	model.Name = "DNAExtractorMachine"
 	local b: Builder = { model = model }
 
-	local w, d = if dual then 14 else 9.5, 8.5
+	local w, d = if dual then 13.6 else 9.5, 8.5
 	local platform = base(b, w, d)
-	local px = if dual then 6.2 else 3.9
+	local px = if dual then 5.9 else 3.9
 	roof(b, px, -2.9, 3.0, if dual then "DUAL DNA EXTRACTOR" else "DNA EXTRACTOR",
 		if dual then "2 Fossils at Once" else "Clean Fossil → DNA")
 
 	local tankZ = 1.3
 	if dual then
-		tank(b, 1, -2.6, tankZ)
-		tank(b, 2, 2.6, tankZ)
-		tub(b, -5.2, -0.6, -2.6, tankZ)
-		tub(b, 5.2, -0.6, 2.6, tankZ)
+		tank(b, 1, -2.5, tankZ)
+		tank(b, 2, 2.5, tankZ)
+		tub(b, -5.0, -1.2, -2.5, tankZ)
+		tub(b, 5.0, -1.2, 2.5, tankZ)
 	else
 		tank(b, 1, 0, tankZ)
 		tub(b, -3.0, -1.2, 0, tankZ)
@@ -318,5 +322,19 @@ function DNAExtractorModel.build(slots: number): Model
 	model:SetAttribute("Slots", if dual then 2 else 1)
 	return model
 end
+
+-- Pieces shared with the other machines in this style (MapBuild.IncubatorModel).
+DNAExtractorModel.Kit = {
+	BASE_H = BASE_H,
+	Colors = { BRASS = BRASS, COPPER = COPPER, BRONZE = BRONZE, WOOD = WOOD, WOOD_DARK = WOOD_DARK, STONE = STONE, CANVAS = CANVAS, GLOW = GLOW, LAMP = LAMP },
+	newBuilder = function(model: Model): Builder return { model = model } end,
+	part = part,
+	disc = disc,
+	pipe = pipe,
+	base = base,
+	roof = roof,
+	tub = tub,
+	console = console,
+}
 
 return DNAExtractorModel

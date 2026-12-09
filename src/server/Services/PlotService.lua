@@ -228,6 +228,44 @@ local function loadTemplates()
 	else
 		warn("[PlotService] DNAExtractorModel failed; keeping the old extractor template.", builder)
 	end
+
+	-- The Incubator too (MapBuild.IncubatorModel, same style, with a dinosaur egg inside).
+	local okInc, incBuilder = pcall(function()
+		return require(script.Parent.Parent:WaitForChild("MapBuild"):WaitForChild("IncubatorModel")) :: any
+	end)
+	if okInc and incBuilder then
+		local old = folder:FindFirstChild("IncubatorMachine")
+		if old then old:Destroy() end
+		local model = incBuilder.build()
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		CollectionService:AddTag(model, "Incubator")
+		model.Parent = folder
+		templates.Incubator = model
+	else
+		warn("[PlotService] IncubatorModel failed; keeping the old incubator template.", incBuilder)
+	end
+end
+
+-- Where the machines stand on every plot, relative to the PlotFloor (local X sideways,
+-- local −Z = front, where the spawn pad is), and the way their front faces. The DNA
+-- Extractor and the Incubator stand along the +X side facing the middle, the Incubator
+-- next to the cages (the step before them). The anchors in the place are moved here.
+local ANCHOR_LAYOUT: { [string]: { Position: Vector3, Facing: Vector3 } } = {
+	DNAExtractorAnchor = { Position = Vector3.new(19.5, 0, -16.6), Facing = Vector3.new(-1, 0, 0) },
+	IncubatorAnchor = { Position = Vector3.new(19.5, 0, -4.3), Facing = Vector3.new(-1, 0, 0) },
+}
+
+local function applyLayout(plot: Model)
+	local floor = plot:FindFirstChild("PlotFloor")
+	if not floor or not floor:IsA("BasePart") then return end
+	for name, spot in ANCHOR_LAYOUT do
+		local anchor = plot:FindFirstChild(name)
+		if anchor and anchor:IsA("BasePart") then
+			local y = floor.CFrame:PointToObjectSpace(anchor.Position).Y
+			local at = floor.CFrame:PointToWorldSpace(Vector3.new(spot.Position.X, y, spot.Position.Z))
+			anchor.CFrame = CFrame.lookAt(at, at + floor.CFrame:VectorToWorldSpace(spot.Facing))
+		end
+	end
 end
 
 --- Fossil slots of the owner's DNA Extractor (1 until the Dual DNA Extractor is bought).
@@ -603,6 +641,7 @@ function PlotService.init()
 	for _, plot in getPlots() do
 		plot:SetAttribute(OWNER_ATTRIBUTE, 0)
 		setSign(plot, nil)
+		applyLayout(plot)
 		local leftover = plot:FindFirstChild(STRUCTURES_FOLDER_NAME)
 		if leftover then leftover:Destroy() end
 	end

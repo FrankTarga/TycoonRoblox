@@ -1,13 +1,11 @@
 --!strict
 --[[
 	Travel.spec
-	Tests for the teleport pads between the plots and the dig site (TravelService).
+	Tests for travelling to the dig site (TravelService, teleport menu).
 
 	Verifies that:
-	  1. Every plot has a "Dig Site" pad lying on its floor.
-	  2. The dig site has a "My Plot" pad, kept out of DigZones (where every child is a dig spot).
-	  3. Players arrive within reach of the Beginner dig prompt and away from both pads,
-	     so arriving never teleports them straight back.
+	  1. The step-on teleport pads are gone (plots and dig site).
+	  2. Players arrive within reach of the Beginner dig area.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,30 +22,18 @@ end
 
 return function(TravelService: any)
 
-	describe("TravelService - Teleport pads", function()
-		it("should put a Dig Site pad on every plot's floor", function()
+	describe("TravelService - Dig site travel", function()
+		it("should not build teleport pads", function()
 			local plots = workspace:FindFirstChild("Plots")
 			expect(plots).toBeTruthy()
 			for _, plot in (plots :: Instance):GetChildren() do
-				local pad = plot:FindFirstChild("DigPortal") :: BasePart?
-				local floor = plot:FindFirstChild("PlotFloor") :: BasePart?
-				expect(pad).toBeTruthy()
-				expect(floor).toBeTruthy()
-				local localPos = (floor :: BasePart).CFrame:PointToObjectSpace((pad :: BasePart).Position)
-				expect(math.abs(localPos.X) < (floor :: BasePart).Size.X / 2).toBe(true)
-				expect(math.abs(localPos.Z) < (floor :: BasePart).Size.Z / 2).toBe(true)
+				expect(plot:FindFirstChild("DigPortal")).toBeFalsy()
 			end
-		end)
-
-		it("should put a My Plot pad at the dig site, outside DigZones", function()
 			local folder = workspace:FindFirstChild("TravelPads")
-			expect(folder).toBeTruthy()
-			expect((folder :: Instance):FindFirstChild("PlotPortal")).toBeTruthy()
-			local zones = workspace:FindFirstChild("DigZones")
-			expect(zones and zones:FindFirstChild("PlotPortal")).toBeFalsy()
+			expect(folder and folder:FindFirstChild("PlotPortal")).toBeFalsy()
 		end)
 
-		it("should land players within reach of the dig prompt and off the pads", function()
+		it("should land players inside the Beginner dig area", function()
 			local arrival = TravelService.getDigArrival()
 			expect(arrival).toBeTruthy()
 			local arrivalPos = (arrival :: CFrame).Position
@@ -57,9 +43,6 @@ return function(TravelService: any)
 			local area = spot:GetAttribute("AreaRadius")
 			expect(typeof(area)).toBe("number")
 			expect(flatDistance(arrivalPos, spot:GetPivot().Position) < area).toBe(true)
-
-			local portal = (workspace:FindFirstChild("TravelPads") :: Instance):FindFirstChild("PlotPortal") :: BasePart
-			expect(flatDistance(arrivalPos, portal.Position) > portal.Size.Y / 2 + 3).toBe(true)
 		end)
 	end)
 end

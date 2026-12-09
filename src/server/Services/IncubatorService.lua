@@ -94,6 +94,17 @@ local function fireStateUpdate(userId: number, completedDino: Types.ItemData?)
 	-- Timer bar above the Incubator in the plot (MachineStatusController on the client)
 	if PlotService then
 		PlotService.setMachineStatus(userId, "Incubator", getState(userId))
+		-- MapBuild.IncubatorModel: the ring under the nest glows amber and sparkles while incubating
+		local machine = PlotService.findStructure(userId, "Incubator")
+		local core = if machine then machine:FindFirstChild("IncubatorCore", true) else nil
+		if core and core:IsA("BasePart") then
+			local busy = getState(userId).State == MachineConfig.States.Processing
+			core.Color = if busy then Color3.fromRGB(255, 170, 60) else Color3.fromRGB(120, 95, 60)
+			local warmth = core:FindFirstChild("EggWarmth")
+			if warmth and warmth:IsA("ParticleEmitter") then
+				warmth.Enabled = busy
+			end
+		end
 	end
 
 	if not machineStateUpdatedRemote then return end

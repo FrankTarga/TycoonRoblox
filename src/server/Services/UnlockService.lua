@@ -162,9 +162,12 @@ local function consoleFrame(machine: Model): CFrame
 	local pad = if plot then plot:FindFirstChild("SpawnPad") else nil
 	local pivot = machine:GetPivot()
 
-	-- Pick the machine's own horizontal axis closest to the plot's front (plot centre → pad):
-	-- all machines stand in a row facing the pad.
-	local toPad = if pad and pad:IsA("BasePart") and plot
+	-- The machine's own front: code-built machines (MapBuild.DNAExtractorModel /
+	-- IncubatorModel) face their pivot's LookVector; others are picked by the axis
+	-- closest to the plot's front (plot centre → pad).
+	local codeBuilt = machine:FindFirstChild("Console") ~= nil
+	local toPad = if codeBuilt then pivot.LookVector
+		elseif pad and pad:IsA("BasePart") and plot
 		then (pad.Position - plot:GetPivot().Position) * Vector3.new(1, 0, 1)
 		else pivot.LookVector
 	local axes = { pivot.LookVector, -pivot.LookVector, pivot.RightVector, -pivot.RightVector }
@@ -182,7 +185,9 @@ local function consoleFrame(machine: Model): CFrame
 	local width = if math.abs(local_.X) > math.abs(local_.Z) then size.Z else size.X
 
 	local floorY = center.Position.Y - size.Y / 2
-	local spot = center.Position + front * (depth / 2 + 1.6) - right * (width / 2 + 0.4)
+	-- Code-built machines stand side by side: keep the console in front of their own span.
+	local sideways = if codeBuilt then width / 2 - 1.4 else width / 2 + 0.4
+	local spot = center.Position + front * (depth / 2 + (if codeBuilt then 1.2 else 1.6)) - right * sideways
 	spot = Vector3.new(spot.X, floorY, spot.Z)
 	-- Faces the player: its front (−Z) looks away from the machine.
 	return CFrame.lookAt(spot, spot + front)

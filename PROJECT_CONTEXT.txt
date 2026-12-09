@@ -1314,3 +1314,8 @@ Prioritize:
 - Prompts live on the Console part. TankCore<i> shows each slot's state (colour, bubbles while extracting).
 - After the DNA Extractor speed reaches MaxLevel, its upgrade console sells "2 SLOTS" for MachineConfig.DualExtractorCost ($35,000) -> UnlockService.buyDualExtractor; owned = MachineUpgrades.DNA_EXTRACTOR_SLOTS == 2. PlotService.syncExtractor swaps the plot model.
 - DNAExtractorService: slot 1 state = MachineStates.DNA_EXTRACTOR, slot 2 = MachineStates.DNA_EXTRACTOR_2. Insert fills the first Idle slot; Collect takes every ready slot. Machine attributes: MachineState/EndsAt/Duration (+ "2" suffix for slot 2), CanInsert, HasOutput, Slots.
+
+[Incubator redesign + side layout, Dig Site pads removed]
+- MapBuild/IncubatorModel.lua: the Incubator in the same steampunk style (uses DNAExtractorModel.Kit): glass chamber with a white, green-spotted dinosaur egg on a straw nest, heat lamp, amber tubs, console with IncubatorInsertPrompt. IncubatorCore ring turns amber + EggWarmth sparkles while incubating (IncubatorService.fireStateUpdate).
+- PlotService.ANCHOR_LAYOUT moves DNAExtractorAnchor (19.5, -16.6) and IncubatorAnchor (19.5, -4.3) to the +X side of every plot, facing the middle (-X); the Incubator is next to the cages. Upgrade consoles of code-built machines sit in front of their own span (UnlockService.consoleFrame).
+- TravelService no longer builds the DigPortal / PlotPortal step-on pads; travel is the Teleport menu only.
