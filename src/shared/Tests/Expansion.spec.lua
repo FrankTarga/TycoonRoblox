@@ -249,5 +249,54 @@ return function()
 		end)
 	end)
 
+	-- =========================================================
+	-- SUITE 6: Volcanic Ridge species
+	-- =========================================================
+	describe("Expansion - Volcanic Ridge species", function()
+		local new = {
+			{ Fossil = "KENTROSAURUS_SPIKE", Dino = "KENTROSAURUS", Rarity = "Uncommon" },
+			{ Fossil = "ALLOSAURUS_SKULL", Dino = "ALLOSAURUS", Rarity = "Rare" },
+			{ Fossil = "THERIZINOSAURUS_CLAW", Dino = "THERIZINOSAURUS", Rarity = "Epic" },
+			{ Fossil = "GIGANOTOSAURUS_FEMUR", Dino = "GIGANOTOSAURUS", Rarity = "Legendary" },
+		}
+
+		it("should map each new fossil to exactly one new dinosaur of the same rarity", function()
+			for _, e in new do
+				local fossil = FossilConfig.getFossil(e.Fossil)
+				local dino = DinosaurConfig.getDinosaur(e.Dino)
+				expect(fossil).toNotBeNil()
+				expect(dino).toNotBeNil()
+				if fossil and dino then
+					expect(fossil.DinosaurID).toBe(e.Dino)
+					expect(fossil.Rarity).toBe(e.Rarity)
+					expect(dino.Rarity).toBe(e.Rarity)
+					expect(#FossilConfig.getFossilsByDinosaur(e.Dino)).toBe(1)
+				end
+			end
+		end)
+
+		it("should put every new fossil in the Volcanic Ridge pool, rarer ones less often", function()
+			local zone = ZoneConfig.getZone("VOLCANIC_RIDGE") :: any
+			local w = zone.FossilWeights
+			for _, e in new do
+				expect(table.find(zone.AvailableFossils, e.Fossil)).toNotBeNil()
+				expect(w[e.Fossil] or 0).toBeGreaterThan(0)
+			end
+			expect(w.KENTROSAURUS_SPIKE).toBeGreaterThan(w.ALLOSAURUS_SKULL)
+			expect(w.ALLOSAURUS_SKULL).toBeGreaterThan(w.THERIZINOSAURUS_CLAW)
+			expect(w.THERIZINOSAURUS_CLAW).toBeGreaterThan(w.GIGANOTOSAURUS_FEMUR)
+		end)
+
+		it("should be the best earners of their rarity", function()
+			local function base(id: string): number
+				return (DinosaurConfig.getDinosaur(id) :: any).BaseIncome
+			end
+			expect(base("KENTROSAURUS")).toBeGreaterThan(base("PACHYRHINOSAURUS"))
+			expect(base("ALLOSAURUS")).toBeGreaterThan(base("TROODON"))
+			expect(base("THERIZINOSAURUS")).toBeGreaterThan(base("SPINOSAURUS"))
+			expect(base("GIGANOTOSAURUS")).toBeGreaterThan(base("BRACHIOSAURUS"))
+		end)
+	end)
+
 end
 

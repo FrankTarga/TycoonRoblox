@@ -12,6 +12,10 @@
 	    discovered and a black silhouette with "???" until then; a detail panel for the
 	    selected species (model, name, rarity, passive income, discovery reward and
 	    whether it was received); and a footer with the overall progress.
+	  - Variant Album in the detail panel: a chip per size (Small … Colossal) and per
+	    skin (Normal … Prismatic), lit once that variant was caged, the reward of each
+	    full row and the Species Mastery (+income, badge). Cards show "n/11" and a 👑
+	    when mastered. Data: PlayerData.IndexAlbum (IndexUpdated's 5th argument).
 
 	A species is discovered the first time the player puts it in a cage. The server
 	(CageService.registerDiscovery) decides that and pays the one-time reward; this
@@ -32,12 +36,14 @@ local RarityConfig = require(ReplicatedStorage.Configurations.RarityConfig)
 local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
 local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
+local AlbumConfig = require(ReplicatedStorage.Configurations.AlbumConfig)
 
 local IndexController = {}
 
 local player = Players.LocalPlayer
 
-local WIDTH, HEIGHT = 900, 540
+local WIDTH, HEIGHT = 940, 600
+local PANEL_W = 280
 local BLUE = Color3.fromRGB(40, 125, 255)
 local BLUE_DARK = Color3.fromRGB(18, 60, 140)
 local OUTLINE = Color3.fromRGB(12, 18, 32)
@@ -53,6 +59,7 @@ local ZONE_COLORS: { [string]: Color3 } = {
 
 -- State
 local discovered: { [string]: boolean } = {}
+local album: { [string]: any } = {} -- Variant Album (PlayerData.IndexAlbum)
 local hasNews = false
 local selectedZone: string? = nil
 local selectedDino: string? = nil
@@ -222,6 +229,7 @@ local function progressBar(parent: Instance, position: UDim2, size: UDim2): (Fra
 end
 
 local refresh: () -> ()
+local showAlbum: (string?, any?) -> ()
 
 local function buildSideButton()
 	local button = UIKit.sideButton("IndexButton", "📖", "Index", Color3.fromRGB(30, 190, 245), "Left", 1)
@@ -351,7 +359,7 @@ local function buildWindow(parent: Instance): ScreenGui
 	local cards = Instance.new("ScrollingFrame")
 	cards.Name = "Grid"
 	cards.Position = UDim2.fromOffset(222, 68)
-	cards.Size = UDim2.fromOffset(WIDTH - 222 - 262, HEIGHT - 68 - 58)
+	cards.Size = UDim2.fromOffset(WIDTH - 222 - PANEL_W - 26, HEIGHT - 68 - 58)
 	cards.BackgroundColor3 = Color3.fromRGB(32, 37, 48)
 	cards.BorderSizePixel = 0
 	cards.ScrollBarThickness = 5
@@ -374,8 +382,8 @@ local function buildWindow(parent: Instance): ScreenGui
 	-- Right: detail panel
 	local panel = Instance.new("Frame")
 	panel.Name = "Detail"
-	panel.Position = UDim2.new(1, -250, 0, 68)
-	panel.Size = UDim2.fromOffset(236, HEIGHT - 68 - 58)
+	panel.Position = UDim2.new(1, -PANEL_W - 14, 0, 68)
+	panel.Size = UDim2.fromOffset(PANEL_W, HEIGHT - 68 - 58)
 	panel.BackgroundColor3 = UIKit.Colors.Card
 	panel.BorderSizePixel = 0
 	panel.Parent = frame
@@ -385,7 +393,7 @@ local function buildWindow(parent: Instance): ScreenGui
 	local art = Instance.new("ViewportFrame")
 	art.Name = "Art"
 	art.Position = UDim2.fromOffset(10, 10)
-	art.Size = UDim2.new(1, -20, 0, 150)
+	art.Size = UDim2.new(1, -20, 0, 118)
 	art.BackgroundColor3 = Color3.fromRGB(24, 28, 36)
 	art.BorderSizePixel = 0
 	art.Parent = panel
@@ -393,27 +401,108 @@ local function buildWindow(parent: Instance): ScreenGui
 	detail.Art = art
 
 	local name = UIKit.label(panel, "???", 20, Color3.new(1, 1, 1), Enum.Font.FredokaOne)
-	name.Position = UDim2.fromOffset(12, 166)
+	name.Position = UDim2.fromOffset(12, 132)
 	name.Size = UDim2.new(1, -24, 0, 26)
 	name.TextXAlignment = Enum.TextXAlignment.Center
 	detail.Name = name
 
 	local rarity = UIKit.label(panel, "", 14, UIKit.Colors.SubText, Enum.Font.GothamBold)
-	rarity.Position = UDim2.fromOffset(12, 192)
+	rarity.Position = UDim2.fromOffset(12, 158)
 	rarity.Size = UDim2.new(1, -24, 0, 18)
 	rarity.TextXAlignment = Enum.TextXAlignment.Center
 	detail.Rarity = rarity
 
 	local income = UIKit.label(panel, "", 14, UIKit.Colors.Money, Enum.Font.GothamBold)
-	income.Position = UDim2.fromOffset(12, 214)
+	income.Position = UDim2.fromOffset(12, 178)
 	income.Size = UDim2.new(1, -24, 0, 18)
 	income.TextXAlignment = Enum.TextXAlignment.Center
+	income.TextScaled = true
 	detail.Income = income
+
+	-- Variant Album: a row of size chips and a row of skin chips
+	local albumBox = Instance.new("Frame")
+	albumBox.Name = "Album"
+	albumBox.Position = UDim2.fromOffset(10, 202)
+	albumBox.Size = UDim2.new(1, -20, 0, 160)
+	albumBox.BackgroundColor3 = Color3.fromRGB(26, 31, 40)
+	albumBox.BorderSizePixel = 0
+	albumBox.Parent = panel
+	UIKit.corner(albumBox, 10)
+	UIKit.stroke(albumBox, Color3.fromRGB(150, 110, 255), 1.5)
+
+	local albumTitle = UIKit.label(albumBox, "Variant Album", 14, Color3.fromRGB(200, 170, 255), Enum.Font.GothamBlack)
+	albumTitle.Position = UDim2.fromOffset(8, 4)
+	albumTitle.Size = UDim2.new(1, -16, 0, 18)
+	albumTitle.TextXAlignment = Enum.TextXAlignment.Center
+	detail.AlbumTitle = albumTitle
+
+	local SHORT = {
+		Small = "SML", Medium = "MED", Large = "LRG", Giant = "GNT", Titanic = "TTN", Colossal = "COL",
+		Normal = "NRM", Silver = "SLV", Gold = "GLD", Diamond = "DIA", Prismatic = "PRS",
+	}
+	local function chipRow(y: number, labelText: string, names: { string }): (TextLabel, { [string]: TextLabel })
+		local label = UIKit.label(albumBox, labelText, 12, UIKit.Colors.SubText, Enum.Font.GothamBold)
+		label.Position = UDim2.fromOffset(8, y)
+		label.Size = UDim2.new(1, -16, 0, 15)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextScaled = true
+		local row = Instance.new("Frame")
+		row.BackgroundTransparency = 1
+		row.Position = UDim2.fromOffset(8, y + 17)
+		row.Size = UDim2.new(1, -16, 0, 26)
+		row.Parent = albumBox
+		local layout = Instance.new("UIListLayout")
+		layout.FillDirection = Enum.FillDirection.Horizontal
+		layout.Padding = UDim.new(0, 4)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Parent = row
+		local chips: { [string]: TextLabel } = {}
+		local width = (PANEL_W - 36 - (#names - 1) * 4) / #names
+		for i, n in names do
+			local chip = Instance.new("TextLabel")
+			chip.Name = n
+			chip.LayoutOrder = i
+			chip.Size = UDim2.fromOffset(width, 26)
+			chip.BorderSizePixel = 0
+			chip.Font = Enum.Font.GothamBlack
+			chip.TextSize = 12
+			chip.Text = SHORT[n] or n
+			chip.Parent = row
+			UIKit.corner(chip, 6)
+			UIKit.stroke(chip, OUTLINE, 1.5)
+			textStroke(chip, 1)
+			chips[n] = chip
+		end
+		return label, chips
+	end
+	detail.SizesLabel, detail.SizeChips = chipRow(24, "Sizes", AlbumConfig.Sizes)
+	detail.SkinsLabel, detail.SkinChips = chipRow(70, "Skins", AlbumConfig.Skins)
+
+	local mastery = Instance.new("TextLabel")
+	mastery.Name = "Mastery"
+	mastery.Position = UDim2.fromOffset(8, 118)
+	mastery.Size = UDim2.new(1, -16, 0, 34)
+	mastery.BackgroundColor3 = LOCKED
+	mastery.BorderSizePixel = 0
+	mastery.Font = Enum.Font.GothamBlack
+	mastery.TextScaled = true
+	mastery.TextColor3 = Color3.new(1, 1, 1)
+	mastery.Parent = albumBox
+	UIKit.corner(mastery, 8)
+	UIKit.stroke(mastery, OUTLINE, 2)
+	textStroke(mastery, 1.2)
+	local masteryPad = Instance.new("UIPadding")
+	masteryPad.PaddingLeft = UDim.new(0, 6)
+	masteryPad.PaddingRight = UDim.new(0, 6)
+	masteryPad.PaddingTop = UDim.new(0, 3)
+	masteryPad.PaddingBottom = UDim.new(0, 3)
+	masteryPad.Parent = mastery
+	detail.Mastery = mastery
 
 	local rewardBox = Instance.new("Frame")
 	rewardBox.Name = "RewardBox"
-	rewardBox.Position = UDim2.new(0, 10, 1, -150)
-	rewardBox.Size = UDim2.new(1, -20, 0, 140)
+	rewardBox.Position = UDim2.new(0, 10, 1, -100)
+	rewardBox.Size = UDim2.new(1, -20, 0, 90)
 	rewardBox.BackgroundColor3 = Color3.fromRGB(26, 31, 40)
 	rewardBox.BorderSizePixel = 0
 	rewardBox.Parent = panel
@@ -421,13 +510,13 @@ local function buildWindow(parent: Instance): ScreenGui
 	UIKit.stroke(rewardBox, UIKit.Colors.Gold, 1.5)
 
 	local rewardTitle = UIKit.label(rewardBox, "Discovery Reward", 14, UIKit.Colors.Gold, Enum.Font.GothamBlack)
-	rewardTitle.Position = UDim2.fromOffset(8, 8)
-	rewardTitle.Size = UDim2.new(1, -16, 0, 18)
+	rewardTitle.Position = UDim2.fromOffset(8, 4)
+	rewardTitle.Size = UDim2.new(1, -16, 0, 16)
 	rewardTitle.TextXAlignment = Enum.TextXAlignment.Center
 
 	local rewardValue = UIKit.label(rewardBox, "+$0", 34, UIKit.Colors.Money, Enum.Font.FredokaOne)
-	rewardValue.Position = UDim2.fromOffset(8, 30)
-	rewardValue.Size = UDim2.new(1, -16, 0, 44)
+	rewardValue.Position = UDim2.fromOffset(8, 20)
+	rewardValue.Size = UDim2.new(1, -16, 0, 30)
 	rewardValue.TextXAlignment = Enum.TextXAlignment.Center
 	rewardValue.TextScaled = true -- money and XP on one line
 	detail.RewardValue = rewardValue
@@ -435,8 +524,8 @@ local function buildWindow(parent: Instance): ScreenGui
 	local status = Instance.new("TextLabel")
 	status.Name = "Status"
 	status.AnchorPoint = Vector2.new(0.5, 0)
-	status.Position = UDim2.new(0.5, 0, 0, 84)
-	status.Size = UDim2.new(1, -40, 0, 40)
+	status.Position = UDim2.new(0.5, 0, 0, 54)
+	status.Size = UDim2.new(1, -40, 0, 28)
 	status.BackgroundColor3 = LOCKED
 	status.BorderSizePixel = 0
 	status.Font = Enum.Font.GothamBlack
@@ -461,6 +550,59 @@ end
 -- REFRESH
 -------------------------------------------------------------------------
 
+--- Variant Album of a species: sizes/skins caged so far and its row rewards.
+local function albumCount(dinoId: string): (number, number)
+	local entry = album[dinoId]
+	local have = if entry then AlbumConfig.count(entry.Sizes, AlbumConfig.Sizes) + AlbumConfig.count(entry.Skins, AlbumConfig.Skins) else 0
+	return have, #AlbumConfig.Sizes + #AlbumConfig.Skins
+end
+
+local function isMastered(dinoId: string): boolean
+	local entry = album[dinoId]
+	return entry ~= nil and entry.Claimed ~= nil and entry.Claimed.Master == true
+end
+
+function showAlbum(dinoId: string?, dino: any?)
+	local entry = if dinoId then album[dinoId] else nil
+	local sizes = if entry then entry.Sizes or {} else {}
+	local skins = if entry then entry.Skins or {} else {}
+	local claimed = if entry then entry.Claimed or {} else {}
+	for name, chip in detail.SizeChips do
+		local on = sizes[name] == true
+		chip.BackgroundColor3 = if on then VariantConfig.getSize(name).Color else Color3.fromRGB(45, 50, 62)
+		chip.TextColor3 = if on then Color3.new(1, 1, 1) else Color3.fromRGB(120, 126, 140)
+	end
+	for name, chip in detail.SkinChips do
+		local on = skins[name] == true
+		chip.BackgroundColor3 = if on then VariantConfig.getSkin(name).Color else Color3.fromRGB(45, 50, 62)
+		chip.TextColor3 = if on then Color3.new(1, 1, 1) else Color3.fromRGB(120, 126, 140)
+	end
+	if not dinoId or not dino then
+		detail.AlbumTitle.Text = "Variant Album"
+		detail.SizesLabel.Text = "Sizes"
+		detail.SkinsLabel.Text = "Skins"
+		detail.Mastery.Text = ""
+		return
+	end
+	local have, total = albumCount(dinoId)
+	detail.AlbumTitle.Text = string.format("Variant Album  %d/%d", have, total)
+	local xp = DinosaurConfig.getDiscoveryXP(dinoId)
+	local function rowText(title: string, kind: string, n: number, of: number, done: boolean): string
+		local money = AlbumConfig.getReward(kind, dino.BaseIncome, xp)
+		return string.format("%s %d/%d  ·  %s", title, n, of, if done then "✅ claimed" else "full row: " .. ItemUtils.formatMoney(money))
+	end
+	detail.SizesLabel.Text = rowText("Sizes", "Sizes", AlbumConfig.count(sizes, AlbumConfig.Sizes), #AlbumConfig.Sizes, claimed.Sizes == true)
+	detail.SkinsLabel.Text = rowText("Skins", "Skins", AlbumConfig.count(skins, AlbumConfig.Skins), #AlbumConfig.Skins, claimed.Skins == true)
+	local bonus = math.floor(AlbumConfig.MasteryIncomeBonus * 100)
+	if claimed.Master then
+		detail.Mastery.Text = string.format("👑 MASTERED  ·  +%d%% income", bonus)
+		detail.Mastery.BackgroundColor3 = UIKit.Colors.Gold
+	else
+		detail.Mastery.Text = string.format("👑 Both rows = Mastery: +%d%% income + badge", bonus)
+		detail.Mastery.BackgroundColor3 = Color3.fromRGB(70, 60, 110)
+	end
+end
+
 local function showDetail(dinoId: string?)
 	selectedDino = dinoId
 	local dino = if dinoId then DinosaurConfig.getDinosaur(dinoId) else nil
@@ -470,6 +612,7 @@ local function showDetail(dinoId: string?)
 		detail.Income.Text = ""
 		detail.RewardValue.Text = ""
 		detail.Art:ClearAllChildren()
+		showAlbum(nil, nil)
 		return
 	end
 	local isFound = discovered[dinoId] == true
@@ -487,6 +630,7 @@ local function showDetail(dinoId: string?)
 	detail.RewardValue.Text = string.format("+$%d  ⭐%d XP", DinosaurConfig.getDiscoveryReward(dinoId), DinosaurConfig.getDiscoveryXP(dinoId))
 	detail.Status.Text = if isFound then "CLAIMED" else "LOCKED"
 	detail.Status.BackgroundColor3 = if isFound then RECEIVED else LOCKED
+	showAlbum(dinoId, dino)
 end
 
 local function buildCard(dinoId: string, order: number)
@@ -538,6 +682,26 @@ local function buildCard(dinoId: string, order: number)
 	rarityLabel.Text = dino.Rarity
 	rarityLabel.Parent = card
 	textStroke(rarityLabel, 1.5)
+
+	-- Variant Album progress (top-right corner) and the mastery crown
+	if isFound then
+		local have, total = albumCount(dinoId)
+		local count = Instance.new("TextLabel")
+		count.Name = "AlbumCount"
+		count.AnchorPoint = Vector2.new(1, 0)
+		count.Position = UDim2.new(1, -4, 0, 26)
+		count.Size = UDim2.fromOffset(40, 16)
+		count.BackgroundColor3 = if isMastered(dinoId) then UIKit.Colors.Gold else Color3.fromRGB(90, 70, 160)
+		count.BorderSizePixel = 0
+		count.Font = Enum.Font.GothamBlack
+		count.TextScaled = true
+		count.TextColor3 = Color3.new(1, 1, 1)
+		count.Text = if isMastered(dinoId) then "👑" else string.format("%d/%d", have, total)
+		count.ZIndex = 3
+		count.Parent = card
+		UIKit.corner(count, 6)
+		textStroke(count, 1)
+	end
 
 	card.Activated:Connect(function()
 		showDetail(dinoId)
@@ -643,7 +807,7 @@ function refresh()
 		TweenService:Create(footerFill, TweenInfo.new(0.3), { Size = UDim2.fromScale(if total > 0 then found / total else 0, 1) }):Play()
 	end
 	if footerText then
-		footerText.Text = string.format("Desbloqueado: %d/%d", found, total)
+		footerText.Text = string.format("Unlocked: %d/%d", found, total)
 	end
 end
 
@@ -679,9 +843,13 @@ function IndexController.toggle()
 	end
 end
 
---- Replaces the known discoveries (from PlayerDataLoaded / IndexUpdated).
-local function setDiscovered(map: any, newDinosaurId: any?)
+--- Replaces the known discoveries (from PlayerDataLoaded / IndexUpdated) and, when
+--- given, the Variant Album.
+local function setDiscovered(map: any, newDinosaurId: any?, newAlbum: any?)
 	if typeof(map) ~= "table" then return end
+	if typeof(newAlbum) == "table" then
+		album = newAlbum
+	end
 	local clean: { [string]: boolean } = {}
 	for id, found in map do
 		if typeof(id) == "string" and found == true then
@@ -717,14 +885,14 @@ function IndexController.init()
 		if loaded then
 			loaded.OnClientEvent:Connect(function(data: any)
 				if typeof(data) == "table" then
-					setDiscovered(data.DiscoveredDinosaurs or {}, nil)
+					setDiscovered(data.DiscoveredDinosaurs or {}, nil, data.IndexAlbum)
 				end
 			end)
 		end
 		local updated = remotes:WaitForChild("IndexUpdated", 5) :: RemoteEvent?
 		if updated then
-			updated.OnClientEvent:Connect(function(map: any, newDinosaurId: any?, _reward: any?)
-				setDiscovered(map, newDinosaurId)
+			updated.OnClientEvent:Connect(function(map: any, newDinosaurId: any?, _reward: any?, newAlbum: any?)
+				setDiscovered(map, newDinosaurId, newAlbum)
 			end)
 		end
 	end
@@ -738,7 +906,7 @@ function IndexController.init()
 				return getData:InvokeServer()
 			end)
 			if ok and typeof(data) == "table" and next(discovered) == nil then
-				setDiscovered(data.DiscoveredDinosaurs or {}, nil)
+				setDiscovered(data.DiscoveredDinosaurs or {}, nil, data.IndexAlbum)
 			end
 		end
 	end)

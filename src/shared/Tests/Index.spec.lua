@@ -11,6 +11,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local TestFramework = require(ReplicatedStorage.Tests.TestFramework)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
+local AlbumConfig = require(ReplicatedStorage.Configurations.AlbumConfig)
 local DataService = require(ServerScriptService.Services.DataService)
 local InventoryService = require(ServerScriptService.Services.InventoryService)
 
@@ -53,7 +54,9 @@ return function(CarryingService: any, CageService: any)
 			expect(data.DiscoveredDinosaurs.TREX).toBeNil()
 			expect(place("CAGE_1")).toBe(true)
 			expect(data.DiscoveredDinosaurs.TREX).toBe(true)
-			expect(data.Money).toBe(before + DinosaurConfig.getDiscoveryReward("TREX"))
+			-- discovery reward + the Variant Album reward for its first size/skin
+			local variantMoney = AlbumConfig.getReward("Variant", DinosaurConfig.getDinosaur("TREX").BaseIncome, 0)
+			expect(data.Money).toBe(before + DinosaurConfig.getDiscoveryReward("TREX") + variantMoney)
 		end)
 
 		it("should not pay again when the same species is placed a second time", function()
@@ -65,6 +68,57 @@ return function(CarryingService: any, CageService: any)
 			local again, reward = CageService.registerDiscovery(userId, "TREX")
 			expect(again).toBe(false)
 			expect(reward).toBe(0)
+		end)
+	end)
+
+	describe("Dinosaur Index - Variant Album", function()
+		local userId = 999061
+
+		beforeEach(function()
+			DataService.removePlayerData(userId)
+			DataService.initPlayerData({ UserId = userId, Name = "AlbumPlayer" } :: any)
+		end)
+
+		local function dino(size: string, skin: string): any
+			return { ItemType = "Dinosaur", DinosaurID = "TREX", ConfigID = "TREX", SizeTier = size, SkinTier = skin }
+		end
+
+		it("should record a new size or skin once and pay a small reward", function()
+			local data = DataService.getPlayerData(userId) :: any
+			local before = data.Money
+			expect(CageService.registerVariant(userId, dino("Small", "Normal"))).toBe(true)
+			expect(data.IndexAlbum.TREX.Sizes.Small).toBe(true)
+			expect(data.IndexAlbum.TREX.Skins.Normal).toBe(true)
+			expect(data.Money > before).toBe(true)
+			local after = data.Money
+			expect(CageService.registerVariant(userId, dino("Small", "Normal"))).toBe(false)
+			expect(data.Money).toBe(after)
+		end)
+
+		it("should complete the rows and master the species only once, with every variant", function()
+			local data = DataService.getPlayerData(userId) :: any
+			for i, size in AlbumConfig.Sizes do
+				CageService.registerVariant(userId, dino(size, AlbumConfig.Skins[math.min(i, #AlbumConfig.Skins - 1)]))
+			end
+			local entry = data.IndexAlbum.TREX
+			expect(entry.Claimed.Sizes).toBe(true)
+			expect(entry.Claimed.Skins).toBeNil()
+			expect(AlbumConfig.incomeMultiplier(data, "TREX")).toBe(1)
+			CageService.registerVariant(userId, dino("Small", AlbumConfig.Skins[#AlbumConfig.Skins]))
+			expect(entry.Claimed.Skins).toBe(true)
+			expect(entry.Claimed.Master).toBe(true)
+			expect(AlbumConfig.incomeMultiplier(data, "TREX")).toBe(1 + AlbumConfig.MasteryIncomeBonus)
+			local money = data.Money
+			expect(CageService.registerVariant(userId, dino("Colossal", "Prismatic"))).toBe(false)
+			expect(data.Money).toBe(money)
+		end)
+
+		it("should give old profiles an empty, clean album", function()
+			local migrated = DataService.validateAndMigrate({ IndexAlbum = { TREX = { Sizes = { Small = true, Bad = "x" } }, [1] = {} } }) :: any
+			expect(migrated.IndexAlbum.TREX.Sizes.Small).toBe(true)
+			expect(migrated.IndexAlbum.TREX.Sizes.Bad).toBeNil()
+			expect(typeof(migrated.IndexAlbum.TREX.Claimed)).toBe("table")
+			expect(migrated.IndexAlbum[1]).toBeNil()
 		end)
 	end)
 

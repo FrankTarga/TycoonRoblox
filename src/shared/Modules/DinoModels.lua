@@ -36,6 +36,10 @@ DinoModels.CageLength = {
 	ANKYLOSAURUS = 6.5,
 	PTERANODON = 6,
 	BRACHIOSAURUS = 9.5,
+	KENTROSAURUS = 6.5,
+	ALLOSAURUS = 7.5,
+	THERIZINOSAURUS = 7,
+	GIGANOTOSAURUS = 9,
 	MOSASAURUS = 9.5,
 } :: { [string]: number }
 

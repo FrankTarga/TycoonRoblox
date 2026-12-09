@@ -200,6 +200,47 @@ FossilConfig.Fossils = {
 		ModelName = "MosasaurusJawModel",
 		Description = "A fearsome jawbone lined with conical teeth.",
 	},
+	-- Volcanic Ridge species
+	KENTROSAURUS_SPIKE = {
+		FossilID = "KENTROSAURUS_SPIKE",
+		Name = "Kentrosaurus Spike",
+		Rarity = "Uncommon",
+		DinosaurID = "KENTROSAURUS",
+		Value = 28,
+		Icon = "rbxassetid://0",
+		ModelName = "KentrosaurusSpikeModel",
+		Description = "A long shoulder spike, scorched black at the base by ancient lava.",
+	},
+	ALLOSAURUS_SKULL = {
+		FossilID = "ALLOSAURUS_SKULL",
+		Name = "Allosaurus Skull",
+		Rarity = "Rare",
+		DinosaurID = "ALLOSAURUS",
+		Value = 50,
+		Icon = "rbxassetid://0",
+		ModelName = "AllosaurusSkullModel",
+		Description = "A big-jawed hunter's skull with two little horns above the eyes.",
+	},
+	THERIZINOSAURUS_CLAW = {
+		FossilID = "THERIZINOSAURUS_CLAW",
+		Name = "Therizinosaurus Claw",
+		Rarity = "Epic",
+		DinosaurID = "THERIZINOSAURUS",
+		Value = 85,
+		Icon = "rbxassetid://0",
+		ModelName = "TherizinosaurusClawModel",
+		Description = "A scythe-shaped claw longer than your arm, from a gentle plant-eater.",
+	},
+	GIGANOTOSAURUS_FEMUR = {
+		FossilID = "GIGANOTOSAURUS_FEMUR",
+		Name = "Giganotosaurus Femur",
+		Rarity = "Legendary",
+		DinosaurID = "GIGANOTOSAURUS",
+		Value = 170,
+		Icon = "rbxassetid://0",
+		ModelName = "GiganotosaurusFemurModel",
+		Description = "The thigh bone of one of the largest hunters that ever walked.",
+	},
 } :: { [string]: FossilInfo }
 
 --- Returns a single fossil definition by ID, or nil.

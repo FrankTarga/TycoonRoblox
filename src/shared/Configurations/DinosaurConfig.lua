@@ -199,6 +199,47 @@ DinosaurConfig.Dinosaurs = {
 		Icon = "rbxthumb://type=Asset&id=115120316527105&w=150&h=150",
 		Description = "The terror of the ancient seas, with jaws full of teeth.",
 	},
+	-- Volcanic Ridge species: the strongest of each rarity
+	KENTROSAURUS = {
+		DinosaurID = "KENTROSAURUS",
+		Name = "Kentrosaurus",
+		Rarity = "Uncommon",
+		BaseIncome = 32,
+		IncubationTime = 50,
+		ModelName = "KentrosaurusModel",
+		Icon = "rbxthumb://type=Asset&id=86797331102883&w=150&h=150",
+		Description = "A spiky plant-eater with lava-warm plates that glow in the dark.",
+	},
+	ALLOSAURUS = {
+		DinosaurID = "ALLOSAURUS",
+		Name = "Allosaurus",
+		Rarity = "Rare",
+		BaseIncome = 48,
+		IncubationTime = 62,
+		ModelName = "AllosaurusModel",
+		Icon = "rbxthumb://type=Asset&id=94098197141191&w=150&h=150",
+		Description = "A fierce horned hunter that stalks the smoking ridges.",
+	},
+	THERIZINOSAURUS = {
+		DinosaurID = "THERIZINOSAURUS",
+		Name = "Therizinosaurus",
+		Rarity = "Epic",
+		BaseIncome = 68,
+		IncubationTime = 80,
+		ModelName = "TherizinosaurusModel",
+		Icon = "rbxthumb://type=Asset&id=88031389486838&w=150&h=150",
+		Description = "A feathered giant with enormous scythe claws, used only to pick leaves.",
+	},
+	GIGANOTOSAURUS = {
+		DinosaurID = "GIGANOTOSAURUS",
+		Name = "Giganotosaurus",
+		Rarity = "Legendary",
+		BaseIncome = 120,
+		IncubationTime = 125,
+		ModelName = "GiganotosaurusModel",
+		Icon = "rbxthumb://type=Asset&id=94780524766720&w=150&h=150",
+		Description = "A colossal magma-striped predator, even longer than the T-Rex.",
+	},
 } :: { [string]: DinosaurInfo }
 
 --- Returns a single dinosaur definition by ID, or nil.

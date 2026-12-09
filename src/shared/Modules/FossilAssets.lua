@@ -393,6 +393,70 @@ BUILDERS.MOSASAURUS_JAW = function(model)
 	newPart(model, "Tip", Vector3.new(0.2, 0.2, 0.22), jaw, IVORY, nil, Enum.PartType.Ball)
 end
 
+-- Kentrosaurus spike: a long, slightly curved shoulder spike on a scorched bony base.
+BUILDERS.KENTROSAURUS_SPIKE = function(model)
+	local base = CFrame.new(0, -1.3, 0)
+	newPart(model, "Base", Vector3.new(1.0, 0.45, 0.8), base, Color3.fromRGB(70, 58, 50))
+	newPart(model, "Collar", Vector3.new(0.8, 0.3, 0.65), base * CFrame.new(0, 0.3, 0), ROOT)
+	local tip = chain(model, "Spike", base * CFrame.new(0, 0.4, 0), 6, 0.38, 0.28, 0.04, math.rad(-5), IVORY)
+	newPart(model, "Tip", Vector3.new(0.09, 0.09, 0.09), tip, IVORY, nil, Enum.PartType.Ball)
+	-- growth ridges along the spike
+	local ring = base * CFrame.new(0, 0.4, 0)
+	for k = 1, 4 do
+		ring = ring * CFrame.Angles(0, 0, math.rad(-5)) * CFrame.new(0, 0.38, 0)
+		newPart(model, "Ridge", Vector3.new(0.5 - k * 0.07, 0.06, 0.5 - k * 0.07), ring, GROOVE, nil, Enum.PartType.Cylinder)
+	end
+end
+
+-- Allosaurus skull: a long, deep skull with big window openings and two little brow horns.
+BUILDERS.ALLOSAURUS_SKULL = function(model)
+	local base = CFrame.new(0, -0.6, 0)
+	newPart(model, "Cranium", Vector3.new(1.0, 0.95, 0.85), base * CFrame.new(-0.6, 0.1, 0), IVORY)
+	for i = 1, 4 do
+		local h = 0.85 - i * 0.1
+		newPart(model, "Snout", Vector3.new(0.42, h, 0.7 - i * 0.07), base * CFrame.new(-0.15 + i * 0.4, 0.05 - i * 0.03, 0), if i % 2 == 0 then IVORY else IVORY_DARK)
+	end
+	-- skull windows (dark openings) on both sides
+	for _, z in { -0.36, 0.36 } do
+		newPart(model, "Window", Vector3.new(0.38, 0.32, 0.08), base * CFrame.new(-0.55, 0.15, z * 1.15), ROOT, nil, Enum.PartType.Ball)
+		newPart(model, "Window", Vector3.new(0.5, 0.26, 0.08), base * CFrame.new(0.25, 0.08, z * 0.95), ROOT, nil, Enum.PartType.Ball)
+		-- brow horn
+		newPart(model, "BrowHorn", Vector3.new(0.18, 0.32, 0.16), base * CFrame.new(-0.35, 0.68, z * 0.6) * CFrame.Angles(0, 0, math.rad(-20)), IVORY_DARK)
+	end
+	-- lower jaw and teeth
+	newPart(model, "Jaw", Vector3.new(1.9, 0.22, 0.55), base * CFrame.new(0.1, -0.5, 0), IVORY_DARK)
+	for i = 1, 6 do
+		for _, z in { -0.22, 0.22 } do
+			newPart(model, "Tooth", Vector3.new(0.08, 0.2, 0.08), base * CFrame.new(-0.4 + i * 0.27, -0.32, z), IVORY)
+		end
+	end
+end
+
+-- Therizinosaurus claw: three huge scythe claws on a short hand bone.
+BUILDERS.THERIZINOSAURUS_CLAW = function(model)
+	local base = CFrame.new(0, -1.3, 0)
+	newPart(model, "Hand", Vector3.new(1.1, 0.45, 0.7), base, ROOT)
+	for idx, x in { -0.35, 0, 0.35 } do
+		local length = if idx == 2 then 0.42 else 0.34
+		newPart(model, "Knuckle", Vector3.new(0.3, 0.3, 0.3), base * CFrame.new(x, 0.25, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+		local tip = chain(model, "Claw", base * CFrame.new(x, 0.3, 0), 7, length, 0.15, 0.03, math.rad(-9), IVORY, 0.16)
+		newPart(model, "Tip", Vector3.new(0.07, 0.07, 0.07), tip, IVORY, nil, Enum.PartType.Ball)
+	end
+end
+
+-- Giganotosaurus femur: a massive thigh bone with a ball head and a knee at the bottom.
+BUILDERS.GIGANOTOSAURUS_FEMUR = function(model)
+	upCylinder(model, "Shaft", 2.4, 0.55, CFrame.new(0, 0, 0), IVORY)
+	upCylinder(model, "ShaftRidge", 2.0, 0.62, CFrame.new(0.05, 0, 0), IVORY_DARK)
+	newPart(model, "Head", Vector3.new(0.75, 0.75, 0.75), CFrame.new(-0.35, 1.35, 0), IVORY, nil, Enum.PartType.Ball)
+	newPart(model, "Neck", Vector3.new(0.55, 0.4, 0.5), CFrame.new(-0.15, 1.2, 0) * CFrame.Angles(0, 0, math.rad(35)), IVORY_DARK)
+	newPart(model, "Trochanter", Vector3.new(0.4, 0.5, 0.45), CFrame.new(0.3, 1.15, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+	for _, z in { -0.22, 0.22 } do
+		newPart(model, "Condyle", Vector3.new(0.55, 0.5, 0.42), CFrame.new(0, -1.3, z), IVORY, nil, Enum.PartType.Ball)
+	end
+	newPart(model, "Groove", Vector3.new(0.5, 0.12, 0.12), CFrame.new(0, -1.25, 0), GROOVE)
+end
+
 --- A generic bone for fossils without a builder (new FossilConfig entries).
 local function genericBone(model: Model)
 	upCylinder(model, "Shaft", 1.8, 0.4, CFrame.new(), IVORY)

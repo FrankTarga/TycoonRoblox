@@ -273,6 +273,29 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 		raw.DiscoveredFossils = clean
 	end
 
+	-- Variant Album: DinosaurID → { Sizes, Skins, Claimed } (string → true sets only).
+	-- Older profiles get {}; CageService fills it from the dinosaurs already caged.
+	do
+		local function cleanSet(set: any): { [string]: boolean }
+			local out = {}
+			if typeof(set) == "table" then
+				for key, on in set do
+					if typeof(key) == "string" and on == true then out[key] = true end
+				end
+			end
+			return out
+		end
+		local album = {}
+		if typeof(raw.IndexAlbum) == "table" then
+			for dinoId, entry in raw.IndexAlbum do
+				if typeof(dinoId) == "string" and typeof(entry) == "table" then
+					album[dinoId] = { Sizes = cleanSet(entry.Sizes), Skins = cleanSet(entry.Skins), Claimed = cleanSet(entry.Claimed) }
+				end
+			end
+		end
+		raw.IndexAlbum = album
+	end
+
 	-- Daily reward streak
 	if typeof(raw.Daily) ~= "table" then
 		raw.Daily = default.Daily

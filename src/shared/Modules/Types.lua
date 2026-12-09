@@ -96,6 +96,7 @@ export type PlayerData = {
 	QuestIndex: number,                            -- Current mission (index into QuestConfig.Quests)
 	DiscoveredDinosaurs: { [string]: boolean },    -- Dinosaur Index: DinosaurID → true once first placed in a cage (reward paid)
 	DiscoveredFossils: { [string]: boolean },      -- FossilID → true once dug (the first dig of each gets the big reveal)
+	IndexAlbum: { [string]: any },                 -- Variant Album: DinosaurID → { Sizes, Skins, Claimed } (AlbumConfig)
 	Daily: { LastClaimDay: number, Streak: number }, -- daily reward: UTC day index of the last claim, days in a row
 	LastSeen: number,                              -- os.time() of the last save (0 = never)
 	RedeemedCodes: { [string]: boolean },          -- promo codes already used
@@ -130,7 +131,8 @@ function Types.getDefaultPlayerData(): PlayerData
 		QuestIndex = 1,
 		DiscoveredDinosaurs = {},
 		DiscoveredFossils = {},
-		Daily = { LastClaimDay = 0, Streak = 0 },
+		IndexAlbum = {},
+		Daily ={ LastClaimDay = 0, Streak = 0 },
 		LastSeen = 0,
 		RedeemedCodes = {},
 		Onboarding = { Done = false, Digs = 0 },

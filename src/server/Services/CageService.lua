@@ -31,6 +31,7 @@ local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 local UpgradeConfig = require(ReplicatedStorage.Configurations.UpgradeConfig)
+local AlbumConfig = require(ReplicatedStorage.Configurations.AlbumConfig)
 
 local CageService = {}
 
@@ -138,7 +139,7 @@ end
 local function fireIndexUpdate(userId: number, data: Types.PlayerData, newDinosaurId: string?, reward: number?)
 	local player = Players:GetPlayerByUserId(userId)
 	if player and indexUpdatedRemote then
-		indexUpdatedRemote:FireClient(player, data.DiscoveredDinosaurs, newDinosaurId, reward)
+		indexUpdatedRemote:FireClient(player, data.DiscoveredDinosaurs, newDinosaurId, reward, data.IndexAlbum)
 	end
 end
 
@@ -204,6 +205,76 @@ function CageService.registerDiscovery(userId: number, dinosaurId: string): (boo
 		end
 	end
 	return true, reward
+end
+
+--- Variant Album (AlbumConfig): records the size and skin of a dinosaur put in a cage.
+--- Pays a small reward for each new variant, a big one for a full row (all sizes / all
+--- skins) and Species Mastery (+income forever, Roblox badge) when both rows are full.
+--- Each reward is paid once (Claimed). Returns whether anything new was recorded.
+function CageService.registerVariant(userId: number, item: any): boolean
+	local data = DataService and DataService.getPlayerData(userId)
+	local dinosaurId = item and item.DinosaurID
+	local dino = dinosaurId and DinosaurConfig.getDinosaur(dinosaurId)
+	if not data or not dino then return false end
+	local size = item.SizeTier or VariantConfig.DefaultSize
+	local skin = item.SkinTier or VariantConfig.DefaultSkin
+	if not VariantConfig.Sizes[size] or not VariantConfig.Skins[skin] then return false end
+
+	data.IndexAlbum = data.IndexAlbum or {}
+	local entry = data.IndexAlbum[dinosaurId]
+	if not entry then
+		entry = { Sizes = {}, Skins = {}, Claimed = {} }
+		data.IndexAlbum[dinosaurId] = entry
+	end
+	local newSize = not entry.Sizes[size]
+	local newSkin = not entry.Skins[skin]
+	if not newSize and not newSkin then return false end
+	entry.Sizes[size] = true
+	entry.Skins[skin] = true
+
+	local player = Players:GetPlayerByUserId(userId)
+	local discoveryXP = DinosaurConfig.getDiscoveryXP(dinosaurId)
+	local function pay(kind: string, title: string, what: string)
+		local money, xp = AlbumConfig.getReward(kind, dino.BaseIncome, discoveryXP)
+		data.Money += money
+		data.Statistics.TotalMoneyEarned += money
+		local given = fireXPUpdate(userId, data, xp, kind ~= "Variant")
+		if player and QuestService then
+			QuestService.notice(player, "Discovery", title, string.format("%s  ·  +$%d  ·  +%d XP", what, money, given))
+		end
+	end
+
+	local found = {}
+	if newSize then table.insert(found, VariantConfig.getSize(size).DisplayName) end
+	if newSkin then table.insert(found, VariantConfig.getSkin(skin).DisplayName) end
+	pay("Variant", "New variant!", dino.Name .. ": " .. table.concat(found, " + "))
+
+	if not entry.Claimed.Sizes and AlbumConfig.isSizesComplete(entry) then
+		entry.Claimed.Sizes = true
+		pay("Sizes", "Size row complete!", dino.Name .. ": every size")
+	end
+	if not entry.Claimed.Skins and AlbumConfig.isSkinsComplete(entry) then
+		entry.Claimed.Skins = true
+		pay("Skins", "Skin row complete!", dino.Name .. ": every skin")
+	end
+	if not entry.Claimed.Master and entry.Claimed.Sizes and entry.Claimed.Skins then
+		entry.Claimed.Master = true
+		pay("Master", "👑 Species Mastered!",
+			string.format("%s  ·  +%d%% income forever", dino.Name, math.floor(AlbumConfig.MasteryIncomeBonus * 100)))
+		local badgeId = AlbumConfig.BadgeIds[dinosaurId] or 0
+		if player and badgeId > 0 then
+			task.spawn(function()
+				local ok, err = pcall(function()
+					game:GetService("BadgeService"):AwardBadge(userId, badgeId)
+				end)
+				if not ok then warn("[CageService] Badge failed:", err) end
+			end)
+		end
+	end
+
+	fireMoneyUpdate(userId, data)
+	fireIndexUpdate(userId, data, nil, nil)
+	return true
 end
 
 local function fireCageUpdate(userId: number, cage: Types.CageData, pendingIncome: number)
@@ -537,8 +608,11 @@ local function rawPendingIncome(userId: number, cageId: string): number
 		item = { ItemType = "Dinosaur", DinosaurID = cage.DinosaurID, Rarity = if dinoInfo then dinoInfo.Rarity else "Common" }
 	end
 	-- × Park Upgrade "Park Hype"
+	-- × Species Mastery (Variant Album: +25% for a species with every size and skin)
+	local owner = DataService.getPlayerData(userId)
 	local perTick = ItemUtils.getDinosaurIncomePerTick(item)
-		* UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(DataService.getPlayerData(userId), "INCOME"))
+		* UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(owner, "INCOME"))
+		* AlbumConfig.incomeMultiplier(owner, cage.DinosaurID)
 
 	-- Paid in small steps (EconomyConfig.IncomeStepSeconds, 1 s) at the same rate as one
 	-- perTick every IncomeTickInterval, so the money visibly climbs every second.
@@ -650,6 +724,7 @@ function CageService.placeDinosaur(userId: number, cageId: string, cageInstance:
 	-- 9. Dinosaur Index: first time this species is caged → discovered + one-time reward
 	if consumed.DinosaurID then
 		CageService.registerDiscovery(userId, consumed.DinosaurID)
+		CageService.registerVariant(userId, consumed)
 	end
 
 	-- 10. Spawn physical visual
@@ -871,6 +946,7 @@ local function fillSlot(userId: number, cage: Types.CageData, item: Types.ItemDa
 	cage.AccumulatedIncome = 0
 	cage.LastCollectionTime = os.time()
 	CageService.registerDiscovery(userId, item.DinosaurID)
+	CageService.registerVariant(userId, item)
 	spawnCageVisual(userId, cage.CageID, item, PlotService and PlotService.findStructure(userId, "Cage"))
 end
 
@@ -1406,6 +1482,10 @@ function CageService.init()
 				-- Profiles from before the Index: species already caged count as discovered
 				-- (registerDiscovery pays each one once, then never again).
 				CageService.registerDiscovery(userId, cage.DinosaurID)
+				-- ...and their variants fill the Variant Album
+				if cage.DinosaurItem then
+					CageService.registerVariant(userId, cage.DinosaurItem)
+				end
 			end
 		end
 		-- Initial Index sync (the client also reads it from PlayerDataLoaded)
