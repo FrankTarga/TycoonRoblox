@@ -18,14 +18,15 @@ local function grassAt(x: number, z: number): boolean
 	local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -200, 0), params)
 	return hit ~= nil
 		and (hit.Material == Enum.Material.Grass or hit.Material == Enum.Material.LeafyGrass)
-		and math.abs(hit.Position.Y) < 1.5
+		and math.abs(hit.Position.Y) < 1.5 -- the open ground is at Y = 0
 		and hit.Normal.Y > 0.95
 end
 
 local function sandAt(x: number, z: number): boolean
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -200, 0), params)
-	return hit ~= nil and hit.Material == Enum.Material.Sand and hit.Position.Y > -3
+	-- beach only (mesa tops are sand too, but high up)
+	return hit ~= nil and hit.Material == Enum.Material.Sand and hit.Position.Y > -3 and hit.Position.Y < 1.5
 end
 
 function Nature.build()

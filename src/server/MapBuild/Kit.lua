@@ -190,7 +190,46 @@ end
 -- Props
 -------------------------------------------------------------------------
 
+-------------------------------------------------------------------------
+-- Community models: ServerStorage.MapAssets.<Category> holds script-free models
+-- (pivot at the bottom centre, unrotated). When a category exists, the prop
+-- helpers below use a random model from it; otherwise they build a procedural one.
+-- Categories: Trees, Pines, SnowPines, Palms, Rocks, Cactus, TRex.
+-------------------------------------------------------------------------
+
+local assetRng = Random.new(77)
+
+function Kit.assetList(category: string): { Model }?
+	local root = game:GetService("ServerStorage"):FindFirstChild("MapAssets")
+	local folder = root and root:FindFirstChild(category)
+	local list = folder and folder:GetChildren()
+	return if list and #list > 0 then list else nil
+end
+
+--- Clone a random model of a category, scaled to `height`, standing at pos with a yaw.
+function Kit.asset(category: string, parent, pos: Vector3, height: number, rng: Random?, yaw: number?, pick: string?): Model?
+	local list = Kit.assetList(category)
+	if not list then
+		return nil
+	end
+	local r = rng or assetRng
+	local src = list[r:NextInteger(1, #list)]
+	if pick then
+		src = list[1].Parent:FindFirstChild(pick) or src
+	end
+	local m = src:Clone()
+	local _, size = m:GetBoundingBox()
+	m:ScaleTo(m:GetScale() * height / size.Y)
+	m:PivotTo(CFrame.new(pos) * CFrame.Angles(0, yaw or r:NextNumber(0, math.pi * 2), 0))
+	m.Parent = parent
+	return m
+end
+
 function Kit.tree(parent, pos: Vector3, scale: number, rng: Random)
+	local a = Kit.asset("Trees", parent, pos, 15 * scale * rng:NextNumber(0.9, 1.1), rng)
+	if a then
+		return a
+	end
 	local m = Instance.new("Model")
 	m.Name = "Tree"
 	local h = 7 * scale
@@ -207,6 +246,10 @@ function Kit.tree(parent, pos: Vector3, scale: number, rng: Random)
 end
 
 function Kit.pine(parent, pos: Vector3, scale: number, snowy: boolean?)
+	local a = Kit.asset(if snowy then "SnowPines" else "Pines", parent, pos, 15 * scale * assetRng:NextNumber(0.9, 1.15))
+	if a then
+		return a
+	end
 	local m = Instance.new("Model")
 	m.Name = "Pine"
 	Kit.cyl(m, "Trunk", 3 * scale, 1 * scale, CFrame.new(pos + Vector3.new(0, 1.5 * scale, 0)), Kit.Colors.Trunk, Enum.Material.Wood)
@@ -228,6 +271,10 @@ function Kit.pine(parent, pos: Vector3, scale: number, snowy: boolean?)
 end
 
 function Kit.palm(parent, pos: Vector3, scale: number, rng: Random)
+	local a = Kit.asset("Palms", parent, pos, 15 * scale, rng)
+	if a then
+		return a
+	end
 	local m = Instance.new("Model")
 	m.Name = "Palm"
 	local lean = Vector3.new(rng:NextNumber(-2, 2), 0, rng:NextNumber(-2, 2)) * scale
@@ -243,7 +290,19 @@ function Kit.palm(parent, pos: Vector3, scale: number, rng: Random)
 end
 
 function Kit.rock(parent, pos: Vector3, size: number, color: Color3?, material: Enum.Material?, rng: Random)
-	local s = Vector3.new(size * rng:NextNumber(0.8, 1.3), size * rng:NextNumber(0.5, 0.9), size * rng:NextNumber(0.8, 1.3))
+	local a = Kit.asset("Rocks", parent, pos - Vector3.new(0, size * 0.15, 0), size * rng:NextNumber(0.8, 1.1), rng)
+	if a then
+		local tint = color or Kit.Colors.Stone:Lerp(Color3.fromRGB(150, 150, 140), rng:NextNumber())
+		for _, p in a:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Color = tint
+				p.Material = material or Enum.Material.Slate
+			end
+		end
+		a.Name = "Rock"
+		return a
+	end
+	local s =Vector3.new(size * rng:NextNumber(0.8, 1.3), size * rng:NextNumber(0.5, 0.9), size * rng:NextNumber(0.8, 1.3))
 	return Kit.part(parent, "Rock", s,
 		CFrame.new(pos + Vector3.new(0, s.Y * 0.35, 0)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6.28), rng:NextNumber(-0.3, 0.3)),
 		color or Kit.Colors.Stone, material or Enum.Material.Slate)
@@ -419,6 +478,36 @@ function Kit.skeleton(parent, cf: CFrame, scale: number, standing: boolean?, col
 	end
 	m.Parent = parent
 	return m
+end
+
+--- Cactus: community model if available, else a procedural one. pos on the ground.
+function Kit.cactus(parent, pos: Vector3, height: number, rng: Random)
+	if Kit.asset("Cactus", parent, pos, height, rng) then
+		return
+	end
+	local green, mat = Color3.fromRGB(70, 140, 70), Enum.Material.Grass
+	Kit.cyl(parent, "Cactus", height, 1.1, CFrame.new(pos + Vector3.new(0, height / 2, 0)), green, mat)
+	if rng:NextNumber() < 0.7 then
+		Kit.cyl(parent, "CactusArm", 1.8, 0.7, CFrame.new(pos + Vector3.new(0.8, height * 0.6, 0)), green, mat)
+		Kit.cyl(parent, "CactusArm", 1.4, 0.7, CFrame.new(pos + Vector3.new(-0.8, height * 0.45, 0)), green, mat)
+	end
+end
+
+--- Big T-Rex skeleton (community model, head towards −Z of cf); false when not available.
+function Kit.trex(parent, cf: CFrame, height: number, color: Color3?): boolean
+	local m = Kit.asset("TRex", parent, cf.Position, height, nil, 0)
+	if not m then
+		return false
+	end
+	m:PivotTo(cf)
+	if color then
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Color = color
+			end
+		end
+	end
+	return true
 end
 
 --- Volcano geometry shared by Terrain (rock) and Zones (glowing lava, smoke).

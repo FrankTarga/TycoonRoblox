@@ -919,6 +919,8 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
   `local f = game.ServerScriptService.MapBuild:Clone(); for _, n in {"Terrain","Plaza","Zones","Nature","Plots"} do require(f[n]).build() end`
   Each builder replaces only what it owns (Terrain is cleared; `Workspace.Map.<folder>`, `Workspace.ToolShop`, the template decor). The results live in the place file only: **save the place in Studio** after running them.
 - Layout (north = +Z; looking north, screen-right is −X): island with beach and sea, grass surface at Y = 0 (Terrain fills are shifted −2 because smooth terrain puts a fill's surface 2 studs above its top; paths/zone grounds are painted with Read/WriteVoxels so their height never changes). Plots 1–4 unchanged; road at z −17; central plaza (0, 10) r 24 with a T-Rex skeleton statue, stalls, lamps; Tool Shop & Fossil Buyer at (−46, 10) facing the plaza; Fossil Museum (decor) at (44, 30); "Coming soon" lots at (±165, 5); river on the +X side with bridges. Zones moved (only `PivotTo`): A1 Beginner (0, 62), A2 Desert (−85, 85), A4 Volcanic (85, 85) under a volcano, A3 Frozen (0, 150); gates on the paths. Zone dressing is in `Workspace.Map.Zones`, never in `DigZones`.
+- Relief (mountains, volcano, desert mesas, coastal cliffs, ice walls) is written voxel by voxel from height functions (`relief` in Terrain.lua) with partial occupancy at the surface, so slopes are smooth (no loose voxels). Mountains use Slate + Snow; the volcano's lava flows are CrackedLava terrain lit by `LavaGlow` lights.
+- Community models (Creator Store, free, checked script-free): `ServerStorage.MapAssets.<Trees|Pines|SnowPines|Palms|Rocks|Cactus|TRex>`, each model anchored with its pivot at the bottom centre (the T-Rex's head points to −Z). `Kit.tree/pine/palm/rock/cactus/trex` use a random model of the category when it exists and fall back to procedural parts otherwise. Sources: Low-Poly Palm Trees and Pine Trees packs (Cliosow), Low Poly Tree Pack (ItzRoVoider), Low Poly Rock Pack (FracturedSkies), T-Rex Skeleton (wyvernhearts), Low-Poly Cactus (Exp_p).
 - `Workspace.ToolShop` (tag `ToolShop`, `ShopPrompt` E on the left counter, `SellPrompt` F on the "WE BUY FOSSILS" counter, pivot within 20 studs of both) replaces the runtime default shop.
 - Templates: DNA Extractor (reactor with glowing core, pipe to the tray), Incubator (glass capsule with an egg), Cleaning Station (canvas lab tent) keep every original part, name and prompt; decoration is in a `Decor` model inside each. StarterCage was rebuilt (43 × 24 pen with gate, feeders, pond, plants); its PrimaryPart is `CageEntrance` (deck in front of the gate), which holds the prompts and is used for the reach check. All four use `ModelStreamingMode.Atomic`.
 - Lighting: Atmosphere, subtle Bloom/SunRays, ColorCorrection; DepthOfField removed. Plot anchors are invisible; SpawnPads are neon green (`BaseColor` attribute set for the collect flash).
@@ -1080,6 +1082,7 @@ StarterGui/
   (HUD procedural fallback managed by HUDController)
 
 ServerStorage/  (built in Studio, not synced by Rojo)
+  MapAssets/           community decoration models used by MapBuild (no scripts)
   PlotTemplates/
     DNAExtractorMachine (tag "DNAExtractor", attribute MachineID; insert prompt E, collect prompt F)
     IncubatorMachine (tag "Incubator", attribute MachineID; insert prompt E)

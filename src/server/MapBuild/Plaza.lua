@@ -161,7 +161,9 @@ local function buildStatue(parent: Instance)
 	local plaque = Kit.part(m, "Plaque", Vector3.new(6, 1.6, 0.3), base * CFrame.new(0, 2.1, -6.05), Color3.fromRGB(150, 110, 50), Mat.Metal)
 	Kit.sign(plaque, Enum.NormalId.Front, "T-REX · KING OF FOSSIL ISLAND", Color3.fromRGB(255, 230, 160))
 	-- standing skeleton, facing the plots (−Z)
-	Kit.skeleton(m, base * CFrame.new(0, 4.3, 1.5), 1.25, true)
+	if not Kit.trex(m, base * CFrame.new(0, 4.3, 0), 9, Color3.fromRGB(226, 212, 180)) then
+		Kit.skeleton(m, base * CFrame.new(0, 4.3, 1.5), 1.25, true)
+	end
 	-- spotlights
 	for _, a in { 45, 135, 225, 315 } do
 		local r = math.rad(a)

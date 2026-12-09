@@ -169,16 +169,13 @@ local function desert(folder)
 		local r = rng:NextNumber(12, 32)
 		local p = c + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
 		if (p - (c - Vector3.new(30 * s, 0, 4))).Magnitude > 10 then
-			local h = rng:NextNumber(3, 6)
-			Kit.cyl(folder, "Cactus", h, 1.1, CFrame.new(p + Vector3.new(0, h / 2, 0)), Color3.fromRGB(70, 140, 70), Mat.Grass)
-			if rng:NextNumber() < 0.7 then
-				Kit.cyl(folder, "CactusArm", 1.8, 0.7, CFrame.new(p + Vector3.new(0.8, h * 0.6, 0)), Color3.fromRGB(70, 140, 70), Mat.Grass)
-				Kit.cyl(folder, "CactusArm", 1.4, 0.7, CFrame.new(p + Vector3.new(-0.8, h * 0.45, 0)), Color3.fromRGB(70, 140, 70), Mat.Grass)
-			end
+			Kit.cactus(folder, p, rng:NextNumber(4, 7.5), rng)
 		end
 	end
 	-- skeletons in the sand and against the cliffs
-	Kit.skeleton(folder, CFrame.new(c + Vector3.new(-14 * s, 0, 16)) * CFrame.Angles(0, math.rad(60), 0), 1.3, false)
+	if not Kit.trex(folder, CFrame.new(c + Vector3.new(-14 * s, -0.4, 18)) * CFrame.Angles(0, math.rad(150 * s), 0), 10, Color3.fromRGB(222, 206, 170)) then
+		Kit.skeleton(folder, CFrame.new(c + Vector3.new(-14 * s, 0, 16)) * CFrame.Angles(0, math.rad(60), 0), 1.3, false)
+	end
 	Kit.skeleton(folder, CFrame.new(c + Vector3.new(8 * s, 0, -20)) * CFrame.Angles(0, math.rad(-20), math.rad(8)), 0.9, false)
 	-- giant skull embedded in the cliff wall
 	local skullPos = c + Vector3.new(30 * s, 9, 18)
@@ -258,14 +255,18 @@ local function volcanic(folder)
 		end
 	end
 	Kit.skeleton(folder, CFrame.new(c + Vector3.new(-15 * v, 0, 20)) * CFrame.Angles(0, math.rad(200), 0), 1.1, false, Color3.fromRGB(70, 62, 58))
-	-- glowing lava down the volcano flows, smoke from the crater
+	-- the lava flows are CrackedLava terrain (Terrain.lua); light them, smoke from the crater
 	local top, flows = Kit.volcano()
+	local ground = RaycastParams.new()
+	ground.FilterType = Enum.RaycastFilterType.Include
+	ground.FilterDescendantsInstances = { workspace.Terrain }
 	for _, pts in flows do
-		for i = 1, #pts - 1 do
-			Kit.beam(folder, "LavaFlow", pts[i] + Vector3.new(0, 0.6, 0), pts[i + 1] + Vector3.new(0, 0.6, 0), 3, 1.2, C.Lava, Mat.Neon, { CanCollide = false })
+		for _, i in { 2, 4 } do
+			local hit = workspace:Raycast(pts[i] + Vector3.new(0, 40, 0), Vector3.new(0, -100, 0), ground)
+			local glow = Kit.part(folder, "LavaGlow", Vector3.new(1, 1, 1), CFrame.new((hit and hit.Position or pts[i]) + Vector3.new(0, 3, 0)),
+				C.Lava, Mat.Neon, { Transparency = 1, CanCollide = false })
+			Kit.light(glow, Color3.fromRGB(255, 110, 40), 24, 2)
 		end
-		local glow = Kit.part(folder, "LavaGlow", Vector3.new(1, 1, 1), CFrame.new(pts[3]), C.Lava, Mat.Neon, { Transparency = 1, CanCollide = false })
-		Kit.light(glow, Color3.fromRGB(255, 110, 40), 30, 2)
 	end
 	local crater = Kit.part(folder, "CraterGlow", Vector3.new(14, 1, 14), CFrame.new(top + Vector3.new(0, 1, 0)), C.Lava, Mat.Neon, { CanCollide = false })
 	Kit.light(crater, Color3.fromRGB(255, 110, 40), 40, 3)
