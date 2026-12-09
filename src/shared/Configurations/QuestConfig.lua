@@ -57,18 +57,18 @@ QuestConfig.Quests = {
 	{ Title = "Clean a fossil at your Cleaning Station", Reward = 50, Target = 1, Progress = stat("TotalFossilsCleaned") },
 	{ Title = "Extract DNA from a fossil", Reward = 75, Target = 1, Progress = stat("TotalDNAExtracted") },
 	{ Title = "Hatch a dinosaur in the Incubator", Reward = 100, Target = 1, Progress = stat("TotalDinosaursIncubated") },
-	{ Title = "Put a dinosaur in a cage", Reward = 100, Target = 1, Progress = occupiedCages },
+	{ Title = "Put a dinosaur in your cage", Reward = 100, Target = 1, Progress = occupiedCages },
 	{ Title = "Earn $200 (dinosaurs and sales)", Reward = 100, Target = 200, Progress = stat("TotalMoneyEarned") },
-	{ Title = "Buy a second cage (R at your cages)", Reward = 150,  Target = 2,
-		Progress = function(data: any): number return data.PlotData and data.PlotData.CageCount or 1 end },
+	{ Title = "Have 2 dinosaurs in your cage", Reward = 150, Target = 2, Progress = occupiedCages },
 	{ Title = "Upgrade a machine (R at a machine)", Reward = 150, Target = 1, Progress = bestUpgrade },
 	{ Title = "Buy the Iron Shovel at the Tool Shop", Reward = 200, Target = 1, Progress = owns("IRON_SHOVEL") },
 	{ Title = "Unlock the Desert Canyon", Reward = 250, Target = 1, Progress = unlocked("DESERT_CANYON") },
-	{ Title = "Have 3 dinosaurs in cages", Reward = 300, Target = 3, Progress = occupiedCages },
+	{ Title = "Have 5 dinosaurs in your cage", Reward = 300, Target = 5, Progress = occupiedCages },
 	{ Title = "Hatch 10 dinosaurs", Reward = 400, Target = 10, Progress = stat("TotalDinosaursIncubated") },
 	{ Title = "Reach level 5", Reward = 500, Target = 5,
 		Progress = function(data: any): number return data.Level or 1 end },
 	{ Title = "Unlock the Frozen Tundra", Reward = 1000, Target = 1, Progress = unlocked("FROZEN_TUNDRA") },
+	{ Title = "Fill your cage (10 dinosaurs)", Reward = 1500, Target = 10, Progress = occupiedCages },
 } :: { Quest }
 
 function QuestConfig.getQuest(index: number): Quest?

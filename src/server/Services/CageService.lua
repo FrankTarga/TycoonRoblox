@@ -122,6 +122,8 @@ local function fireCageUpdate(userId: number, cage: Types.CageData, pendingIncom
 			DinosaurItemUID = cage.DinosaurItemUID,
 			PendingIncome = pendingIncome,
 			LastCollectionTime = cage.LastCollectionTime,
+			Count = CageService.countDinosaurs(userId),
+			Capacity = EconomyConfig.DinosaursPerCage,
 		})
 	end
 end
@@ -147,17 +149,35 @@ local function destroyCageVisual(userId: number, cageId: string)
 	end
 end
 
+--- Slot number of a slot id ("CAGE_7" → 7).
+local function slotIndex(cageId: string): number
+	return tonumber(string.match(cageId, "(%d+)$")) or 1
+end
+
+--- Where slot `index` stands inside the cage: a 5 × 2 grid over the cage floor.
+local function slotPosition(cageInstance: Instance, index: number): Vector3?
+	local cf: CFrame, size: Vector3
+	if cageInstance:IsA("Model") then
+		cf, size = cageInstance:GetBoundingBox()
+	elseif cageInstance:IsA("BasePart") then
+		cf, size = cageInstance.CFrame, cageInstance.Size
+	else
+		return nil
+	end
+	local columns = 5
+	local col = (index - 1) % columns
+	local row = math.floor((index - 1) / columns) % 2
+	local x = (col - (columns - 1) / 2) * (size.X * 0.8 / columns)
+	local z = (row - 0.5) * (size.Z * 0.45)
+	return (cf * CFrame.new(x, -size.Y / 2, z)).Position
+end
+
 local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemData, cageInstance: Instance?)
 	destroyCageVisual(userId, cageId)
 	if not cageInstance then return end
 
-	local parentPart: BasePart? = nil
-	if cageInstance:IsA("BasePart") then
-		parentPart = cageInstance
-	elseif cageInstance:IsA("Model") then
-		parentPart = cageInstance.PrimaryPart or cageInstance:FindFirstChildWhichIsA("BasePart")
-	end
-	if not parentPart then return end
+	local base = slotPosition(cageInstance, slotIndex(cageId))
+	if not base then return end
 
 	local model = Instance.new("Model")
 	model.Name = "CageDinosaurVisual_" .. dino.DinosaurID
@@ -165,7 +185,7 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 	local part = Instance.new("Part")
 	part.Name = "DinoBody"
 	part.Size = Vector3.new(3, 3, 4)
-	part.Position = parentPart.Position + Vector3.new(0, 1.5, 0)
+	part.Position = base + Vector3.new(0, 1.7, 0)
 	part.Anchored = true
 	part.CanCollide = false
 	part.Material = Enum.Material.SmoothPlastic
@@ -177,7 +197,7 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 	billboard.Name = "DinoTag"
 	billboard.Size = UDim2.new(0, 140, 0, 40)
 	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
-	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 45 -- up to 10 of these per cage: only show them up close
 	billboard.Adornee = part
 
 	local label = Instance.new("TextLabel")
@@ -228,6 +248,33 @@ function CageService.resetPlayerCages(userId: number)
 	clearPlayerVisuals(userId)
 end
 
+--- Number of dinosaurs in the player's cage.
+function CageService.countDinosaurs(userId: number): number
+	local data = DataService and DataService.getPlayerData(userId)
+	if not data or not data.CageAssignments then return 0 end
+	local count = 0
+	for _, cage in data.CageAssignments do
+		if cage.DinosaurID then
+			count += 1
+		end
+	end
+	return count
+end
+
+--- First empty slot id ("CAGE_1" … "CAGE_<DinosaursPerCage>"), or nil if the cage is full.
+function CageService.findFreeSlot(userId: number): string?
+	local data = DataService and DataService.getPlayerData(userId)
+	if not data then return nil end
+	local assignments = data.CageAssignments or {}
+	for i = 1, EconomyConfig.DinosaursPerCage do
+		local slot = assignments["CAGE_" .. i]
+		if not slot or slot.DinosaurID == nil then
+			return "CAGE_" .. i
+		end
+	end
+	return nil
+end
+
 --- Calculates current pending income for a given cage.
 function CageService.calculatePendingIncome(userId: number, cageId: string): number
 	local cage = getOrCreateCageData(userId, cageId)
@@ -275,8 +322,9 @@ function CageService.placeDinosaur(userId: number, cageId: string, cageInstance:
 		return false, "Only dinosaurs can be placed in cages"
 	end
 
-	-- 3. The cage must be in this player's plot and within reach; its CageID comes
-	-- from the structure. (cageInstance is nil only in unit tests.)
+	-- 3. The cage must be in this player's plot and within reach. The plot has one
+	-- cage with DinosaursPerCage slots; the first free slot is used.
+	-- (cageInstance is nil only in unit tests, which name the slot directly.)
 	local structure: Instance? = nil
 	if cageInstance then
 		local resolvedId, reason
@@ -284,7 +332,11 @@ function CageService.placeDinosaur(userId: number, cageId: string, cageInstance:
 		if not structure or not resolvedId then
 			return false, reason
 		end
-		cageId = resolvedId
+		local freeSlot = CageService.findFreeSlot(userId)
+		if not freeSlot then
+			return false, string.format("Your cage is full (%d/%d)", EconomyConfig.DinosaursPerCage, EconomyConfig.DinosaursPerCage)
+		end
+		cageId = freeSlot
 	end
 
 	-- 4. Validate cage data
@@ -293,7 +345,7 @@ function CageService.placeDinosaur(userId: number, cageId: string, cageInstance:
 		return false, "Cage not found or not owned"
 	end
 
-	-- 5. Check if cage is already occupied
+	-- 5. Check if the slot is already occupied
 	if cage.DinosaurID ~= nil then
 		return false, "Cage is already occupied"
 	end
@@ -330,12 +382,17 @@ end
 --- Collects passive income from an occupied cage.
 function CageService.collectIncome(userId: number, cageId: string, cageInstance: Instance?): (boolean, any)
 	-- The cage must be in this player's plot and within reach (nil only in unit tests).
+	-- From the world, the cage's prompt collects every dinosaur in it.
 	if cageInstance then
 		local structure, resolvedId, reason = resolveCage(userId, cageInstance)
 		if not structure or not resolvedId then
 			return false, reason
 		end
-		cageId = resolvedId
+		local total = CageService.collectAllIncome(userId)
+		if total <= 0 then
+			return false, "No income to collect"
+		end
+		return true, total
 	end
 
 	local cage = getOrCreateCageData(userId, cageId)
@@ -538,7 +595,7 @@ local function attachPromptsToCage(cage: Instance)
 	end
 end
 
--- Cages are built per player by PlotService (CageCount of them in each plot).
+-- Each plot gets one cage from PlotService; it holds EconomyConfig.DinosaursPerCage dinosaurs.
 
 -------------------------------------------------------------------------
 -- COLLECT PAD (the round SpawnPad at the front of each plot)
@@ -764,7 +821,8 @@ function CageService.init()
 					IsCleaned = false,
 					ObtainedAt = os.time(),
 				}
-				spawnCageVisual(userId, cageId, dino, PlotService.findStructure(userId, "Cage", cageId))
+				-- All slots live in the plot's one cage
+				spawnCageVisual(userId, cageId, dino, PlotService.findStructure(userId, "Cage"))
 			end
 		end
 	end)

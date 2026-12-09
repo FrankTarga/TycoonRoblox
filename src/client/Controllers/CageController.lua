@@ -86,9 +86,9 @@ local function onCageUpdated(payload: any)
 		return
 	end
 	if payload.DinosaurID then
-		showCageFeedback(true, string.format("Cage %s now houses %s!", tostring(payload.CageID), tostring(payload.DinosaurID)))
+		showCageFeedback(true, string.format("%s is in your cage (%s/%s).", tostring(payload.DinosaurID), tostring(payload.Count), tostring(payload.Capacity)))
 	else
-		showCageFeedback(true, string.format("Cage %s is now empty.", tostring(payload.CageID)))
+		showCageFeedback(true, string.format("Cage slot %s is now empty.", tostring(payload.CageID)))
 	end
 end
 

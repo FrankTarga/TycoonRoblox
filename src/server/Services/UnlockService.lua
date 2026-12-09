@@ -4,7 +4,6 @@
 	In-world purchase prompts (key R) for the progression that had no interface:
 	  - Machine speed upgrades: on the DNA Extractor and Incubator of each plot
 	    (MachineConfig.Upgrades; each level cuts the processing time).
-	  - Extra cages: on each plot's CagesAnchor (ProgressionService.buyCage).
 	  - Zone unlocks: on every locked excavation zone (ProgressionService.unlockZone).
 	Prompt texts are refreshed every second for the plot's owner. Every purchase is
 	validated on the server; the result is shown with QuestService.notice.
@@ -17,7 +16,6 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local MachineConfig = require(ReplicatedStorage.Configurations.MachineConfig)
 local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
-local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 
 local UnlockService = {}
 
@@ -36,13 +34,11 @@ local MACHINES = {
 }
 
 local machinePrompts: { [Instance]: ProximityPrompt } = {}
-local cagePrompts: { [Instance]: ProximityPrompt } = {} -- plot → prompt
 
 local REASONS = {
 	["Insufficient funds"] = "Not enough money",
 	["Level requirement not met"] = "Your level is too low",
 	["Zone already unlocked"] = "Already unlocked",
-	["No room for another cage in your plot"] = "Your plot has no room for another cage",
 }
 
 local function getMoneyRemote(): RemoteEvent?
@@ -151,45 +147,6 @@ local function setupMachine(machine: Instance, tag: string)
 end
 
 -------------------------------------------------------------------------
--- CAGES
--------------------------------------------------------------------------
-
-local function refreshCagePrompt(plot: Instance, prompt: ProximityPrompt)
-	local owner = plot:GetAttribute("OwnerUserId")
-	local data = if typeof(owner) == "number" and owner ~= 0 then DataService.getPlayerData(owner) :: any else nil
-	local capacity = PlotService.getCageCapacity()
-	local count = if data then data.PlotData.CageCount else 1
-	prompt.ObjectText = string.format("Cages %d/%d", count, capacity)
-	if count < capacity then
-		prompt.ActionText = string.format("Buy Cage $%d", EconomyConfig.CageBaseCost)
-		prompt.Enabled = data ~= nil
-	else
-		prompt.ActionText = "Plot full"
-		prompt.Enabled = false
-	end
-end
-
-local function setupCagePrompt(plot: Instance)
-	local anchor = plot:FindFirstChild("CagesAnchor")
-	if not anchor or not anchor:IsA("BasePart") or cagePrompts[plot] then return end
-	local prompt = makePrompt(anchor, "BuyCagePrompt")
-	prompt.UIOffset = Vector2.new(0, 0)
-	prompt.MaxActivationDistance = 14
-	cagePrompts[plot] = prompt
-	refreshCagePrompt(plot, prompt)
-
-	prompt.Triggered:Connect(function(player: Player)
-		if PlotService.getPlot(player.UserId) ~= plot then
-			feedback(player, false, "Not your plot", "")
-			return
-		end
-		local ok, why = ProgressionService.buyCage(player.UserId)
-		feedback(player, ok, if ok then "New cage built!" else "Can't buy a cage", why)
-		refreshCagePrompt(plot, prompt)
-	end)
-end
-
--------------------------------------------------------------------------
 -- ZONES
 -------------------------------------------------------------------------
 
@@ -244,13 +201,6 @@ function UnlockService.init()
 		end
 	end
 
-	local plots = workspace:FindFirstChild("Plots")
-	if plots then
-		for _, plot in plots:GetChildren() do
-			setupCagePrompt(plot)
-		end
-	end
-
 	setupZonePrompts()
 
 	-- Keep prices and levels current for whoever owns each plot.
@@ -259,9 +209,6 @@ function UnlockService.init()
 			task.wait(1)
 			for machine, prompt in machinePrompts do
 				refreshMachinePrompt(machine, prompt)
-			end
-			for plot, prompt in cagePrompts do
-				refreshCagePrompt(plot, prompt)
 			end
 		end
 	end)

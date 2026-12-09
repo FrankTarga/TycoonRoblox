@@ -1,0 +1,361 @@
+--!nocheck
+--[[
+	MapBuild.Zones — moves the 4 excavation spots to the new layout and dresses each zone.
+
+	The spots stay direct children of Workspace.DigZones with their ZoneID, tag, DigPit and
+	prompt; they are only moved (PivotTo). All dressing goes to Workspace.Map.Zones, never
+	into DigZones (every DigZones child is treated as a dig spot). TravelService places the
+	PlotPortal and the arrival point relative to BeginnerExcavationSpot, so they follow it.
+	Edit-time only; see Kit.lua for how to run it.
+]]
+
+local Kit = require(script.Parent.Kit)
+local C = Kit.Colors
+local Mat = Enum.Material
+
+local Zones = {}
+
+local function ground(p: Vector3): Vector3
+	return Vector3.new(p.X, 0, p.Z)
+end
+
+--- Arch across a path, `dir` = direction of travel into the zone.
+local function gate(parent, pos: Vector3, dir: Vector3, text: string, color: Color3, material: Enum.Material, glow: Color3?)
+	local cf = CFrame.lookAt(pos, pos + dir)
+	local arch = Kit.arch(parent, cf, 9, text, color, material)
+	if glow then
+		for _, sx in { -1, 1 } do
+			local crack = Kit.part(arch, "Glow", Vector3.new(0.3, 7, 0.3), cf * CFrame.new(sx * 4.5, 4.5, -0.75), glow, Mat.Neon, { CanCollide = false })
+			Kit.light(crack, glow, 10, 1)
+		end
+	end
+	return arch
+end
+
+--- Decorative dig pit with bones half buried (no prompt).
+local function bonePit(parent, pos: Vector3, rng: Random, canopyColor: Color3?)
+	local m = Instance.new("Model")
+	m.Name = "FossilPit"
+	Kit.part(m, "PitFloor", Vector3.new(8, 0.3, 6), CFrame.new(pos + Vector3.new(0, 0.1, 0)), Color3.fromRGB(130, 98, 66), Mat.Mud)
+	for _, e in { { 0, 3.2, 8.6, 0.6 }, { 0, -3.2, 8.6, 0.6 }, { 4.3, 0, 0.6, 6.4 }, { -4.3, 0, 0.6, 6.4 } } do
+		Kit.part(m, "Plank", Vector3.new(e[3], 0.7, e[4]), CFrame.new(pos + Vector3.new(e[1], 0.35, e[2])), C.Wood, Mat.WoodPlanks)
+	end
+	for i = 1, 4 do
+		local a = pos + Vector3.new(rng:NextNumber(-3, 3), 0.35, rng:NextNumber(-2, 2))
+		Kit.bone(m, a, a + Vector3.new(rng:NextNumber(-2, 2), 0.1, rng:NextNumber(-1.5, 1.5)), 0.35)
+	end
+	Kit.part(m, "Skull", Vector3.new(1.4, 1, 2), CFrame.new(pos + Vector3.new(2, 0.6, -1)) * CFrame.Angles(0, 0.6, 0.2), C.Bone)
+	if canopyColor then
+		Kit.canopy(m, CFrame.new(pos), Vector3.new(9, 6, 7), canopyColor)
+	end
+	-- string grid on pegs
+	for _, x in { -3, 0, 3 } do
+		Kit.part(m, "String", Vector3.new(0.08, 0.08, 6), CFrame.new(pos + Vector3.new(x, 0.9, 0)), Color3.fromRGB(240, 240, 240), Mat.SmoothPlastic, { CanCollide = false })
+	end
+	m.Parent = parent
+	return m
+end
+
+local function jeep(parent, cf: CFrame)
+	local m = Instance.new("Model")
+	m.Name = "ExpeditionJeep"
+	local body = Color3.fromRGB(196, 176, 120)
+	Kit.part(m, "Chassis", Vector3.new(5, 1.4, 9), cf * CFrame.new(0, 1.8, 0), body, Mat.Metal)
+	Kit.part(m, "Hood", Vector3.new(4.8, 1, 3.2), cf * CFrame.new(0, 3, -2.8), body, Mat.Metal)
+	Kit.part(m, "Windshield", Vector3.new(4.6, 1.8, 0.2), cf * CFrame.new(0, 3.9, -1.1), Color3.fromRGB(170, 210, 230), Mat.Glass, { Transparency = 0.4 })
+	Kit.part(m, "Bed", Vector3.new(5, 1, 4), cf * CFrame.new(0, 3, 2.4), Color3.fromRGB(150, 130, 90), Mat.Metal)
+	Kit.crate(m, cf * CFrame.new(-1, 3.5, 2.4), 1.8)
+	Kit.crate(m, cf * CFrame.new(1.2, 3.5, 2.8) * CFrame.Angles(0, 0.3, 0), 1.5)
+	for _, sx in { -1, 1 } do
+		for _, sz in { -2.8, 2.8 } do
+			Kit.part(m, "Wheel", Vector3.new(1, 2.4, 2.4), cf * CFrame.new(sx * 2.6, 1.2, sz), Color3.fromRGB(30, 30, 32), Mat.SmoothPlastic, { Shape = Enum.PartType.Cylinder })
+		end
+	end
+	local lamp = Kit.part(m, "Headlight", Vector3.new(0.6, 0.6, 0.2), cf * CFrame.new(1.6, 2.4, -4.55), Color3.fromRGB(255, 240, 200), Mat.Neon)
+	Kit.part(m, "Headlight", Vector3.new(0.6, 0.6, 0.2), cf * CFrame.new(-1.6, 2.4, -4.55), Color3.fromRGB(255, 240, 200), Mat.Neon)
+	m.Parent = parent
+	return m
+end
+
+local function wheelbarrow(parent, cf: CFrame)
+	local m = Instance.new("Model")
+	m.Name = "Wheelbarrow"
+	Kit.part(m, "Tray", Vector3.new(2.4, 1, 3), cf * CFrame.new(0, 1.4, 0), Color3.fromRGB(60, 110, 160), Mat.Metal)
+	Kit.part(m, "Dirt", Vector3.new(2.1, 0.3, 2.6), cf * CFrame.new(0, 1.95, 0), Color3.fromRGB(130, 98, 66), Mat.Ground)
+	Kit.part(m, "Wheel", Vector3.new(0.5, 1.4, 1.4), cf * CFrame.new(0, 0.7, -1.8), Color3.fromRGB(30, 30, 32), Mat.SmoothPlastic, { Shape = Enum.PartType.Cylinder })
+	for _, sx in { -0.9, 0.9 } do
+		Kit.part(m, "Handle", Vector3.new(0.25, 0.25, 3), cf * CFrame.new(sx, 1.3, 2.2) * CFrame.Angles(math.rad(12), 0, 0), C.WoodDark, Mat.Wood)
+	end
+	m.Parent = parent
+end
+
+local function smoke(part: BasePart, color: Color3, rate: number, size: number)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Smoke"
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Color = ColorSequence.new(color)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.5), NumberSequenceKeypoint.new(1, size * 2) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(3, 5)
+	e.Rate = rate
+	e.Speed = NumberRange.new(2, 4)
+	e.SpreadAngle = Vector2.new(12, 12)
+	e.RotSpeed = NumberRange.new(-20, 20)
+	e.LightInfluence = 1
+	e.Parent = part
+end
+
+--- Wooden fence ring around a zone with gaps where the paths come in.
+local function ring(parent, center: Vector3, r: number, openings: { Vector3 }, color: Color3?)
+	local n = 16
+	for i = 0, n - 1 do
+		local a0, a1 = (i / n) * math.pi * 2, ((i + 1) / n) * math.pi * 2
+		local mid = Vector3.new(math.cos((a0 + a1) / 2), 0, math.sin((a0 + a1) / 2))
+		local blocked = false
+		for _, o in openings do
+			if mid:Dot(o.Unit) > math.cos(math.rad(16)) then blocked = true end
+		end
+		if not blocked then
+			Kit.fence(parent, center + Vector3.new(math.cos(a0) * r, 0, math.sin(a0) * r), center + Vector3.new(math.cos(a1) * r, 0, math.sin(a1) * r), color)
+		end
+	end
+end
+
+-------------------------------------------------------------------------
+-- A1 Beginner camp
+-------------------------------------------------------------------------
+
+local function beginner(folder)
+	local c = Kit.Zones.BeginnerExcavationSpot
+	local rng = Random.new(11)
+	local toA2 = (Kit.Zones.DesertCanyonSpot - c) * Vector3.new(1, 0, 1)
+	local toA4 = (Kit.Zones.VolcanicRidgeSpot - c) * Vector3.new(1, 0, 1)
+	local toA3 = (Kit.Zones.FrozenTundraSpot - c) * Vector3.new(1, 0, 1)
+	ring(folder, c, 27, { Vector3.new(0, 0, -1), toA2, toA4, toA3 })
+	gate(folder, Vector3.new(0, 0, c.Z - 26), Vector3.new(0, 0, 1), "EXCAVATION CAMP", C.Wood, Mat.Wood)
+
+	Kit.tent(folder, CFrame.lookAt(c + Vector3.new(-18, 0, 13), c) , C.Canvas, Vector3.new(7, 5, 8))
+	Kit.tent(folder, CFrame.lookAt(c + Vector3.new(-6, 0, 20), c), Color3.fromRGB(196, 170, 120), Vector3.new(6, 4.5, 7))
+	Kit.tent(folder, CFrame.lookAt(c + Vector3.new(19, 0, 14), c), C.Canvas, Vector3.new(8, 5.5, 9))
+	bonePit(folder, c + Vector3.new(19, 0, -2), rng, Color3.fromRGB(230, 220, 190))
+	bonePit(folder, c + Vector3.new(-19, 0, -12), rng, Color3.fromRGB(220, 200, 160))
+	jeep(folder, CFrame.new(c + Vector3.new(15, 0, -15)) * CFrame.Angles(0, math.rad(-35), 0))
+	wheelbarrow(folder, CFrame.new(c + Vector3.new(8, 0, -11)) * CFrame.Angles(0, 0.8, 0))
+	for i = 1, 5 do
+		Kit.crate(folder, CFrame.new(c + Vector3.new(-23 + rng:NextNumber(-2, 2), 0, 2 + i * 1.8)) * CFrame.Angles(0, rng:NextNumber(0, 1), 0), rng:NextNumber(1.8, 2.6))
+	end
+	Kit.barrel(folder, c + Vector3.new(-21, 0, 12 - 16))
+	-- flag pole
+	local flagPos = c + Vector3.new(6, 0, 16)
+	Kit.cyl(folder, "FlagPole", 12, 0.4, CFrame.new(flagPos + Vector3.new(0, 6, 0)), Color3.fromRGB(200, 200, 205), Mat.Metal)
+	Kit.part(folder, "Flag", Vector3.new(0.15, 2.2, 3.4), CFrame.new(flagPos + Vector3.new(0, 10.8, 1.8)), Color3.fromRGB(200, 60, 50), Mat.Fabric, { CanCollide = false })
+	-- a few lamps around the camp
+	for _, off in { Vector3.new(-8, 0, -20), Vector3.new(8, 0, -20), Vector3.new(-22, 0, 4), Vector3.new(22, 0, 4) } do
+		Kit.lamp(folder, c + off)
+	end
+end
+
+-------------------------------------------------------------------------
+-- A2 Desert Canyon
+-------------------------------------------------------------------------
+
+local function desert(folder)
+	local c = Kit.Zones.DesertCanyonSpot
+	local s = math.sign(c.X) -- −1: the canyon opens towards +X (A1)
+	local rng = Random.new(22)
+	-- cacti
+	for i = 1, 14 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(12, 32)
+		local p = c + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+		if (p - (c - Vector3.new(30 * s, 0, 4))).Magnitude > 10 then
+			local h = rng:NextNumber(3, 6)
+			Kit.cyl(folder, "Cactus", h, 1.1, CFrame.new(p + Vector3.new(0, h / 2, 0)), Color3.fromRGB(70, 140, 70), Mat.Grass)
+			if rng:NextNumber() < 0.7 then
+				Kit.cyl(folder, "CactusArm", 1.8, 0.7, CFrame.new(p + Vector3.new(0.8, h * 0.6, 0)), Color3.fromRGB(70, 140, 70), Mat.Grass)
+				Kit.cyl(folder, "CactusArm", 1.4, 0.7, CFrame.new(p + Vector3.new(-0.8, h * 0.45, 0)), Color3.fromRGB(70, 140, 70), Mat.Grass)
+			end
+		end
+	end
+	-- skeletons in the sand and against the cliffs
+	Kit.skeleton(folder, CFrame.new(c + Vector3.new(-14 * s, 0, 16)) * CFrame.Angles(0, math.rad(60), 0), 1.3, false)
+	Kit.skeleton(folder, CFrame.new(c + Vector3.new(8 * s, 0, -20)) * CFrame.Angles(0, math.rad(-20), math.rad(8)), 0.9, false)
+	-- giant skull embedded in the cliff wall
+	local skullPos = c + Vector3.new(30 * s, 9, 18)
+	Kit.part(folder, "GiantSkull", Vector3.new(7, 6, 11), CFrame.lookAt(skullPos, c + Vector3.new(0, 6, 0)), C.Bone, Mat.Slate)
+	Kit.part(folder, "GiantJaw", Vector3.new(5.5, 2, 9), CFrame.lookAt(skullPos + Vector3.new(0, -3.6, 0), c + Vector3.new(0, 2, 0)), C.Bone, Mat.Slate)
+	for i = -2, 2 do -- ribs sticking out of the sand
+		local base = c + Vector3.new(-6 * s + i * 2.2, 0, 26)
+		Kit.rod(folder, "Rib", base, base + Vector3.new(0, 6 - math.abs(i), -2), 0.6, C.Bone)
+	end
+	-- rope bridge over the fissure
+	local bridgePos = c + Vector3.new(22 * s, 0, 0)
+	for i = -6, 6 do
+		Kit.part(folder, "BridgePlank", Vector3.new(1.1, 0.3, 5), CFrame.new(bridgePos + Vector3.new(i * 1.2, 0.3 - math.cos(i / 6 * 1.2) * 0.6 + 0.6, 0)), C.WoodLight, Mat.WoodPlanks)
+	end
+	for _, sz in { -2.6, 2.6 } do
+		Kit.beam(folder, "Rope", bridgePos + Vector3.new(-8, 2.5, sz), bridgePos + Vector3.new(8, 2.5, sz), 0.15, 0.15, Color3.fromRGB(190, 160, 110), Mat.Fabric)
+		for _, sx in { -8, 8 } do
+			Kit.part(folder, "BridgePost", Vector3.new(0.5, 3.5, 0.5), CFrame.new(bridgePos + Vector3.new(sx, 1.75, sz)), C.WoodDark, Mat.Wood)
+		end
+	end
+	-- digging gear
+	bonePit(folder, c + Vector3.new(-8 * s, 0, -10), rng, Color3.fromRGB(230, 200, 150))
+	Kit.canopy(folder, CFrame.new(c + Vector3.new(14 * s, 0, -12)), Vector3.new(7, 5, 6), Color3.fromRGB(200, 120, 70))
+	for i = 1, 3 do
+		Kit.crate(folder, CFrame.new(c + Vector3.new(14 * s + i * 1.5, 0, -12)) * CFrame.Angles(0, i, 0), 2)
+	end
+	for i = 1, 8 do
+		local p = c + Vector3.new(rng:NextNumber(-30, 30), 0, rng:NextNumber(-30, 30))
+		if (p - c).Magnitude > 9 then
+			Kit.rock(folder, p, rng:NextNumber(1.5, 3.5), C.Sandstone, Mat.Sandstone, rng)
+		end
+	end
+	gate(folder, c - Vector3.new(30 * s, 0, 4), Vector3.new(s, 0, 0.3), "DESERT CANYON · LV 2", C.Sandstone, Mat.Sandstone)
+end
+
+-------------------------------------------------------------------------
+-- A4 Volcanic Ridge
+-------------------------------------------------------------------------
+
+local function volcanic(folder)
+	local c = Kit.Zones.VolcanicRidgeSpot
+	local v = math.sign(c.X)
+	local rng = Random.new(44)
+	-- basalt columns
+	for i = 1, 16 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(14, 32)
+		local p = c + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+		if (p - (c - Vector3.new(30 * v, 0, 4))).Magnitude > 10 then
+			local h = rng:NextNumber(3, 10)
+			Kit.cyl(folder, "BasaltColumn", h, rng:NextNumber(2, 3.4), CFrame.new(p + Vector3.new(0, h / 2 - 0.3, 0)) * CFrame.Angles(0, rng:NextNumber(0, 1), 0), C.Basalt, Mat.Basalt)
+		end
+	end
+	-- glowing lava pools and cracks
+	for _, off in { Vector3.new(-12, 0, 10), Vector3.new(14, 0, -8), Vector3.new(6, 0, 18), Vector3.new(-16, 0, -14) } do
+		local p = c + Vector3.new(off.X * v, 0, off.Z)
+		local pool = Kit.cyl(folder, "LavaPool", 0.2, rng:NextNumber(4, 6.5), CFrame.new(p + Vector3.new(0, 0.12, 0)), C.Lava, Mat.Neon, { CanCollide = false })
+		Kit.light(pool, Color3.fromRGB(255, 120, 40), 16, 2)
+		Kit.cyl(folder, "PoolRim", 0.5, pool.Size.Y + 1.4, CFrame.new(p + Vector3.new(0, 0.05, 0)), C.Basalt, Mat.Basalt)
+		local vent = Kit.part(folder, "Vent", Vector3.new(1, 0.2, 1), CFrame.new(p + Vector3.new(0, 0.3, 0)), C.Basalt, Mat.Basalt, { Transparency = 1, CanCollide = false })
+		smoke(vent, Color3.fromRGB(90, 86, 84), 4, 3)
+	end
+	for i = 1, 10 do
+		local a = c + Vector3.new(rng:NextNumber(-26, 26), 0.07, rng:NextNumber(-26, 26))
+		if (a - c).Magnitude > 8 then
+			local b = a + Vector3.new(rng:NextNumber(-7, 7), 0, rng:NextNumber(-7, 7))
+			Kit.beam(folder, "LavaCrack", a, b, 0.6, 0.12, C.Lava, Mat.Neon, { CanCollide = false })
+		end
+	end
+	-- obsidian shards and charred bones
+	for i = 1, 10 do
+		local p = c + Vector3.new(rng:NextNumber(-28, 28), 0, rng:NextNumber(-28, 28))
+		if (p - c).Magnitude > 9 then
+			Kit.part(folder, "Obsidian", Vector3.new(1, rng:NextNumber(2, 4.5), 1),
+				CFrame.new(p + Vector3.new(0, 1, 0)) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 3), rng:NextNumber(-0.4, 0.4)),
+				Color3.fromRGB(28, 20, 36), Mat.Glass, { Reflectance = 0.2 })
+		end
+	end
+	Kit.skeleton(folder, CFrame.new(c + Vector3.new(-15 * v, 0, 20)) * CFrame.Angles(0, math.rad(200), 0), 1.1, false, Color3.fromRGB(70, 62, 58))
+	-- glowing lava down the volcano flows, smoke from the crater
+	local top, flows = Kit.volcano()
+	for _, pts in flows do
+		for i = 1, #pts - 1 do
+			Kit.beam(folder, "LavaFlow", pts[i] + Vector3.new(0, 0.6, 0), pts[i + 1] + Vector3.new(0, 0.6, 0), 3, 1.2, C.Lava, Mat.Neon, { CanCollide = false })
+		end
+		local glow = Kit.part(folder, "LavaGlow", Vector3.new(1, 1, 1), CFrame.new(pts[3]), C.Lava, Mat.Neon, { Transparency = 1, CanCollide = false })
+		Kit.light(glow, Color3.fromRGB(255, 110, 40), 30, 2)
+	end
+	local crater = Kit.part(folder, "CraterGlow", Vector3.new(14, 1, 14), CFrame.new(top + Vector3.new(0, 1, 0)), C.Lava, Mat.Neon, { CanCollide = false })
+	Kit.light(crater, Color3.fromRGB(255, 110, 40), 40, 3)
+	smoke(crater, Color3.fromRGB(70, 66, 66), 8, 8)
+	gate(folder, c - Vector3.new(30 * v, 0, 4), Vector3.new(v, 0, 0.3), "VOLCANIC RIDGE · LV 10", C.Basalt, Mat.Basalt, C.Lava)
+end
+
+-------------------------------------------------------------------------
+-- A3 Frozen Tundra
+-------------------------------------------------------------------------
+
+local function frozen(folder)
+	local c = Kit.Zones.FrozenTundraSpot
+	local rng = Random.new(33)
+	for i = 1, 18 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(16, 38)
+		local p = c + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+		if math.abs(p.X - c.X) > 7 or p.Z > c.Z then
+			Kit.pine(folder, p, rng:NextNumber(0.8, 1.4), true)
+		end
+	end
+	-- ice crystal clusters
+	for i = 1, 8 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local p = c + Vector3.new(math.cos(a) * rng:NextNumber(10, 26), 0, math.sin(a) * rng:NextNumber(10, 26))
+		if math.abs(p.X - c.X) > 6 or p.Z > c.Z then
+			for k = 1, 4 do
+				local h = rng:NextNumber(2.5, 6)
+				Kit.part(folder, "IceCrystal", Vector3.new(1.2, h, 1.2),
+					CFrame.new(p + Vector3.new(rng:NextNumber(-1.5, 1.5), h / 2 - 0.4, rng:NextNumber(-1.5, 1.5))) * CFrame.Angles(rng:NextNumber(-0.35, 0.35), rng:NextNumber(0, 3), rng:NextNumber(-0.35, 0.35)),
+					C.Ice, Mat.Glass, { Transparency = 0.25 })
+			end
+		end
+	end
+	-- ice blocks with fossils trapped inside
+	for _, off in { Vector3.new(-14, 0, 8), Vector3.new(15, 0, 10), Vector3.new(-10, 0, -12) } do
+		local p = c + off
+		Kit.part(folder, "FossilBone", Vector3.new(0.7, 0.7, 3.2), CFrame.new(p + Vector3.new(0, 1.6, 0)) * CFrame.Angles(0.4, 0.8, 0.3), C.Bone)
+		Kit.part(folder, "IceBlock", Vector3.new(4, 3.6, 4), CFrame.new(p + Vector3.new(0, 1.8, 0)) * CFrame.Angles(0, rng:NextNumber(0, 1), 0), C.Ice, Mat.Ice, { Transparency = 0.45 })
+	end
+	-- research hut
+	local hut = Instance.new("Model")
+	hut.Name = "ResearchHut"
+	local hcf = CFrame.lookAt(c + Vector3.new(18, 0, 18), c)
+	Kit.part(hut, "Base", Vector3.new(9, 0.6, 7), hcf * CFrame.new(0, 0.3, 0), C.StoneDark, Mat.Slate)
+	Kit.part(hut, "Walls", Vector3.new(8, 5, 6), hcf * CFrame.new(0, 3.1, 0), Color3.fromRGB(196, 70, 60), Mat.WoodPlanks)
+	Kit.part(hut, "Roof", Vector3.new(9.4, 1, 7.4), hcf * CFrame.new(0, 6.1, 0), C.Snow, Mat.Snow)
+	Kit.part(hut, "Door", Vector3.new(2, 3.8, 0.2), hcf * CFrame.new(-1.5, 2.5, -3.05), C.WoodDark, Mat.Wood)
+	local win = Kit.part(hut, "Window", Vector3.new(2, 1.4, 0.2), hcf * CFrame.new(2, 3.6, -3.05), Color3.fromRGB(255, 220, 150), Mat.Neon)
+	Kit.light(win, Color3.fromRGB(255, 210, 150), 12, 1)
+	Kit.cyl(hut, "Antenna", 5, 0.2, hcf * CFrame.new(3, 9, 2), C.Metal, Mat.Metal)
+	Kit.ball(hut, "Dish", 1.4, (hcf * CFrame.new(3, 11.4, 2)).Position, C.Metal, Mat.Metal)
+	hut.Parent = folder
+	-- sled with crates
+	local sled = CFrame.new(c + Vector3.new(-18, 0, -6)) * CFrame.Angles(0, 0.5, 0)
+	Kit.part(folder, "Sled", Vector3.new(3, 0.4, 6), sled * CFrame.new(0, 0.6, 0), C.WoodLight, Mat.WoodPlanks)
+	Kit.crate(folder, sled * CFrame.new(0, 0.8, -1), 2)
+	Kit.crate(folder, sled * CFrame.new(0, 0.8, 1.4), 1.6)
+	for _, off in { Vector3.new(-6, 0, -22), Vector3.new(6, 0, -22) } do
+		Kit.lamp(folder, c + off, Color3.fromRGB(170, 220, 255))
+	end
+	gate(folder, c + Vector3.new(0, 0, -30), Vector3.new(0, 0, 1), "FROZEN TUNDRA · LV 5", C.Ice, Mat.Ice)
+end
+
+function Zones.build()
+	-- 1. Move the spots (only their position changes)
+	local digZones = workspace:FindFirstChild("DigZones")
+	assert(digZones, "Workspace.DigZones is missing")
+	for name, pos in Kit.Zones do
+		local spot = digZones:FindFirstChild(name)
+		if spot and spot:IsA("PVInstance") then
+			local pivot = spot:GetPivot()
+			spot:PivotTo(CFrame.new(pos.X, pivot.Y, pos.Z) * pivot.Rotation)
+		else
+			warn("[MapBuild] Missing dig spot " .. name)
+		end
+	end
+
+	-- 2. Dressing
+	local map = Kit.folder(workspace, "Map")
+	local zones = Kit.fresh(map, "Zones")
+	beginner(Kit.fresh(zones, "BeginnerCamp"))
+	task.wait()
+	desert(Kit.fresh(zones, "DesertCanyon"))
+	task.wait()
+	volcanic(Kit.fresh(zones, "VolcanicRidge"))
+	task.wait()
+	frozen(Kit.fresh(zones, "FrozenTundra"))
+	print("[MapBuild] Zones built.")
+end
+
+return Zones

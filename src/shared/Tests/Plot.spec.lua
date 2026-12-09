@@ -10,7 +10,7 @@
 	     and nothing is consumed when the attempt is rejected.
 	  3. A player can use their own structures.
 	  4. The CageID comes from the cage instance, not from the caller.
-	  5. Owned cages are built in the plot, capped by how many fit.
+	  5. Each plot has one cage, holding up to DinosaursPerCage dinosaurs.
 	  6. Releasing a plot frees it and removes its structures.
 
 	Uses two stand-in players (no Player instance) and two free plots in Workspace.Plots.
@@ -21,6 +21,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local TestFramework    = require(ReplicatedStorage.Tests.TestFramework)
 local ItemUtils        = require(ReplicatedStorage.Modules.ItemUtils)
+local EconomyConfig    = require(ReplicatedStorage.Configurations.EconomyConfig)
 local DataService      = require(ServerScriptService.Services.DataService)
 local InventoryService = require(ServerScriptService.Services.InventoryService)
 
@@ -168,16 +169,30 @@ return function(PlotService: any, CarryingService: any, DNAExtractorService: any
 			expect(data.CageAssignments.CAGE_99).toBeNil()
 		end)
 
-		it("should build one cage per owned cage, capped by what fits in the plot", function()
+		it("should build exactly one cage per plot, whatever the legacy CageCount says", function()
 			local data = DataService.getPlayerData(OWNER_A.UserId)
 			local plotA = PlotService.getPlot(OWNER_A.UserId)
 			expect(countCages(plotA)).toBe(1)
 
 			data.PlotData.CageCount = 50
 			PlotService.syncCages(OWNER_A.UserId)
-			local capacity = PlotService.getCageCapacity()
-			expect(countCages(plotA)).toBe(capacity)
-			expect(PlotService.findStructure(OWNER_A.UserId, "Cage", "CAGE_" .. capacity)).toNotBeNil()
+			expect(countCages(plotA)).toBe(1)
+		end)
+
+		it("should hold up to DinosaursPerCage dinosaurs in the one cage", function()
+			local cageA = PlotService.findStructure(OWNER_A.UserId, "Cage", "CAGE_1")
+			CageService.resetPlayerCages(OWNER_A.UserId)
+			local capacity = EconomyConfig.DinosaursPerCage
+			for _ = 1, capacity do
+				carryDinosaur(CarryingService, OWNER_A.UserId)
+				expect((CageService.placeDinosaur(OWNER_A.UserId, "CAGE_1", cageA))).toBe(true)
+			end
+			expect(CageService.countDinosaurs(OWNER_A.UserId)).toBe(capacity)
+
+			carryDinosaur(CarryingService, OWNER_A.UserId)
+			expect((CageService.placeDinosaur(OWNER_A.UserId, "CAGE_1", cageA))).toBe(false)
+			expect(CageService.countDinosaurs(OWNER_A.UserId)).toBe(capacity)
+			CageService.resetPlayerCages(OWNER_A.UserId)
 		end)
 
 		it("should free the plot and remove its structures on release", function()

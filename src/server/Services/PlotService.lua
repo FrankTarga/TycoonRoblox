@@ -437,15 +437,13 @@ end
 -- PUBLIC API — ASSIGNMENT
 -------------------------------------------------------------------------
 
---- Makes sure the player's plot has as many cages as they own (capped by capacity).
--- Cages are only added, never removed, so a caged dinosaur never loses its cage.
+--- Makes sure the player's plot has its cage. Each plot has exactly one big cage
+-- (EconomyConfig.DinosaursPerCage dinosaurs); PlotData.CageCount is legacy and ignored.
 function PlotService.syncCages(userId: number)
 	local plot = plotsByOwner[userId]
 	if not plot then return end
 
-	local data = DataService and DataService.getPlayerData(userId)
-	local owned = if data then data.PlotData.CageCount else 1
-	local count = math.clamp(owned, 1, PlotService.getCageCapacity())
+	local count = 1
 	local offsets = getCageOffsets(count)
 	local anchor = plot:FindFirstChild(specsByKind.Cage.Anchor) :: BasePart?
 	if not anchor then return end

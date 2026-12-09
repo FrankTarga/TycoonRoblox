@@ -874,7 +874,7 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 - Plot layout: the front (sign and SpawnPad) faces the hub/spawn to the north (+Z); machines in the middle row; cages at the back (south). The plots were rotated 180° in Studio on 2026-12-08 for this. Structures turn with their anchor (yaw only), so a plot can be rotated freely; templates are authored for an unrotated anchor.
 - Plot size 52 × 50 (z −25 front to −75 back; plots 60 studs apart): SpawnPad at z −31, machine row at z −42 (Incubator, DNA Extractor, Cleaning Station 14 studs apart), cages at z −60. Cage capacity is now 3. PlotFloor top sits at y 0.1 so it does not z-fight with the Baseplate.
 - Collect pad: the round `SpawnPad` collects the income of all the owner's cages when the owner steps on it (`CageService.collectAllIncome`, 1 s debounce per player); it flashes gold on a collection. A board above it (`IncomeDisplay`) shows the owner's waiting income, refreshed every second, and a "$" is painted on top. The cages' own "Collect Income" (F) prompt still works.
-- `PlotService` assigns the first free plot on join (before data loads), sets `OwnerUserId` on the plot, fills the sign, spawns the player on the pad (also on respawn), and clones the structures from `ServerStorage.PlotTemplates` into `<Plot>.Structures`: DNA Extractor, Incubator, Cleaning Station, and `PlotData.CageCount` cages (`Cage1`, `Cage2`… with `CageID` `CAGE_1`…) in a row centred on `CagesAnchor`. On leave (after saving) the plot is released and its structures destroyed.
+- `PlotService` assigns the first free plot on join (before data loads), sets `OwnerUserId` on the plot, fills the sign, spawns the player on the pad (also on respawn), and clones the structures from `ServerStorage.PlotTemplates` into `<Plot>.Structures`: DNA Extractor, Incubator, Cleaning Station, and one cage (`Cage1`, `CageID` `CAGE_1`, holding 10 dinosaurs) centred on `CagesAnchor`. On leave (after saving) the plot is released and its structures destroyed.
 - Edit the look of a structure by editing its template in `ServerStorage.PlotTemplates`. If a template is missing, PlotService falls back to the old shared model in Workspace, then to a placeholder part.
 - Every interaction is validated server-side with `PlotService.validateInteraction` (structure kind, plot owner, distance). Remotes require the structure instance; the cage's `CageID` is read from the cage, never from the client.
 - Cage purchases are capped by how many cages fit side by side on the plot floor (`PlotService.getCageCapacity()`, currently 2); a purchase builds the new cage immediately.
@@ -909,9 +909,19 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 - `ProgressNotice` remote {Kind = "LevelUp" | "Quest" | "Info" | "Error", Title, Text}: banners for the first two, HUD toasts for the others.
 - `UnlockService`, prompts on key R (there was no UI for these before):
   - machine speed upgrades on each plot's DNA Extractor and Incubator: `PlayerData.MachineUpgrades[MachineID]`, `MachineConfig.Upgrades` (time ×1 / 0.8 / 0.6 / 0.45; costs $150 / $400 / $900), applied when processing starts;
-  - "Buy Cage $200" on each plot's `CagesAnchor` (`ProgressionService.buyCage`, capped by plot capacity);
   - "Unlock $X" on every locked dig zone (`ProgressionService.unlockZone`).
-  Prompt texts refresh every second for the plot owner.
+  Prompt texts refresh every second for the plot owner. (The "Buy Cage" prompt was removed: see "One big cage".)
+
+**One big cage + new map (2026-12-08, not playtested):**
+- Each plot has ONE cage holding `EconomyConfig.DinosaursPerCage` (10) dinosaurs. The save format is unchanged: the cage's slots are the `CageAssignments` keys `CAGE_1` … `CAGE_10`, so old saves with dinosaurs in CAGE_2/CAGE_3 keep them (shown in the one cage). `CageService.placeDinosaur` (from the world) uses `CageService.findFreeSlot`; "Your cage is full (10/10)" when full. The cage's collect prompt collects all slots (`collectAllIncome`). Visuals stand on a 5 × 2 grid over the cage floor. `PlotService.syncCages` always builds one cage; `PlotData.CageCount`, `EconomyConfig.CageBaseCost`, `ProgressionService.buyCage` and the `RequestBuyCage` remote are legacy (kept, unused by the UI).
+- Missions 5/7/11 now count dinosaurs in the cage (1, 2, 5); a 15th mission "Fill your cage (10 dinosaurs)" was added at the end (QuestIndex stays valid).
+- The map is built by Edit-time builders in `src/server/MapBuild/` (ModuleScripts, never required by the game): `Kit` (layout constants + prop helpers), `Terrain`, `Plaza`, `Zones`, `Nature`, `Plots` (templates, plot recolour, Lighting). Run in the Edit datamodel, in this order:
+  `local f = game.ServerScriptService.MapBuild:Clone(); for _, n in {"Terrain","Plaza","Zones","Nature","Plots"} do require(f[n]).build() end`
+  Each builder replaces only what it owns (Terrain is cleared; `Workspace.Map.<folder>`, `Workspace.ToolShop`, the template decor). The results live in the place file only: **save the place in Studio** after running them.
+- Layout (north = +Z; looking north, screen-right is −X): island with beach and sea, grass surface at Y = 0 (Terrain fills are shifted −2 because smooth terrain puts a fill's surface 2 studs above its top; paths/zone grounds are painted with Read/WriteVoxels so their height never changes). Plots 1–4 unchanged; road at z −17; central plaza (0, 10) r 24 with a T-Rex skeleton statue, stalls, lamps; Tool Shop & Fossil Buyer at (−46, 10) facing the plaza; Fossil Museum (decor) at (44, 30); "Coming soon" lots at (±165, 5); river on the +X side with bridges. Zones moved (only `PivotTo`): A1 Beginner (0, 62), A2 Desert (−85, 85), A4 Volcanic (85, 85) under a volcano, A3 Frozen (0, 150); gates on the paths. Zone dressing is in `Workspace.Map.Zones`, never in `DigZones`.
+- `Workspace.ToolShop` (tag `ToolShop`, `ShopPrompt` E on the left counter, `SellPrompt` F on the "WE BUY FOSSILS" counter, pivot within 20 studs of both) replaces the runtime default shop.
+- Templates: DNA Extractor (reactor with glowing core, pipe to the tray), Incubator (glass capsule with an egg), Cleaning Station (canvas lab tent) keep every original part, name and prompt; decoration is in a `Decor` model inside each. StarterCage was rebuilt (43 × 24 pen with gate, feeders, pond, plants); its PrimaryPart is `CageEntrance` (deck in front of the gate), which holds the prompts and is used for the reach check. All four use `ModelStreamingMode.Atomic`.
+- Lighting: Atmosphere, subtle Bloom/SunRays, ColorCorrection; DepthOfField removed. Plot anchors are invisible; SpawnPads are neon green (`BaseColor` attribute set for the collect flash).
 - Studio: when DataStore access is disabled ("Enable Studio Access to API Services" off), `DataService` skips the remaining load retries and uses the Studio fallback at once (data in ~5 s instead of ~40 s). Live servers never get that error.
 - `src/client/UI/UIKit.lua` (shared window and button style, scales windows to small screens) and `src/client/UI/PlayerState.lua` (client copy of money, level and tools).
 - Fossil Buyer: the shop counter also has a `SellPrompt` (F, "Sell Fossils") and a "WE BUY FOSSILS" board. Client `SellController` lists fossils by price with per-item Sell and "Sell all". `RemoteFunctions.SellFossils({ itemUID })` only works at the shop, skips non-fossils, and puts down a carried fossil before selling it. The old `RequestSellFossil` event was removed.
@@ -1041,6 +1051,8 @@ ServerScriptService/
     TravelService.lua
     QuestService.lua
     UnlockService.lua
+  MapBuild/            Edit-time map builders (never required at runtime)
+    Kit.lua, Terrain.lua, Plaza.lua, Zones.lua, Nature.lua, Plots.lua
 
 StarterPlayer/
   StarterPlayerScripts/
@@ -1072,16 +1084,20 @@ ServerStorage/  (built in Studio, not synced by Rojo)
     DNAExtractorMachine (tag "DNAExtractor", attribute MachineID; insert prompt E, collect prompt F)
     IncubatorMachine (tag "Incubator", attribute MachineID; insert prompt E)
     BeginnerCleaningStation (tag "CleaningStation"; CleanPrompt E)
-    StarterCage (tag "DinosaurCage", attribute CageID; place E, collect income F, retrieve R disabled)
+    StarterCage (tag "DinosaurCage", attribute CageID; one per plot, 10 dinosaurs; PrimaryPart CageEntrance:
+                 place E, collect income F, retrieve R disabled)
 
 Workspace/
-  DigZones/            public excavation zones
+  DigZones/            public excavation zones (only the 4 spots: every child is a dig spot)
     BeginnerExcavationSpot, DesertCanyonSpot, FrozenTundraSpot, VolcanicRidgeSpot
   Plots/               built in Studio; PlotService fills them at runtime
     Plot1..Plot4 (attribute PlotID; OwnerUserId set at runtime, 0 = free)
       PlotFloor, *Anchor parts, SpawnPad, SignBoard.OwnerSign, fences
-      Structures/      (runtime) DNAExtractorMachine, IncubatorMachine, BeginnerCleaningStation, Cage1..CageN
-  Map/                 decoration and paths
+      Structures/      (runtime) DNAExtractorMachine, IncubatorMachine, BeginnerCleaningStation, Cage1
+  ToolShop             tag ToolShop; ShopPrompt (E) + SellPrompt (F)
+  TravelPads/          (runtime) PlotPortal
+  Map/                 built by MapBuild: Plaza, Bridges, Lots, Zones, Nature
+  Terrain              island, beach, sea, river, zone grounds (built by MapBuild.Terrain)
 ```
 
 **Implemented systems:**
@@ -1098,7 +1114,7 @@ Workspace/
 13. **BackpackService:** Mirrors the inventory into default Roblox Backpack tools; equipping a tool carries the item; new items go straight into empty hands.
 14. **TravelService:** Teleport pads between each plot and the dig site.
 11. **Spec tests:** `.spec.lua` suites in `src/shared/Tests`, run in Studio by `TestRunner.server.lua`. 105/105 passing (2026-12-08).
-12. **PlotService:** Plot assignment/release, structure building from `ServerStorage.PlotTemplates`, ownership and reach validation for every plot interaction, cage row sized to `CageCount`, owner sign and spawn.
+12. **PlotService:** Plot assignment/release, structure building from `ServerStorage.PlotTemplates`, ownership and reach validation for every plot interaction, one cage per plot, owner sign and spawn.
 
 (Notes on 1–9: the cleaning station, machines and cages are no longer auto-provisioned in the world; PlotService builds them per plot.)
 

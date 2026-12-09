@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Modules.Types)
+local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 
 local NextStepHighlightController = {}
 
@@ -37,13 +38,15 @@ local function isMine(inst: Instance): boolean
 	return plot:GetAttribute("OwnerUserId") == player.UserId
 end
 
+--- True while the cage still has a free spot (it holds EconomyConfig.DinosaursPerCage).
 local function isEmptyCage(cage: Instance): boolean
+	local count = 0
 	for _, child in cage:GetChildren() do
 		if string.sub(child.Name, 1, 19) == "CageDinosaurVisual_" then
-			return false
+			count += 1
 		end
 	end
-	return true
+	return count < EconomyConfig.DinosaursPerCage
 end
 
 --- Tag of the structure the item goes into next, if any.

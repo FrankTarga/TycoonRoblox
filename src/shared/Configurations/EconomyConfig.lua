@@ -32,7 +32,10 @@ EconomyConfig.LevelUpRewardPerLevel = 50 -- Reaching level N pays N × this ($10
 ---------- Costs ----------
 EconomyConfig.PlotExpansionBaseCost   = 500
 EconomyConfig.PlotExpansionScaling    = 2.0
-EconomyConfig.CageBaseCost            = 200
+EconomyConfig.CageBaseCost            = 200 -- legacy: plots now have one big cage
+-- Each plot has a single cage that holds this many dinosaurs at once.
+-- Its slots are the CageAssignments keys "CAGE_1" … "CAGE_<n>".
+EconomyConfig.DinosaursPerCage        = 10
 
 ---------- Sell ----------
 -- Sell price = fossil Value × rarity ValueMultiplier × (1 + Quality% if cleaned) × this.
