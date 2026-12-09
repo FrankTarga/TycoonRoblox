@@ -1209,7 +1209,7 @@ Workspace/
 
 ## 30b. VIRALITY & RETENTION SYSTEMS
 
-- **Reveal + announcements** (RevealController, AnnounceService). Each dig shows a suspense card that shakes longer the rarer the find (ItemUtils.getHypeLevel). Finds that pass ItemUtils.isAnnounceWorthy (size Titanic+, skin Diamond+ or rarity Legendary+) go to the whole server: a top banner plus a pillar of light over the finder. Remote: RareAnnouncement.
+- **Reveal + announcements** (RevealController, AnnounceService). Each dig shows a suspense card that shakes longer the rarer the find (ItemUtils.getHypeLevel). Finds that pass ItemUtils.isAnnounceWorthy (size Titanic or Colossal, or skin Prismatic; rarity alone never) go to the whole server: a top banner plus a pillar of light over the finder. Remote: RareAnnouncement.
 - **Friends** (FriendService, FriendController). Each Roblox friend in the server adds +10% to collected cage income, up to +50% (EconomyConfig.FriendBonusPerFriend / MaxFriendBonus). The bonus is shown on the "Convidar" button (SocialService:PromptGameInvite) and on the income pad. The invite dialog is suggested once per session after the player's own rare find.
 - **Rewards** (RewardService, RewardConfig, RewardsController):
   - Daily reward on a 7-day cycle (UTC days; missing a day resets the streak).

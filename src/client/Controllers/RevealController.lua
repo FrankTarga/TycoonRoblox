@@ -129,7 +129,7 @@ local function reveal(item: any)
 	if not gui then return end
 	local hype = ItemUtils.getHypeLevel(item)
 	local color = mainColor(item)
-	local suspense = math.clamp(0.55 + hype * 0.14, 0.55, 2.2)
+	local suspense = math.clamp(0.3 + hype * 0.07, 0.3, 1.1)
 
 	local card = Instance.new("Frame")
 	card.Name = "RevealCard"
@@ -173,7 +173,7 @@ local function reveal(item: any)
 	question.Size = UDim2.new(1, 0, 0, 60)
 
 	play(WHOOSH, 0.5, 1)
-	tween(scale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	tween(scale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
 
 	-- suspense: shake harder and harder, the border warming up to the find's colour
 	local started = os.clock()
@@ -184,7 +184,7 @@ local function reveal(item: any)
 		stroke.Color = Color3.fromRGB(120, 120, 130):Lerp(color, math.clamp(t, 0, 1))
 		question.TextSize = 54 + math.sin(os.clock() * 20) * 4 * t
 	end)
-	local ticks = math.floor(suspense / 0.28)
+	local ticks = math.max(1, math.floor(suspense / 0.15))
 	for i = 1, ticks do
 		play(PING, 0.25, 0.7 + i * 0.08)
 		task.wait(suspense / ticks)
@@ -223,14 +223,14 @@ local function reveal(item: any)
 	multi.Position = UDim2.fromOffset(10, 310)
 	multi.Size = UDim2.new(1, -20, 0, 22)
 
-	-- a slow turn of the bone, then away
+	-- a short turn of the bone, then away
 	local turnStart = os.clock()
 	local turn = RunService.RenderStepped:Connect(function()
 		cam.CFrame = CFrame.new(cf.Position) * CFrame.Angles(0, (os.clock() - turnStart) * 0.8, 0) * (CFrame.new(cf.Position):Inverse() * baseCam)
 	end)
-	task.wait(2.2 + math.min(hype, 8) * 0.15)
-	tween(scale, 0.25, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-	task.wait(0.27)
+	task.wait(1.1 + math.min(hype, 8) * 0.08)
+	tween(scale, 0.18, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+	task.wait(0.2)
 	turn:Disconnect()
 	card:Destroy()
 end

@@ -347,7 +347,7 @@ local function finishWithServer()
 					instruction.TextColor3 = GREEN
 				end
 				notify(string.format("Fossil cleaned! Quality %d%%", quality), true)
-				task.delay(1.8, function()
+				task.delay(0.5, function()
 					CleaningController.close(false)
 				end)
 				return
@@ -449,7 +449,7 @@ local function scrub(from: Vector2, to: Vector2)
 	pressing = false
 	if instruction then instruction.Text = "Revealing the fossil..." end
 	shine()
-	task.delay(0.9, function()
+	task.delay(0.3, function()
 		if isOpen then finishWithServer() end
 	end)
 end

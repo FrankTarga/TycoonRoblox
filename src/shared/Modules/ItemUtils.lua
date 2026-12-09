@@ -212,10 +212,8 @@ end
 --- A find worth announcing to the whole server: size Titanic+, skin Diamond+ or
 --- rarity Legendary+ (VariantConfig.Announce*).
 function ItemUtils.isAnnounceWorthy(item: Types.ItemData): boolean
-	local rarity = RarityConfig.getRarity(item.Rarity)
 	return VariantConfig.getSize(item.SizeTier).Order >= VariantConfig.AnnounceMinSizeOrder
 		or VariantConfig.getSkin(item.SkinTier).Order >= VariantConfig.AnnounceMinSkinOrder
-		or (rarity ~= nil and rarity.Order >= VariantConfig.AnnounceMinRarityOrder)
 end
 
 --- How exciting a find is, 0 (plain) … ~10, for the reveal's suspense and effects.

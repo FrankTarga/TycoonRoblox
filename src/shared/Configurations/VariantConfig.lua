@@ -51,10 +51,9 @@ VariantConfig.DefaultSize = "Medium"
 VariantConfig.DefaultSkin = "Normal"
 
 -- Finds at or above these Orders are announced to the whole server (AnnounceService):
--- Titanic/Colossal, Diamond/Prismatic, Legendary/Mythic.
+-- size Titanic/Colossal or skin Prismatic. Rarity alone is never announced.
 VariantConfig.AnnounceMinSizeOrder = 5
-VariantConfig.AnnounceMinSkinOrder = 4
-VariantConfig.AnnounceMinRarityOrder = 5
+VariantConfig.AnnounceMinSkinOrder = 5
 
 VariantConfig.Sizes = {
 	Small    = { Name = "Small",    DisplayName = "Small",    Order = 1, Weight = 35, IncomeMultiplier = 1.0,  Scale = 0.85, CageScale = 0.85, CageFit = 0.35, Color = Color3.fromRGB(170, 170, 170) },
