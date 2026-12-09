@@ -429,6 +429,7 @@ local function buildWindow(parent: Instance): ScreenGui
 	rewardValue.Position = UDim2.fromOffset(8, 30)
 	rewardValue.Size = UDim2.new(1, -16, 0, 44)
 	rewardValue.TextXAlignment = Enum.TextXAlignment.Center
+	rewardValue.TextScaled = true -- money and XP on one line
 	detail.RewardValue = rewardValue
 
 	local status = Instance.new("TextLabel")
@@ -483,7 +484,7 @@ local function showDetail(dinoId: string?)
 	detail.Income.Text = if isFound
 		then string.format("Passive Income: %s (up to %s)", ItemUtils.formatIncomePerSecond(perSecond), ItemUtils.formatIncomePerSecond(perSecond * best))
 		else "Passive Income: ???"
-	detail.RewardValue.Text = "+$" .. DinosaurConfig.getDiscoveryReward(dinoId)
+	detail.RewardValue.Text = string.format("+$%d  ⭐%d XP", DinosaurConfig.getDiscoveryReward(dinoId), DinosaurConfig.getDiscoveryXP(dinoId))
 	detail.Status.Text = if isFound then "CLAIMED" else "LOCKED"
 	detail.Status.BackgroundColor3 = if isFound then RECEIVED else LOCKED
 end

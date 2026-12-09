@@ -98,6 +98,11 @@ EconomyConfig.DinosaurSellMultiplier = 20
 -- One-time reward the first time a species is placed in a cage:
 -- BaseIncome × this ($100 T-Rex, $180 Velociraptor, $300 Triceratops, $550 Spinosaurus).
 EconomyConfig.DiscoveryRewardMultiplier = 10
+-- ...and XP paid with it, by the species' rarity (×UpgradeConfig.scaleXP). A big
+-- one-time boost so new species pull the player through the early levels.
+EconomyConfig.DiscoveryXPByRarity = {
+	Common = 1000, Uncommon = 1500, Rare = 2500, Epic = 4000, Legendary = 6000, Mythic = 10000,
+} :: { [string]: number }
 
 ---------- Sell ----------
 -- Sell price = fossil Value × rarity ValueMultiplier × (1 + Quality% if cleaned) × this.

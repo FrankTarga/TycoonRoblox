@@ -214,6 +214,14 @@ function DinosaurConfig.getDiscoveryReward(dinosaurID: string): number
 	return math.floor(dino.BaseIncome * EconomyConfig.DiscoveryRewardMultiplier)
 end
 
+--- Dinosaur Index: XP paid once with the discovery reward (by rarity, before the XP upgrade).
+function DinosaurConfig.getDiscoveryXP(dinosaurID: string): number
+	local dino = DinosaurConfig.Dinosaurs[dinosaurID]
+	if not dino then return 0 end
+	local EconomyConfig = require(script.Parent.EconomyConfig)
+	return EconomyConfig.DiscoveryXPByRarity[dino.Rarity] or 0
+end
+
 --- Returns all dinosaurs of a given rarity.
 function DinosaurConfig.getDinosaursByRarity(rarity: string): { DinosaurInfo }
 	local result: { DinosaurInfo } = {}

@@ -136,18 +136,21 @@ function CageService.registerDiscovery(userId: number, dinosaurId: string): (boo
 	end
 
 	local reward = DinosaurConfig.getDiscoveryReward(dinosaurId)
+	local xp = UpgradeConfig.scaleXP(data, DinosaurConfig.getDiscoveryXP(dinosaurId))
 	data.DiscoveredDinosaurs[dinosaurId] = true
 	data.Money += reward
 
 	fireMoneyUpdate(userId, data)
+	-- fireXPUpdate scales by the XP upgrade itself: pass the unscaled amount
+	fireXPUpdate(userId, data, DinosaurConfig.getDiscoveryXP(dinosaurId))
 	fireIndexUpdate(userId, data, dinosaurId, reward)
 	local player = Players:GetPlayerByUserId(userId)
 	if player and QuestService then
 		local dino = DinosaurConfig.getDinosaur(dinosaurId)
 		QuestService.notice(player, "Discovery", "New Dinosaur Discovered!",
-			string.format("%s  +$%d", if dino then dino.Name else dinosaurId, reward))
+			string.format("%s  +$%d  ·  +%d XP", if dino then dino.Name else dinosaurId, reward, xp))
 	end
-	print(string.format("[CageService] Player %d discovered %s (+$%d).", userId, dinosaurId, reward))
+	print(string.format("[CageService] Player %d discovered %s (+$%d, +%d XP).", userId, dinosaurId, reward, xp))
 	return true, reward
 end
 
