@@ -20,7 +20,7 @@ local player = Players.LocalPlayer
 local RADIUS = 4.5          -- circle radius (studs); the two counters are 11 studs apart
 local FORWARD = 5.5         -- circle centre, studs in front of the counter
 local HEIGHT_TOLERANCE = 7  -- the player must be roughly on the circle's level
-local SEGMENTS = 36
+local SEGMENTS = 36         -- ring pieces
 local YELLOW = Color3.fromRGB(255, 225, 40)
 
 local PROMPTS: { [string]: string } = {
