@@ -252,8 +252,15 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 		return
 	end
 
-	-- 6. Validate cooldown
-	local effectiveCooldown = getEffectiveCooldown(zoneInfo, shovelInfo)
+	-- 6. Validate cooldown (faster during events and for a new player's first digs)
+	local EventService = require(script.Parent.EventService)
+	local onboarding = playerData.Onboarding
+	local newPlayer = onboarding and not onboarding.Done
+	local effectiveCooldown = getEffectiveCooldown(zoneInfo, shovelInfo) / EventService.getDigSpeed()
+	if newPlayer then
+		effectiveCooldown *= EconomyConfig.OnboardingDigCooldownFactor
+	end
+	effectiveCooldown = math.max(0.5, effectiveCooldown)
 	local lastDig = lastExcavationTimes[player.UserId] or 0
 	local elapsed = os.clock() - lastDig
 	if elapsed < effectiveCooldown then
@@ -284,10 +291,22 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 	end
 
 	-- Size and skin are rolled here only (server), with the same luck as the fossil
-	local luck = getLuck(zoneInfo, shovelInfo)
+	-- Events add luck (meteor shower) and boost special skins (prismatic weekend)
+	local luck = getLuck(zoneInfo, shovelInfo) + EventService.getLuckBonus()
+	local sizeTier = VariantConfig.rollSize(luck)
+	local skinTier = VariantConfig.rollSkin(luck, nil, EventService.getSkinBoost())
+	-- A new player's first fossil is at least Large and Silver: a great first reveal
+	if newPlayer and onboarding.Digs == 0 then
+		if VariantConfig.getSize(sizeTier).Order < VariantConfig.getSize("Large").Order then
+			sizeTier = "Large"
+		end
+		if VariantConfig.getSkin(skinTier).Order < VariantConfig.getSkin("Silver").Order then
+			skinTier = "Silver"
+		end
+	end
 	local fossilItem = ItemUtils.createFossilItem(chosenFossilId, {
-		SizeTier = VariantConfig.rollSize(luck),
-		SkinTier = VariantConfig.rollSkin(luck),
+		SizeTier = sizeTier,
+		SkinTier = skinTier,
 	})
 	if not fossilItem then
 		if excavationResultRemote then
@@ -314,6 +333,12 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 	-- 9. Award XP & update statistics
 	playerData.XP += EconomyConfig.XPPerExcavation
 	playerData.Statistics.TotalFossilsExcavated += 1
+	if newPlayer then
+		onboarding.Digs += 1
+		if onboarding.Digs >= EconomyConfig.OnboardingDigs then
+			onboarding.Done = true
+		end
+	end
 
 	if xpUpdatedRemote then
 		xpUpdatedRemote:FireClient(player, playerData.XP)

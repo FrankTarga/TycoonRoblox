@@ -125,8 +125,16 @@ function VariantConfig.getWeights(list: { any }, luck: number): { [string]: numb
 	return weights
 end
 
-local function roll(list: { any }, luck: number, rng: Random?): string
+local function roll(list: { any }, luck: number, rng: Random?, boost: number?): string
 	local weights = VariantConfig.getWeights(list, luck)
+	-- boost (events): every tier above the first weighs boost× more
+	if boost and boost ~= 1 then
+		for _, info in list do
+			if info.Order > 1 then
+				weights[info.Name] *= boost
+			end
+		end
+	end
 	local total = 0
 	for _, w in weights do
 		total += w
@@ -147,8 +155,9 @@ function VariantConfig.rollSize(luck: number, rng: Random?): string
 end
 
 --- Server only: rolls a skin tier name.
-function VariantConfig.rollSkin(luck: number, rng: Random?): string
-	return roll(VariantConfig.SkinOrder, luck, rng)
+--- boost (events such as the Prismatic Weekend): non-Normal skins weigh boost× more.
+function VariantConfig.rollSkin(luck: number, rng: Random?, boost: number?): string
+	return roll(VariantConfig.SkinOrder, luck, rng, boost)
 end
 
 --- Size × skin multiplier of an item (1.25 for an item without variants).

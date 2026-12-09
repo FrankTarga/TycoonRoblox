@@ -32,6 +32,14 @@ EconomyConfig.MaxFriendBonus       = 5
 -- Cages keep earning while the player is away, for at most this long (seconds).
 EconomyConfig.OfflineIncomeMaxSeconds = 2 * 3600
 
+---------- First minutes (new players) ----------
+-- The first OnboardingDigs digs have their cooldown × OnboardingDigCooldownFactor and the
+-- very first fossil is at least Large and Silver. A machine's first run ever (DNA
+-- extractor, incubator) takes × OnboardingMachineTimeFactor of its time.
+EconomyConfig.OnboardingDigs = 5
+EconomyConfig.OnboardingDigCooldownFactor = 0.5
+EconomyConfig.OnboardingMachineTimeFactor = 0.25
+
 ---------- XP Rewards ----------
 EconomyConfig.XPPerExcavation     = 10
 EconomyConfig.XPPerCleaning       = 5

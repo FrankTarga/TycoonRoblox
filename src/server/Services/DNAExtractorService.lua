@@ -262,6 +262,11 @@ function DNAExtractorService.insertItem(userId: number, machine: Instance?): (bo
 	local ownerData = DataService.getPlayerData(userId)
 	local upgrades = if ownerData then (ownerData :: any).MachineUpgrades else nil
 	processingTime = MachineConfig.getUpgradedTime(processingTime, if upgrades then upgrades[MACHINE_ID] else 0)
+	-- A new player's first run ever is much shorter (first minutes feel fast)
+	if ownerData and ownerData.Statistics.TotalDNAExtracted == 0 then
+		local EconomyConfig = require(game:GetService("ReplicatedStorage").Configurations.EconomyConfig)
+		processingTime = math.max(2, math.floor(processingTime * EconomyConfig.OnboardingMachineTimeFactor))
+	end
 
 	state.State = MachineConfig.States.Processing
 	state.InputItemUID = consumed.ItemUID
