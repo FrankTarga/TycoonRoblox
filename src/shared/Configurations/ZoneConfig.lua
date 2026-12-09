@@ -16,6 +16,7 @@ export type ZoneInfo = {
 	RarityMultipliers: { [string]: number }, -- Rarity name → weight multiplier
 	LuckMultiplier: number,
 	ExcavationCooldown: number,           -- Seconds between digs
+	XPMultiplier: number,                 -- × XP for digging, cleaning and extracting this zone's fossils
 	FossilWeights: { [string]: number }?, -- FossilID → base roll weight (replaces the rarity weight); each zone favours its new dinosaur
 	Description: string,
 }
@@ -38,6 +39,7 @@ ZoneConfig.Zones = {
 		},
 		LuckMultiplier = 1.0,
 		ExcavationCooldown = 5,
+		XPMultiplier = 1,
 		Description = "A basic excavation site for beginners. Simple fossils await.",
 	},
 	DESERT_CANYON = {
@@ -60,6 +62,7 @@ ZoneConfig.Zones = {
 		},
 		LuckMultiplier = 1.25,
 		ExcavationCooldown = 4,
+		XPMultiplier = 1.5,
 		Description = "An arid desert canyon where wind reveals ancient fossil deposits.",
 	},
 	FROZEN_TUNDRA = {
@@ -79,6 +82,7 @@ ZoneConfig.Zones = {
 		},
 		LuckMultiplier = 1.5,
 		ExcavationCooldown = 3.5,
+		XPMultiplier = 2,
 		Description = "A subzero glacial valley containing pristine permafrost specimens.",
 	},
 	VOLCANIC_RIDGE = {
@@ -98,6 +102,7 @@ ZoneConfig.Zones = {
 		},
 		LuckMultiplier = 2.0,
 		ExcavationCooldown = 3,
+		XPMultiplier = 3,
 		Description = "Magmatic thermal ridges yielding the most ferocious apex predators.",
 	},
 } :: { [string]: ZoneInfo }

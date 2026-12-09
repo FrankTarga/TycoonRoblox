@@ -93,7 +93,16 @@ function ItemUtils.createDNAItem(fossilItem: Types.ItemData): Types.ItemData?
 		ObtainedAt = os.time(),
 		SizeTier   = ItemUtils.getSizeTier(fossilItem),
 		SkinTier   = ItemUtils.getSkinTier(fossilItem),
+		ZoneID     = fossilItem.ZoneID,
 	}
+end
+
+--- XP bonus of the zone an item came from (ZoneConfig XPMultiplier; 1 when unknown).
+function ItemUtils.getZoneXPMultiplier(item: Types.ItemData?): number
+	local zoneId = item and item.ZoneID
+	if not zoneId then return 1 end
+	local zone = require(ReplicatedStorage.Configurations.ZoneConfig).getZone(zoneId) :: any
+	return if zone and zone.XPMultiplier then zone.XPMultiplier else 1
 end
 
 --- Creates a Dinosaur item from a DNA item.

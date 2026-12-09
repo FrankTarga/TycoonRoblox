@@ -1279,6 +1279,14 @@ Workspace/
 - **Shop zones** (ShopZoneController, client-only): a yellow ground circle (radius 4.5, 5.5 studs in front of the counter, front = away from the shop model's middle) at each ShopPrompt (Tool Shop) and SellPrompt (Fossil Buyer) counter. Entering the circle opens that window once (again only after leaving and re-entering); the prompts still work.
 - **Prompt look:** PromptUIController now only forces ProximityPromptStyle.Default on every prompt (Roblox's own UI with ObjectText + ActionText). The custom pill is gone.
 - **Discovery XP:** the first time a species goes into a cage (Index discovery) pays XP along with the money: `EconomyConfig.DiscoveryXPByRarity` Common 1000, Uncommon 1500, Rare 2500, Epic 4000, Legendary 6000, Mythic 10000 (× XP upgrade), via `DinosaurConfig.getDiscoveryXP` in `CageService.registerDiscovery`. The Index detail shows "+$X ⭐Y XP". Species discovered before this change do not pay it retroactively.
+- **Faster leveling pack (6 parts):**
+  1. Missions continue after the Desert (30 in all): Desert species, Golden Shovel, hatch 25/75, 5 Park Upgrade levels, all Desert species, levels 14/18/25, $50k earned, unlock Tundra/Volcanic, 4 Tundra/Volcanic species, complete Index. XP 3 000–15 000 each. Helpers in QuestConfig: discoveredIn(zone), totalDiscovered, parkUpgradeLevels.
+  2. Zone XP: `ZoneConfig.XPMultiplier` Beginner 1, Desert 1.5, Tundra 2, Volcanic 3 on dig/clean/extract XP. Fossils store `ZoneID` (DiggingService), DNA copies it; `ItemUtils.getZoneXPMultiplier(item)` (1 for old items).
+  3. Index milestones (CageService.registerDiscovery): every 5 species → 2 000 XP; the discovery that completes a zone's whole fossil pool → `IndexZoneCompleteXP` (3 000 / 5 000 / 8 000 / 12 000).
+  4. Curve exponent 2 → 1.8: level 8 ≈ 4 980, 18 ≈ 24 600, 25 ≈ 45 760 XP. syncLevel only raises levels.
+  5. Meteor Shower `XPMultiplier = 2`: `UpgradeConfig.scaleXP` also multiplies by `eventXPMultiplier()` (reads ReplicatedStorage "ActiveEvents"), so every XP source doubles while it runs.
+  6. Cage income collected gives 1 XP per $100 (`EconomyConfig.IncomePerXP`, `awardIncomeXP` in all four CageService collect paths; remainder kept per session).
+  - QuestController queues banners (level up, mission, discovery, milestone) instead of replacing them.
 - **Mission XP:** every QuestConfig mission has an XP reward (100 for the first … 2000 for Unlock the Desert Canyon), scaled by the XP park upgrade. QuestService adds it, runs syncLevel inside the loop (so "Reach level N" can chain), and fires XPUpdated / LevelUpdated. The mission card shows "💵 $X  ⭐ Y XP".
 - **Cleaning / reveal timing:** the cleaning window closes 0.3 s + 0.5 s after the last crust (was 0.9 + 1.8 s). The dig reveal card's suspense is 0.3–1.1 s and it stays ~1.1–1.7 s.
 

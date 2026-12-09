@@ -50,6 +50,7 @@ EconomyConfig.XPPerExtraction     = 30
 EconomyConfig.XPPerIncubation     = 40
 EconomyConfig.XPPerDinosaurPlaced = 15 -- repeatable (swap dinosaurs in and out), so kept low
 EconomyConfig.XPPerMerge          = 40 -- collecting a dinosaur from the Merge Station
+EconomyConfig.IncomePerXP         = 100 -- cage income collected: 1 XP per $100 (CageService)
 
 EconomyConfig.XPRarityMultiplier = {
 	Common = 1, Uncommon = 1.5, Rare = 2.5, Epic = 4, Legendary = 6, Mythic = 10,
@@ -67,10 +68,11 @@ end
 
 ---------- Leveling ----------
 -- Total XP to reach a level = BaseXPToLevel × (Level−1)^XPCurveExponent:
--- level 2 = 150, 5 = 2 400, 8 = 7 350 (Desert, ≈45 min), 18 = 43 350 (Tundra, ≈3.5 h),
--- 25 = 86 400 (Volcanic, ≈6.5 h of play).
+-- level 2 = 150, 5 ≈ 1 820, 8 ≈ 4 980 (Desert), 18 ≈ 24 590 (Tundra), 25 ≈ 45 780 (Volcanic).
+-- Softened from exponent 2 (8 = 7 350, 18 = 43 350, 25 = 86 400): players stayed too long
+-- in each area. syncLevel never lowers a level, so old saves only move up.
 EconomyConfig.BaseXPToLevel    = 150
-EconomyConfig.XPCurveExponent  = 2
+EconomyConfig.XPCurveExponent  = 1.8
 EconomyConfig.MaxLevel         = 100
 EconomyConfig.LevelUpRewardPerLevel = 50 -- Reaching level N pays N × this ($100 at level 2)
 
@@ -102,6 +104,14 @@ EconomyConfig.DiscoveryRewardMultiplier = 10
 -- one-time boost so new species pull the player through the early levels.
 EconomyConfig.DiscoveryXPByRarity = {
 	Common = 1000, Uncommon = 1500, Rare = 2500, Epic = 4000, Legendary = 6000, Mythic = 10000,
+} :: { [string]: number }
+-- Index milestones (CageService.registerDiscovery), both × the XP upgrade:
+--   every IndexMilestoneEvery species discovered → IndexMilestoneXP
+--   every species a zone can drop discovered     → IndexZoneCompleteXP[ZoneID]
+EconomyConfig.IndexMilestoneEvery = 5
+EconomyConfig.IndexMilestoneXP = 2000
+EconomyConfig.IndexZoneCompleteXP = {
+	BEGINNER_SITE = 3000, DESERT_CANYON = 5000, FROZEN_TUNDRA = 8000, VOLCANIC_RIDGE = 12000,
 } :: { [string]: number }
 
 ---------- Sell ----------

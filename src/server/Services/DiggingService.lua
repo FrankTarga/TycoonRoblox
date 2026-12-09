@@ -332,6 +332,9 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 		SizeTier = sizeTier,
 		SkinTier = skinTier,
 	})
+	if fossilItem then
+		fossilItem.ZoneID = zoneInfo.ZoneID -- zone XP bonus for cleaning / extracting it later
+	end
 	if not fossilItem then
 		if excavationResultRemote then
 			excavationResultRemote:FireClient(player, {
@@ -360,8 +363,8 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 	end
 
 	-- 9. Award XP & update statistics
-	-- more XP for rarer and bigger fossils
-	local xpGained = UpgradeConfig.scaleXP(playerData, EconomyConfig.getExcavationXP(fossilItem))
+	-- more XP for rarer and bigger fossils, and in later zones (ZoneConfig XPMultiplier)
+	local xpGained = UpgradeConfig.scaleXP(playerData, EconomyConfig.getExcavationXP(fossilItem) * ItemUtils.getZoneXPMultiplier(fossilItem))
 	playerData.XP += xpGained
 	playerData.Statistics.TotalFossilsExcavated += 1
 	if newPlayer then

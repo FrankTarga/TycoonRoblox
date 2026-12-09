@@ -114,6 +114,20 @@ local function fireMoneyUpdate(userId: number, data: Types.PlayerData)
 	end
 end
 
+-- dollars collected that have not made a whole XP yet (per session)
+local incomeXPRemainder: { [number]: number } = {}
+
+--- Cage income collected also gives XP: 1 per EconomyConfig.IncomePerXP dollars.
+local function awardIncomeXP(userId: number, data: Types.PlayerData, amount: number)
+	if amount <= 0 then return end
+	local dollars = (incomeXPRemainder[userId] or 0) + amount
+	local xp = math.floor(dollars / EconomyConfig.IncomePerXP)
+	incomeXPRemainder[userId] = dollars - xp * EconomyConfig.IncomePerXP
+	if xp > 0 then
+		fireXPUpdate(userId, data, xp)
+	end
+end
+
 local function fireIndexUpdate(userId: number, data: Types.PlayerData, newDinosaurId: string?, reward: number?)
 	local player = Players:GetPlayerByUserId(userId)
 	if player and indexUpdatedRemote then
@@ -151,6 +165,37 @@ function CageService.registerDiscovery(userId: number, dinosaurId: string): (boo
 			string.format("%s  +$%d  ·  +%d XP", if dino then dino.Name else dinosaurId, reward, xp))
 	end
 	print(string.format("[CageService] Player %d discovered %s (+$%d, +%d XP).", userId, dinosaurId, reward, xp))
+
+	-- Index milestones: every N species, and a zone whose whole pool is now discovered
+	local found = 0
+	for _ in data.DiscoveredDinosaurs do found += 1 end
+	if found % EconomyConfig.IndexMilestoneEvery == 0 then
+		fireXPUpdate(userId, data, EconomyConfig.IndexMilestoneXP)
+		if player and QuestService then
+			QuestService.notice(player, "Discovery", string.format("%d species discovered!", found),
+				string.format("Index milestone  ·  +%d XP", UpgradeConfig.scaleXP(data, EconomyConfig.IndexMilestoneXP)))
+		end
+	end
+	local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
+	local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
+	for zoneId, zone in ZoneConfig.Zones do
+		local bonus = EconomyConfig.IndexZoneCompleteXP[zoneId]
+		local inZone, complete = false, true
+		for _, fossilId in zone.AvailableFossils do
+			local fossil = FossilConfig.Fossils[fossilId]
+			local id = fossil and fossil.DinosaurID
+			if id == dinosaurId then inZone = true end
+			if id and not data.DiscoveredDinosaurs[id] then complete = false end
+		end
+		-- only when this discovery is the one that completes it (so it pays once)
+		if bonus and inZone and complete then
+			fireXPUpdate(userId, data, bonus)
+			if player and QuestService then
+				QuestService.notice(player, "Discovery", zone.Name .. " complete!",
+					string.format("Every species found  ·  +%d XP", UpgradeConfig.scaleXP(data, bonus)))
+			end
+		end
+	end
 	return true, reward
 end
 
@@ -645,6 +690,7 @@ function CageService.collectIncome(userId: number, cageId: string, cageInstance:
 	pending = withFriendBonus(userId, pending)
 	data.Money += pending
 	data.Statistics.TotalMoneyEarned += pending
+	awardIncomeXP(userId, data, pending)
 
 	-- Restart the clock, keeping the unpaid fraction of a dollar
 	settleCollected(userId, cageId, cage)
@@ -691,6 +737,7 @@ function CageService.collectAllIncome(userId: number): number
 		total = withFriendBonus(userId, total)
 		data.Money += total
 		data.Statistics.TotalMoneyEarned += total
+		awardIncomeXP(userId, data, total)
 		fireMoneyUpdate(userId, data)
 		print(string.format("[CageService] Player %d collected $%d from all cages.", userId, total))
 	end
@@ -720,6 +767,7 @@ function CageService.retrieveDinosaur(userId: number, cageId: string, cageInstan
 			pending = withFriendBonus(userId, pending)
 			data.Money += pending
 			data.Statistics.TotalMoneyEarned += pending
+			awardIncomeXP(userId, data, pending)
 			fireMoneyUpdate(userId, data)
 		end
 	end
@@ -793,6 +841,7 @@ local function payPending(userId: number, data: Types.PlayerData, cageId: string
 		pending = withFriendBonus(userId, pending)
 		data.Money += pending
 		data.Statistics.TotalMoneyEarned += pending
+		awardIncomeXP(userId, data, pending)
 	end
 	return pending
 end
@@ -1364,6 +1413,7 @@ function CageService.init()
 	Players.PlayerRemoving:Connect(function(player)
 		clearPlayerVisuals(player.UserId)
 		lastPadTouch[player.UserId] = nil
+		incomeXPRemainder[player.UserId] = nil
 	end)
 
 	-- Collect pads: one per plot, plus a board refreshed every second.

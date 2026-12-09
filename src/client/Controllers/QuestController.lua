@@ -111,7 +111,28 @@ local function updateCard(payload: any)
 	TweenService:Create(fill, TweenInfo.new(0.3), { Size = UDim2.fromScale(math.clamp(current / target, 0, 1), 1) }):Play()
 end
 
-local function showBanner(titleText: string, subText: string, color: Color3)
+-- Banners arrive together (level up + mission + discovery + milestone): show them in turn.
+local bannerQueue: { { string | Color3 } } = {}
+local bannerBusy = false
+local showBanner: (string, string, Color3, number) -> ()
+
+local function queueBanner(titleText: string, subText: string, color: Color3)
+	table.insert(bannerQueue, { titleText, subText, color })
+	if bannerBusy then return end
+	bannerBusy = true
+	task.spawn(function()
+		while #bannerQueue > 0 do
+			local entry = table.remove(bannerQueue, 1) :: any
+			-- shorter when more are waiting
+			local hold = if #bannerQueue > 0 then 2 else 3
+			showBanner(entry[1], entry[2], entry[3], hold)
+			task.wait(hold + 0.4)
+		end
+		bannerBusy = false
+	end)
+end
+
+function showBanner(titleText: string, subText: string, color: Color3, hold: number)
 	local holder = bannerHolder
 	if not holder then return end
 	for _, old in holder:GetChildren() do
@@ -163,7 +184,7 @@ local function showBanner(titleText: string, subText: string, color: Color3)
 	TweenService:Create(frame, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Size = UDim2.fromScale(1, 1),
 	}):Play()
-	task.delay(3, function()
+	task.delay(hold, function()
 		if not frame.Parent then return end
 		-- shrink away (strokes and the colour band go with it)
 		local out = TweenService:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
@@ -176,16 +197,17 @@ local function showBanner(titleText: string, subText: string, color: Color3)
 	end)
 end
 
+--- Server notices: big ones go to the banner queue, the rest to a HUD toast.
 local function onNotice(notice: any)
 	if typeof(notice) ~= "table" then return end
 	local kind, title, text = notice.Kind, tostring(notice.Title or ""), tostring(notice.Text or "")
 	if kind == "LevelUp" then
-		showBanner(title, text, UIKit.Colors.Gold)
+		queueBanner(title, text, UIKit.Colors.Gold)
 	elseif kind == "Quest" then
-		showBanner(title, text, UIKit.Colors.Money)
+		queueBanner(title, text, UIKit.Colors.Money)
 	elseif kind == "Discovery" then
-		-- Dinosaur Index: a species was placed in a cage for the first time
-		showBanner(title, text, Color3.fromRGB(80, 170, 255))
+		-- Dinosaur Index: a species was placed in a cage for the first time, or a milestone
+		queueBanner(title, text, Color3.fromRGB(80, 170, 255))
 	elseif HUDController then
 		local message = if text ~= "" then title .. " — " .. text else title
 		HUDController.notify(message, if kind == "Error" then UIKit.Colors.Danger else UIKit.Colors.Money)

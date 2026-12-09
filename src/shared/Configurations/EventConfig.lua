@@ -5,7 +5,7 @@
 
 	  PRISMATIC_WEEKEND — Saturday and Sunday (UTC): special skins (Silver … Prismatic)
 	                      are twice as likely when digging.
-	  METEOR_SHOWER     — every hour from minute 30 to 40 (UTC): +1 dig luck (bigger
+	  METEOR_SHOWER     — every hour from minute 30 to 40 (UTC): 2× XP, +1 dig luck (bigger
 	                      sizes and better skins) and digging 50% faster; meteors fall
 	                      over the dig sites.
 
@@ -24,6 +24,7 @@ export type EventInfo = {
 	SkinBoost: number?,
 	LuckBonus: number?,
 	DigSpeed: number?,
+	XPMultiplier: number?, -- × all XP gained while active (UpgradeConfig.scaleXP)
 }
 
 EventConfig.Events = {
@@ -38,11 +39,12 @@ EventConfig.Events = {
 	METEOR_SHOWER = {
 		ID = "METEOR_SHOWER",
 		Name = "Meteor Shower",
-		Description = "+1 luck and 50% faster digging",
+		Description = "2× XP, +1 luck and 50% faster digging",
 		Icon = "☄️",
 		Color = Color3.fromRGB(255, 140, 50),
 		LuckBonus = 1,
 		DigSpeed = 1.5,
+		XPMultiplier = 2,
 	},
 } :: { [string]: EventInfo }
 

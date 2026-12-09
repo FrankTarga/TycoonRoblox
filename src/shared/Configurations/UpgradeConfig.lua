@@ -125,9 +125,29 @@ function UpgradeConfig.xpMultiplier(level: number): number
 	return 1 + UpgradeConfig.XPPerLevel * level
 end
 
---- XP actually gained from `amount` with the player's Explorer Training.
+--- × XP from the timed events running now (EventConfig XPMultiplier, e.g. Meteor Shower 2×).
+--- Read from ReplicatedStorage's "ActiveEvents" attribute, set by EventService.
+function UpgradeConfig.eventXPMultiplier(): number
+	local raw = game:GetService("ReplicatedStorage"):GetAttribute("ActiveEvents")
+	if typeof(raw) ~= "string" or raw == "" then return 1 end
+	local ok, active = pcall(function()
+		return game:GetService("HttpService"):JSONDecode(raw)
+	end)
+	if not ok or typeof(active) ~= "table" then return 1 end
+	local EventConfig = require(script.Parent.EventConfig)
+	local multiplier = 1
+	for id in active do
+		local info: any = EventConfig.Events[id]
+		if info and info.XPMultiplier then
+			multiplier *= info.XPMultiplier
+		end
+	end
+	return multiplier
+end
+
+--- XP actually gained from `amount`: the player's XP upgrade and any XP event.
 function UpgradeConfig.scaleXP(data: any, amount: number): number
-	return math.floor(amount * UpgradeConfig.xpMultiplier(UpgradeConfig.getLevel(data, "XP")) + 0.5)
+	return math.floor(amount * UpgradeConfig.xpMultiplier(UpgradeConfig.getLevel(data, "XP")) * UpgradeConfig.eventXPMultiplier() + 0.5)
 end
 
 --- Short text of an upgrade's effect at `level` (for the console window).

@@ -195,7 +195,8 @@ local function completeCleaning(userId: number, item: Types.ItemData): Types.Ite
 	item.IsCleaned = true
 	item.Quality = qualityRoll
 
-	data.XP += require(ReplicatedStorage.Configurations.UpgradeConfig).scaleXP(data, EconomyConfig.XPPerCleaning)
+	data.XP += require(ReplicatedStorage.Configurations.UpgradeConfig).scaleXP(data,
+		EconomyConfig.XPPerCleaning * require(ReplicatedStorage.Modules.ItemUtils).getZoneXPMultiplier(item))
 	if data.Statistics then
 		data.Statistics.TotalFossilsCleaned = (data.Statistics.TotalFossilsCleaned or 0) + 1
 	end

@@ -112,8 +112,9 @@ local function fireStateUpdate(userId: number)
 	})
 end
 
-local function fireXPUpdate(userId: number, data: Types.PlayerData)
-	data.XP += require(ReplicatedStorage.Configurations.UpgradeConfig).scaleXP(data, EconomyConfig.XPPerExtraction)
+local function fireXPUpdate(userId: number, data: Types.PlayerData, item: Types.ItemData?)
+	data.XP += require(ReplicatedStorage.Configurations.UpgradeConfig).scaleXP(data,
+		EconomyConfig.XPPerExtraction * require(ReplicatedStorage.Modules.ItemUtils).getZoneXPMultiplier(item))
 	data.Statistics.TotalDNAExtracted += 1
 	-- level first: also when the player is not in the server
 	local leveled = EconomyConfig.syncLevel(data)
@@ -315,7 +316,7 @@ function DNAExtractorService.collectDNA(userId: number, machine: Instance?): (bo
 	-- Award XP
 	local data = DataService.getPlayerData(userId)
 	if data then
-		fireXPUpdate(userId, data)
+		fireXPUpdate(userId, data, dnaItem)
 	end
 
 	-- Reset machine to Idle

@@ -21,6 +21,7 @@ export type ItemData = {
 	ObtainedAt: number,    -- os.time() timestamp
 	SizeTier: string?,     -- VariantConfig.Sizes key (nil in old saves = "Medium")
 	SkinTier: string?,     -- VariantConfig.Skins key (nil in old saves = "Normal")
+	ZoneID: string?,       -- zone the fossil was dug in (kept on its DNA); sets the zone XP bonus
 }
 
 ----------------------------------------------------------------------
