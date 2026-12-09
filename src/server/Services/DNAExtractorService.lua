@@ -115,6 +115,8 @@ end
 local function fireXPUpdate(userId: number, data: Types.PlayerData)
 	data.XP += EconomyConfig.XPPerExtraction
 	data.Statistics.TotalDNAExtracted += 1
+	-- level first: also when the player is not in the server
+	local leveled = EconomyConfig.syncLevel(data)
 
 	local player = Players:GetPlayerByUserId(userId)
 	if not player then return end
@@ -122,17 +124,11 @@ local function fireXPUpdate(userId: number, data: Types.PlayerData)
 	if xpUpdatedRemote then
 		xpUpdatedRemote:FireClient(player, data.XP)
 	end
-
-	local nextLevel = data.Level + 1
-	if nextLevel <= EconomyConfig.MaxLevel then
-		local xpNeeded = EconomyConfig.getXPForLevel(nextLevel)
-		if data.XP >= xpNeeded then
-			data.Level = nextLevel
-			if levelUpdatedRemote then
-				levelUpdatedRemote:FireClient(player, data.Level)
-			end
-			print(string.format("[DNAExtractorService] Player %d leveled up to Level %d!", userId, nextLevel))
+	if leveled then
+		if levelUpdatedRemote then
+			levelUpdatedRemote:FireClient(player, data.Level)
 		end
+		print(string.format("[DNAExtractorService] Player %d leveled up to Level %d!", userId, data.Level))
 	end
 end
 

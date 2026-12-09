@@ -173,6 +173,8 @@ local function updateHUD()
 		moneyLabel.Text = shortMoney(currentMoney)
 	end
 
+	-- the level the XP reaches, even if a LevelUpdated is late or missed
+	currentLevel = math.max(currentLevel, EconomyConfig.getLevelForXP(currentXP))
 	local nextLevel = currentLevel + 1
 	local neededXP = EconomyConfig.getXPForLevel(nextLevel)
 	local prevLevelXP = EconomyConfig.getXPForLevel(currentLevel)

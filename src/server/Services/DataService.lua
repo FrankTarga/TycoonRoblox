@@ -26,6 +26,7 @@ local RunService = game:GetService("RunService")
 local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
+local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 
 local DataService = {}
 
@@ -132,6 +133,9 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 	raw.Money = if typeof(raw.Money) == "number" then raw.Money else default.Money
 	raw.Level = if typeof(raw.Level) == "number" then raw.Level else default.Level
 	raw.XP    = if typeof(raw.XP) == "number" then raw.XP else default.XP
+	-- Saves where the level fell behind the XP (it used to rise one level per award,
+	-- and not at all for XP earned while offline) get the level their XP reaches.
+	EconomyConfig.syncLevel(raw)
 
 	-- Inventory
 	if typeof(raw.Inventory) ~= "table" then

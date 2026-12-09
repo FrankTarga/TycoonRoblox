@@ -395,9 +395,7 @@ local function awardXP(userId: number, data: Types.PlayerData)
 	if player and xpUpdatedRemote then
 		xpUpdatedRemote:FireClient(player, data.XP)
 	end
-	local nextLevel = data.Level + 1
-	if nextLevel <= EconomyConfig.MaxLevel and data.XP >= EconomyConfig.getXPForLevel(nextLevel) then
-		data.Level = nextLevel
+	if EconomyConfig.syncLevel(data) then
 		if player and levelUpdatedRemote then
 			levelUpdatedRemote:FireClient(player, data.Level)
 		end

@@ -207,16 +207,11 @@ local function completeCleaning(userId: number, item: Types.ItemData): Types.Ite
 		end
 
 		-- Level up check
-		local nextLevel = data.Level + 1
-		if nextLevel <= EconomyConfig.MaxLevel then
-			local xpNeeded = EconomyConfig.getXPForLevel(nextLevel)
-			if data.XP >= xpNeeded then
-				data.Level = nextLevel
-				if levelUpdatedRemote then
-					levelUpdatedRemote:FireClient(player, data.Level)
-				end
-				print(string.format("[CleaningService] Player %s leveled up to Level %d!", player.Name, nextLevel))
+		if EconomyConfig.syncLevel(data) then
+			if levelUpdatedRemote then
+				levelUpdatedRemote:FireClient(player, data.Level)
 			end
+			print(string.format("[CleaningService] Player %s leveled up to Level %d!", player.Name, data.Level))
 		end
 
 		-- Refresh the inventory (client list and the item's hotbar Tool: now the clean

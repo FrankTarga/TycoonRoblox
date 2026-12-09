@@ -95,6 +95,27 @@ function EconomyConfig.getXPForLevel(level: number): number
 	)
 end
 
+--- The level a total of `xp` reaches (1 … MaxLevel). The single source of truth for
+--- the level: servers level players up to it and the HUD shows it.
+function EconomyConfig.getLevelForXP(xp: number): number
+	local level = 1
+	while level < EconomyConfig.MaxLevel and xp >= EconomyConfig.getXPForLevel(level + 1) do
+		level += 1
+	end
+	return level
+end
+
+--- Brings `data.Level` up to what its XP reaches (never lowers it: players who levelled
+--- on the older, faster curve keep their level). Returns true if it went up.
+function EconomyConfig.syncLevel(data: any): boolean
+	local level = EconomyConfig.getLevelForXP(data.XP or 0)
+	if level > (data.Level or 1) then
+		data.Level = level
+		return true
+	end
+	return false
+end
+
 --- Price of the next extra cage slot, given how many were already bought.
 function EconomyConfig.getCageSlotCost(extraSlotsOwned: number): number
 	return math.floor(EconomyConfig.CageSlotBaseCost * (EconomyConfig.CageSlotCostGrowth ^ extraSlotsOwned))

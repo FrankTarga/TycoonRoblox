@@ -369,16 +369,11 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 	end
 
 	-- Check for level up
-	local nextLevel = playerData.Level + 1
-	if nextLevel <= EconomyConfig.MaxLevel then
-		local xpNeeded = EconomyConfig.getXPForLevel(nextLevel)
-		if playerData.XP >= xpNeeded then
-			playerData.Level = nextLevel
-			if levelUpdatedRemote then
-				levelUpdatedRemote:FireClient(player, playerData.Level)
-			end
-			print(string.format("[DiggingService] Player %s leveled up to Level %d!", player.Name, nextLevel))
+	if EconomyConfig.syncLevel(playerData) then
+		if levelUpdatedRemote then
+			levelUpdatedRemote:FireClient(player, playerData.Level)
 		end
+		print(string.format("[DiggingService] Player %s leveled up to Level %d!", player.Name, playerData.Level))
 	end
 
 	-- 10. Notify client of success
