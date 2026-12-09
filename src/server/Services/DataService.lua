@@ -225,6 +225,31 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 		raw.DiscoveredDinosaurs = clean
 	end
 
+	-- Daily reward streak
+	if typeof(raw.Daily) ~= "table" then
+		raw.Daily = default.Daily
+	else
+		raw.Daily.LastClaimDay = if typeof(raw.Daily.LastClaimDay) == "number" then raw.Daily.LastClaimDay else 0
+		raw.Daily.Streak = if typeof(raw.Daily.Streak) == "number" then raw.Daily.Streak else 0
+	end
+	-- Last save time (0 = never)
+	if typeof(raw.LastSeen) ~= "number" then
+		raw.LastSeen = default.LastSeen
+	end
+	-- Promo codes already redeemed: CODE → true
+	if typeof(raw.RedeemedCodes) ~= "table" then
+		raw.RedeemedCodes = default.RedeemedCodes
+	end
+	-- First-minutes boosts used (Onboarding.Digs = boosted digs done)
+	if typeof(raw.Onboarding) ~= "table" then
+		-- Profiles from before onboarding existed are not new players
+		raw.Onboarding = { Done = (raw.Statistics and (raw.Statistics.TotalFossilsExcavated or 0) > 0) or false, Digs = 0 }
+	else
+		raw.Onboarding.Done = raw.Onboarding.Done == true
+		raw.Onboarding.Digs = if typeof(raw.Onboarding.Digs) == "number" then raw.Onboarding.Digs else 0
+	end
+	-- Trade history (most recent last) is not stored; nothing to migrate.
+
 	-- Statistics
 	if typeof(raw.Statistics) ~= "table" then
 		raw.Statistics = default.Statistics
@@ -420,6 +445,9 @@ function DataService.savePlayerData(userId: number, releaseSession: boolean?): b
 
 	local store = getStore()
 	if not store then return false end
+
+	-- When the player was last seen (the welcome-back message on the next join)
+	data.LastSeen = os.time()
 
 	savingInProgress[userId] = true
 

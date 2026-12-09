@@ -52,6 +52,7 @@ Remotes.Events = {
 	IndexUpdated         = "IndexUpdated",          -- Server -> Client (Dinosaur Index: { [DinosaurID] = true }, NewDinosaurID?, Reward?)
 	MergeStateUpdated    = "MergeStateUpdated",     -- Server -> Client (the player's own Merge Station state, see MergeService)
 	RareAnnouncement     = "RareAnnouncement",      -- Server -> All clients (a rare find: AnnounceService)
+	WelcomeBack          = "WelcomeBack",           -- Server -> Client ({ Away, Pending }: RewardService)
 
 	-- Player Data
 	PlayerDataLoaded = "PlayerDataLoaded",          -- Server → Client (initial sync)
@@ -83,6 +84,11 @@ Remotes.Functions = {
 	GetMergeState = "GetMergeState",
 	StartMerge    = "StartMerge",    -- ({ ItemUID, ItemUID, ItemUID }, "Size" | "Skin" | "Auto"), within 20 studs
 	CollectMerge  = "CollectMerge",  -- within 20 studs
+
+	-- Rewards (RewardService)
+	GetDaily   = "GetDaily",    -- → { CanClaim, Day, Streak, NextIn, Rewards }
+	ClaimDaily = "ClaimDaily",  -- → { Success, Message, Money, Daily }
+	RedeemCode = "RedeemCode",  -- (code) → { Success, Message, Money, Daily }
 }
 
 return Remotes

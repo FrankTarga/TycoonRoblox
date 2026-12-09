@@ -93,6 +93,10 @@ export type PlayerData = {
 	MachineUpgrades: { [string]: number },         -- MachineID → speed upgrade level (0 = none)
 	QuestIndex: number,                            -- Current mission (index into QuestConfig.Quests)
 	DiscoveredDinosaurs: { [string]: boolean },    -- Dinosaur Index: DinosaurID → true once first placed in a cage (reward paid)
+	Daily: { LastClaimDay: number, Streak: number }, -- daily reward: UTC day index of the last claim, days in a row
+	LastSeen: number,                              -- os.time() of the last save (0 = never)
+	RedeemedCodes: { [string]: boolean },          -- promo codes already used
+	Onboarding: { Done: boolean, Digs: number },   -- first-minutes boosts (new players only)
 	Statistics: PlayerStatistics,
 }
 
@@ -121,6 +125,10 @@ function Types.getDefaultPlayerData(): PlayerData
 		MachineUpgrades = { DNA_EXTRACTOR = 0, INCUBATOR = 0 },
 		QuestIndex = 1,
 		DiscoveredDinosaurs = {},
+		Daily = { LastClaimDay = 0, Streak = 0 },
+		LastSeen = 0,
+		RedeemedCodes = {},
+		Onboarding = { Done = false, Digs = 0 },
 		Statistics = {
 			TotalFossilsExcavated = 0,
 			TotalFossilsCleaned = 0,

@@ -127,6 +127,7 @@ local PrismaticSkinController = require(Controllers:WaitForChild("PrismaticSkinC
 local MergeController = require(Controllers:WaitForChild("MergeController"))
 local RevealController = require(Controllers:WaitForChild("RevealController"))
 local FriendController = require(Controllers:WaitForChild("FriendController"))
+local RewardsController = require(Controllers:WaitForChild("RewardsController"))
 
 PromptUIController.init()
 PlotController.init()
@@ -151,6 +152,7 @@ PrismaticSkinController.init()
 MergeController.init()
 RevealController.init()
 FriendController.init()
+RewardsController.init()
 
 -- Controllers to be hooked in future phases:
 -- local UIController = require(Controllers.UIController)

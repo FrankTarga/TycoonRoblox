@@ -80,6 +80,7 @@ local UnlockService        = require(Services.UnlockService)
 local MergeService         = require(Services.MergeService)
 local AnnounceService      = require(Services.AnnounceService)
 local FriendService        = require(Services.FriendService)
+local RewardService        = require(Services.RewardService)
 
 DataService.init()
 InventoryService.init()
@@ -99,6 +100,7 @@ UnlockService.init()
 MergeService.init()
 AnnounceService.init()
 FriendService.init()
+RewardService.init()
 
 print("[Server] Services initialized.")
 

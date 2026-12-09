@@ -28,6 +28,10 @@ EconomyConfig.GlobalIncomeMultiplier = 2
 EconomyConfig.FriendBonusPerFriend = 0.10
 EconomyConfig.MaxFriendBonus       = 5
 
+---------- Offline ----------
+-- Cages keep earning while the player is away, for at most this long (seconds).
+EconomyConfig.OfflineIncomeMaxSeconds = 2 * 3600
+
 ---------- XP Rewards ----------
 EconomyConfig.XPPerExcavation     = 10
 EconomyConfig.XPPerCleaning       = 5
