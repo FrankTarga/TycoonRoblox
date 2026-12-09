@@ -2,9 +2,10 @@
 --[[
 	MapBuild.Zones — moves the 4 excavation spots to the new layout and dresses each zone.
 
-	The spots stay direct children of Workspace.DigZones with their ZoneID, tag, DigPit and
-	prompt; they are only moved (PivotTo). Zones.buildMounds() adds 5–8 DirtMound_* models
-	inside each spot (extra dig spots, same prompt as the DigPit). All dressing goes to Workspace.Map.Zones, never
+	The spots stay direct children of Workspace.DigZones with their ZoneID, tag and sign;
+	they are only moved (PivotTo). The old square DigPit and its border were removed
+	(Zones.clearPits); digging happens only on the 5–8 DirtMound_* models that
+	Zones.buildMounds() scatters inside each spot. All dressing goes to Workspace.Map.Zones, never
 	into DigZones (every DigZones child is treated as a dig spot). TravelService places the
 	PlotPortal and the arrival point relative to BeginnerExcavationSpot, so they follow it.
 	Edit-time only; see Kit.lua for how to run it.
@@ -334,11 +335,11 @@ local function frozen(folder)
 end
 
 -------------------------------------------------------------------------
--- Dirt mounds: extra dig spots scattered around each zone's DigPit
+-- Dirt mounds: the dig spots, scattered over each zone
 -------------------------------------------------------------------------
 -- Each mound is a Model "DirtMound_<n>" inside the spot model (a DigZones child), so
 -- DiggingService.getZoneIdOf finds the spot's ZoneID and the shared dig rules apply.
--- Its "Mound" part (the PrimaryPart) holds a clone of the DigPit's ExcavatePrompt.
+-- Its "Mound" part (the PrimaryPart) holds the ExcavatePrompt.
 
 local MOUND_STYLES = {
 	BEGINNER_SITE = {
@@ -368,31 +369,31 @@ local MOUND_STYLES = {
 	},
 }
 
--- Ring around each spot's centre where mounds may go, and how many to place.
+-- Ring around each spot's centre where mounds may go, and how many slots to place.
+-- Slots are the possible mound places: MoundService shows only 4 at a time per zone
+-- and moves a dug mound to another slot, so more slots = more varied places.
 local MOUND_LAYOUT = {
 	-- Avoid: offsets from the spot kept clear of things built at runtime, which the
 	-- overlap test cannot see: TravelService's "My Plot" pad (−14, 0) and the arrival point (0, −7).
-	BeginnerExcavationSpot = { MinR = 8, MaxR = 21, Count = 7, Seed = 101,
+	BeginnerExcavationSpot = { Title = "Beginner Excavation Site", MinR = 2, MaxR = 21, Count = 12, Seed = 101,
 		Avoid = { { Vector2.new(-14, 0), 7.5 }, { Vector2.new(0, -7), 4.5 } } },
-	DesertCanyonSpot = { MinR = 9, MaxR = 25, Count = 7, Seed = 202 },
-	VolcanicRidgeSpot = { MinR = 9, MaxR = 25, Count = 7, Seed = 404 },
-	FrozenTundraSpot = { MinR = 9, MaxR = 26, Count = 7, Seed = 303 },
+	DesertCanyonSpot = { Title = "Desert Canyon Site", MinR = 2, MaxR = 25, Count = 12, Seed = 202 },
+	VolcanicRidgeSpot = { Title = "Volcanic Ridge Site", MinR = 2, MaxR = 25, Count = 12, Seed = 404 },
+	FrozenTundraSpot = { Title = "Frozen Tundra Site", MinR = 2, MaxR = 26, Count = 12, Seed = 303 },
 }
 local MOUND_SPACING = 7.5 -- between two mounds
 local MOUND_CLEARANCE = Vector3.new(7, 6, 7) -- box that must be free of props
+-- Children of a spot that survive clearPits (the zone's name/level sign).
+local KEEP_IN_SPOT = { SignBoard = true, SignPost = true }
 
-local function moundPrompt(spot: Instance): ProximityPrompt
-	local pit = spot:FindFirstChild("DigPit")
-	local template = pit and pit:FindFirstChild("ExcavatePrompt")
-	if template and template:IsA("ProximityPrompt") then
-		return template:Clone() -- same key, text, hold time and distance as the pit
-	end
+local function moundPrompt(title: string): ProximityPrompt
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "ExcavatePrompt"
 	prompt.ActionText = "Excavate Fossil"
-	prompt.ObjectText = "Fossil Dig Spot"
+	prompt.ObjectText = title
 	prompt.HoldDuration = 1
 	prompt.MaxActivationDistance = 10
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.RequiresLineOfSight = false
 	return prompt
 end
@@ -435,7 +436,7 @@ local function lump(parent, name: string, size: Vector3, cf: CFrame, color: Colo
 end
 
 --- One mound standing on the ground at `pos` (y = ground height).
-local function dirtMound(spot: Instance, index: number, pos: Vector3, style, rng: Random): Model
+local function dirtMound(spot: Instance, index: number, pos: Vector3, style, rng: Random, title: string): Model
 	local m = Instance.new("Model")
 	m.Name = "DirtMound_" .. index
 	m:SetAttribute("DigMound", true)
@@ -468,7 +469,7 @@ local function dirtMound(spot: Instance, index: number, pos: Vector3, style, rng
 	end
 
 	dust(mound, style.Dust)
-	moundPrompt(spot).Parent = mound
+	moundPrompt(title).Parent = mound
 	m.PrimaryPart = mound
 	m.Parent = spot
 	return m
@@ -479,6 +480,26 @@ local function groundAt(x: number, z: number): RaycastResult?
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	return workspace:Raycast(Vector3.new(x, 60, z), Vector3.new(0, -120, 0), params)
+end
+
+--- Removes each spot's old square DigPit and its border/props, keeping the sign and
+--- the mounds. The spot's pivot stays where the pit was (WorldPivot), so everything
+--- placed relative to it (mounds, barrier, TravelService pads) does not move.
+function Zones.clearPits()
+	local digZones = workspace:FindFirstChild("DigZones")
+	assert(digZones, "Workspace.DigZones is missing")
+	for _, spot in digZones:GetChildren() do
+		if not spot:IsA("Model") then continue end
+		local pivot = spot:GetPivot()
+		spot.PrimaryPart = nil
+		spot.WorldPivot = pivot
+		for _, child in spot:GetChildren() do
+			if not KEEP_IN_SPOT[child.Name] and not child.Name:match("^DirtMound_") then
+				child:Destroy()
+			end
+		end
+	end
+	print("[MapBuild] Old dig pits removed.")
 end
 
 --- (Re)builds the DirtMound_* models of every spot in Workspace.DigZones.
@@ -532,12 +553,22 @@ function Zones.buildMounds()
 			if ok then
 				local pos = Vector3.new(x, hit.Position.Y, z)
 				table.insert(placed, pos)
-				dirtMound(spot, #placed, pos, style, rng)
+				dirtMound(spot, #placed, pos, style, rng, layout.Title)
 			end
 		end
-		if #placed < 5 then
-			warn(string.format("[MapBuild] Only %d mounds fit in %s", #placed, name))
+		if #placed < 6 then
+			warn(string.format("[MapBuild] Only %d mound slots fit in %s", #placed, name))
 		end
+		-- Radius of the whole dig area (every slot and the sign), for the locked-zone
+		-- barrier: at runtime only some slots are in the zone (MoundService).
+		local reach = 4
+		for _, p in spot:GetDescendants() do
+			if p:IsA("BasePart") then
+				local flat = Vector3.new(p.Position.X - center.X, 0, p.Position.Z - center.Z)
+				reach = math.max(reach, flat.Magnitude + math.max(p.Size.X, p.Size.Z) / 2)
+			end
+		end
+		spot:SetAttribute("AreaRadius", math.ceil(reach * 10) / 10)
 	end
 	print("[MapBuild] Dirt mounds built.")
 end
@@ -568,6 +599,7 @@ function Zones.build()
 	frozen(Kit.fresh(zones, "FrozenTundra"))
 	task.wait()
 	-- 3. Dirt mounds last, so they avoid the dressing placed above
+	Zones.clearPits()
 	Zones.buildMounds()
 	print("[MapBuild] Zones built.")
 end

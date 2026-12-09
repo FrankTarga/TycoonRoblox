@@ -85,10 +85,12 @@ local LeaderboardService   = require(Services.LeaderboardService)
 local EventService         = require(Services.EventService)
 local VisitService         = require(Services.VisitService)
 local TradeService         = require(Services.TradeService)
+local MoundService         = require(Services.MoundService)
 
 DataService.init()
 InventoryService.init()
 PlotService.init()
+MoundService.init() -- before DiggingService: pick the active dirt mounds
 DiggingService.init()
 CarryingService.init()
 BackpackService.init()

@@ -293,8 +293,9 @@ end
 -- console from the player's Money / Level / UnlockedZones attributes.
 -------------------------------------------------------------------------
 
-local BARRIER_SEGMENTS = 28
+local BARRIER_SEGMENTS = 64 -- the ring now encloses the whole zone (radius ≈ 30)
 local BARRIER_HEIGHT = 9
+local BARRIER_MARGIN = 3 -- studs between the outermost mound/sign and the ring
 local ZONE_COLORS: { [string]: Color3 } = {
 	DESERT_CANYON = Color3.fromRGB(255, 170, 70),
 	FROZEN_TUNDRA = Color3.fromRGB(120, 210, 255),
@@ -348,38 +349,33 @@ local function pressUnlock(player: Player, console: Instance)
 end
 
 local function buildBarrier(folder: Instance, spot: Instance, zone: ZoneConfig.ZoneInfo, campCenter: Vector3)
-	local center: CFrame, size: Vector3
-	if spot:IsA("Model") then
-		-- Size the ring from the dig pit area only: the DirtMound_* models scattered
-		-- around the zone would blow it up to the whole zone. (Mound prompts in a locked
-		-- zone are disabled on the client, and the server refuses those digs anyway.)
-		local minV, maxV = Vector3.one * math.huge, -Vector3.one * math.huge
-		for _, child in spot:GetChildren() do
-			if child:GetAttribute("DigMound") then continue end
-			local parts = if child:IsA("BasePart") then { child } else child:GetDescendants()
-			for _, p in parts do
-				if p:IsA("BasePart") then
-					local half = p.Size / 2
-					for _, corner in { Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1),
-						Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1) } do
-						local w = p.CFrame:PointToWorldSpace(half * corner)
-						minV, maxV = minV:Min(w), maxV:Max(w)
-					end
-				end
+	-- The ring is centred on the spot's pivot and encloses the whole dig area: every
+	-- dirt mound slot and the sign. MapBuild stores that radius in AreaRadius, since at
+	-- runtime most slots wait in ServerStorage (MoundService); else measure the spot.
+	local pivot = spot:GetPivot().Position
+	local floorY = pivot.Y - 0.4
+	local c = Vector3.new(pivot.X, floorY, pivot.Z)
+	local reach = spot:GetAttribute("AreaRadius")
+	if typeof(reach) ~= "number" then
+		reach = 4
+		for _, p in (if spot:IsA("BasePart") then { spot } else spot:GetDescendants()) do
+			if p:IsA("BasePart") then
+				local flat = (p.Position - c) * Vector3.new(1, 0, 1)
+				reach = math.max(reach, flat.Magnitude + math.max(p.Size.X, p.Size.Z) / 2)
 			end
 		end
-		if minV.X == math.huge then
-			center, size = spot:GetBoundingBox()
-		else
-			center, size = CFrame.new((minV + maxV) / 2), maxV - minV
-		end
-	else
-		center, size = (spot :: BasePart).CFrame, (spot :: BasePart).Size
 	end
-	local floorY = spot:GetPivot().Position.Y - 0.4
-	local c = Vector3.new(center.Position.X, floorY, center.Position.Z)
-	local radius = math.max(size.X, size.Z) * 0.72 + 3
+	local radius = reach + BARRIER_MARGIN
 	local color = ZONE_COLORS[zone.ZoneID] or Color3.fromRGB(255, 200, 80)
+
+	-- Panels follow the terrain (zones are not flat), sinking a little into it.
+	local groundParams = RaycastParams.new()
+	groundParams.FilterType = Enum.RaycastFilterType.Include
+	groundParams.FilterDescendantsInstances = { workspace.Terrain }
+	local function groundY(x: number, z: number): number
+		local hit = workspace:Raycast(Vector3.new(x, floorY + 40, z), Vector3.new(0, -80, 0), groundParams)
+		return if hit then hit.Position.Y - 0.6 else floorY
+	end
 
 	local model = Instance.new("Model")
 	model.Name = zone.ZoneID .. "Barrier"
@@ -392,11 +388,13 @@ local function buildBarrier(folder: Instance, spot: Instance, zone: ZoneConfig.Z
 	local segWidth = 2 * math.pi * radius / BARRIER_SEGMENTS + 0.15
 	for i = 1, BARRIER_SEGMENTS do
 		local a = (i - 0.5) / BARRIER_SEGMENTS * math.pi * 2
-		local pos = c + Vector3.new(math.cos(a) * radius, BARRIER_HEIGHT / 2, math.sin(a) * radius)
+		local x, z = c.X + math.cos(a) * radius, c.Z + math.sin(a) * radius
+		local y = groundY(x, z)
+		local pos = Vector3.new(x, y + BARRIER_HEIGHT / 2, z)
 		local panel = newPart(wall, "Panel", Vector3.new(segWidth, BARRIER_HEIGHT, 0.4), CFrame.lookAt(pos, Vector3.new(c.X, pos.Y, c.Z)), color, Enum.Material.ForceField)
 		panel.Transparency = 0.2
 		if i % 4 == 0 then
-			local post = newPart(wall, "Post", Vector3.new(0.8, BARRIER_HEIGHT + 0.6, 0.8), CFrame.new(c + Vector3.new(math.cos(a) * radius, (BARRIER_HEIGHT + 0.6) / 2, math.sin(a) * radius)), CONSOLE_COLOR, Enum.Material.Metal)
+			local post = newPart(wall, "Post", Vector3.new(0.8, BARRIER_HEIGHT + 0.6, 0.8), CFrame.new(x, y + (BARRIER_HEIGHT + 0.6) / 2, z), CONSOLE_COLOR, Enum.Material.Metal)
 			newPart(wall, "PostLight", Vector3.new(1, 0.4, 1), post.CFrame * CFrame.new(0, (BARRIER_HEIGHT + 0.6) / 2 + 0.2, 0), color, Enum.Material.Neon)
 		end
 	end
@@ -405,6 +403,7 @@ local function buildBarrier(folder: Instance, spot: Instance, zone: ZoneConfig.Z
 	local toCamp = (campCenter - c) * Vector3.new(1, 0, 1)
 	local front = if toCamp.Magnitude > 1 then toCamp.Unit else Vector3.new(0, 0, -1)
 	local spotPos = c + front * (radius + 2.2)
+	spotPos = Vector3.new(spotPos.X, groundY(spotPos.X, spotPos.Z) + 0.6, spotPos.Z)
 	local base = CFrame.lookAt(spotPos, spotPos + front)
 
 	local console = Instance.new("Model")

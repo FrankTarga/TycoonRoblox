@@ -130,8 +130,8 @@ local function rollFossil(zoneInfo: ZoneConfig.ZoneInfo, shovelInfo: EquipmentCo
 	return candidates[#candidates].fossilId
 end
 
---- The ZoneID of a dig spot. The client sends the part holding the prompt (e.g. a
---- spot model's DigPit), while the attribute sits on the spot model, so look upwards.
+--- The ZoneID of a dig spot. The client sends the part holding the prompt (a dirt
+--- mound's "Mound" part), while the attribute sits on the spot model, so look upwards.
 function DiggingService.getZoneIdOf(inst: Instance): string?
 	local node: Instance? = inst
 	while node and node ~= workspace do
@@ -153,7 +153,7 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 
 	-- 1. Validate spot existence and location
 	-- Only a real dig spot: something in Workspace.DigZones that holds the dig prompt
-	-- (a spot's DigPit or one of its DirtMound_* mounds), never any other part.
+	-- (one of a spot's DirtMound_* mounds), never any other part.
 	local digZones = workspace:FindFirstChild("DigZones")
 	if typeof(spot) ~= "Instance" or not digZones or not spot:IsDescendantOf(digZones)
 		or not spot:FindFirstChild("ExcavatePrompt") then
@@ -161,6 +161,19 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 			excavationResultRemote:FireClient(player, {
 				Success = false,
 				Reason = "Invalid excavation spot.",
+			})
+		end
+		return
+	end
+
+	-- A mound someone just dug is gone (it vanishes a moment later)
+	local MoundService = require(script.Parent.MoundService)
+	local onMound = spot.Parent ~= nil and spot.Parent:GetAttribute("DigMound") == true
+	if onMound and not MoundService.getAvailableMound(spot) then
+		if excavationResultRemote then
+			excavationResultRemote:FireClient(player, {
+				Success = false,
+				Reason = "This spot was already dug.",
 			})
 		end
 		return
@@ -334,6 +347,11 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 		return
 	end
 
+	-- The dug mound vanishes and a new one appears elsewhere in the zone
+	if onMound then
+		MoundService.consume(spot)
+	end
+
 	-- 9. Award XP & update statistics
 	playerData.XP += EconomyConfig.XPPerExcavation
 	playerData.Statistics.TotalFossilsExcavated += 1
@@ -383,6 +401,10 @@ end
 
 --- Attaches an interaction ProximityPrompt to an excavation spot if not present.
 function DiggingService.attachPromptToSpot(spot: Instance)
+	-- Spots built from dirt mounds already carry their prompts (one per mound).
+	for _, d in spot:GetDescendants() do
+		if d:IsA("ProximityPrompt") and d.Name == "ExcavatePrompt" then return end
+	end
 	local parentPart: BasePart? = nil
 	if spot:IsA("BasePart") then
 		parentPart = spot

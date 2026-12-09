@@ -118,23 +118,19 @@ local function puff(mound: Model)
 	task.delay(1.5, function() burst:Destroy() end)
 end
 
-local function sinkMound(mound: Model, restoreAfter: number)
+--- The dug mound sinks into the ground with a puff of dirt; the server removes it
+--- (MoundService) about a second later and a new one appears elsewhere in the zone.
+local function sinkMound(mound: Model)
 	if sunk[mound] then return end
 	sunk[mound] = true
 	puff(mound)
-	local originals: { [BasePart]: CFrame } = {}
-	local down = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local down = TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	for _, p in mound:GetDescendants() do
 		if p:IsA("BasePart") then
-			originals[p] = p.CFrame
-			TweenService:Create(p, down, { CFrame = p.CFrame - Vector3.new(0, 0.7, 0) }):Play()
+			TweenService:Create(p, down, { CFrame = p.CFrame - Vector3.new(0, 2.2, 0) }):Play()
 		end
 	end
-	task.delay(math.max(1, restoreAfter), function()
-		local up = TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		for p, cf in originals do
-			if p.Parent then TweenService:Create(p, up, { CFrame = cf }):Play() end
-		end
+	mound.AncestryChanged:Once(function()
 		sunk[mound] = nil
 	end)
 end
@@ -147,8 +143,9 @@ local function refreshMoundPrompts()
 	for _, spot in zones:GetChildren() do
 		local open = table.find(unlocked, tostring(spot:GetAttribute("ZoneID"))) ~= nil
 		for _, d in spot:GetDescendants() do
-			if d:IsA("ProximityPrompt") and moundOf(d.Parent) then
-				d.Enabled = open
+			local mound = if d:IsA("ProximityPrompt") then moundOf(d.Parent) else nil
+			if mound then
+				(d :: ProximityPrompt).Enabled = open and not mound:GetAttribute("Dug")
 			end
 		end
 	end
@@ -228,7 +225,7 @@ local function onExcavationResult(result: ExcavationResultPayload)
 
 		local mound = moundOf(lastSpot)
 		if mound then
-			sinkMound(mound, result.Cooldown or 3)
+			sinkMound(mound)
 		end
 
 		showExcavationFeedback(

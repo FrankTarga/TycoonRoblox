@@ -52,13 +52,11 @@ return function(TravelService: any)
 			expect(arrival).toBeTruthy()
 			local arrivalPos = (arrival :: CFrame).Position
 
-			local spot = (workspace:FindFirstChild("DigZones") :: Instance):FindFirstChild("BeginnerExcavationSpot") :: Instance
-			local prompt = spot:FindFirstChildWhichIsA("ProximityPrompt", true) :: ProximityPrompt
-			expect(prompt).toBeTruthy()
-			local promptPart = prompt.Parent :: BasePart
-			-- Root part settles about 1 stud below the arrival point.
-			local rootPos = arrivalPos - Vector3.new(0, 1, 0)
-			expect((rootPos - promptPart.Position).Magnitude < prompt.MaxActivationDistance).toBe(true)
+			-- Inside the Beginner dig area (its mounds move around, see MoundService).
+			local spot = (workspace:FindFirstChild("DigZones") :: Instance):FindFirstChild("BeginnerExcavationSpot") :: Model
+			local area = spot:GetAttribute("AreaRadius")
+			expect(typeof(area)).toBe("number")
+			expect(flatDistance(arrivalPos, spot:GetPivot().Position) < area).toBe(true)
 
 			local portal = (workspace:FindFirstChild("TravelPads") :: Instance):FindFirstChild("PlotPortal") :: BasePart
 			expect(flatDistance(arrivalPos, portal.Position) > portal.Size.Y / 2 + 3).toBe(true)

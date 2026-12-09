@@ -1,17 +1,19 @@
 --!strict
 --[[
 	Mounds.spec
-	Tests for the dirt mounds scattered around each dig zone (MapBuild/Zones.buildMounds).
+	Tests for the dirt mounds of the dig zones (MapBuild/Zones.buildMounds + MoundService).
 
 	Verifies that:
-	  1. Every spot in Workspace.DigZones keeps its DigPit and has 5–8 DirtMound_* models.
-	  2. Each mound's prompt is a copy of the DigPit's (same name, key, hold time and reach),
+	  1. No zone keeps the old DigPit; each has at least 6 mound slots (active + pooled).
+	  2. At most 4 mounds are active (in Workspace.DigZones) per zone.
+	  3. Each mound has the standard dig prompt (name, key, hold time and reach),
 	     so ExcavationController / PromptUIController handle it with no extra code.
-	  3. DiggingService resolves a mound to its spot's ZoneID (same drops and rules).
-	  4. Mounds never block the player (no collision).
+	  4. DiggingService resolves a mound to its spot's ZoneID (same drops and rules).
+	  5. Mounds never block the player (no collision).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local TestFramework = require(ReplicatedStorage.Tests.TestFramework)
 
@@ -21,55 +23,76 @@ local expect   = TestFramework.expect
 
 local SPOTS = { "BeginnerExcavationSpot", "DesertCanyonSpot", "FrozenTundraSpot", "VolcanicRidgeSpot" }
 
-local function moundsOf(spot: Instance): { Model }
+local function moundsIn(container: Instance?): { Model }
 	local list = {}
-	for _, child in spot:GetChildren() do
-		if child:IsA("Model") and child.Name:match("^DirtMound_") then
+	if not container then return list end
+	for _, child in container:GetChildren() do
+		if child:IsA("Model") and child:GetAttribute("DigMound") == true then
 			table.insert(list, child)
 		end
 	end
 	return list
 end
 
-return function(DiggingService: any)
+local function pooled(spotName: string): { Model }
+	local root = ServerStorage:FindFirstChild("MoundPool")
+	return moundsIn(if root then root:FindFirstChild(spotName) else nil)
+end
+
+--- Every slot of a zone, active or pooled.
+local function allSlots(spot: Instance): { Model }
+	local list = moundsIn(spot)
+	for _, m in pooled(spot.Name) do
+		table.insert(list, m)
+	end
+	return list
+end
+
+return function(DiggingService: any, MoundService: any)
+	MoundService.init() -- no-op if Main already ran it
 
 	describe("Dig zones - Dirt mounds", function()
-		it("should keep the DigPit and add 5 to 8 mounds in every zone", function()
+		it("should have no old dig pit and at least 6 mound slots in every zone", function()
 			local zones = workspace:FindFirstChild("DigZones") :: Instance
 			expect(zones).toBeTruthy()
 			for _, name in SPOTS do
 				local spot = zones:FindFirstChild(name) :: Instance
 				expect(spot).toBeTruthy()
-				expect(spot:FindFirstChild("DigPit")).toBeTruthy()
-				local count = #moundsOf(spot)
-				expect(count >= 5 and count <= 8).toBe(true)
+				expect(spot:FindFirstChild("DigPit")).toBeNil()
+				expect(#allSlots(spot) >= 6).toBe(true)
 			end
 		end)
 
-		it("should give every mound the same dig prompt as the DigPit", function()
+		it("should keep at most 4 active mounds per zone", function()
 			local zones = workspace:FindFirstChild("DigZones") :: Instance
 			for _, name in SPOTS do
-				local spot = zones:FindFirstChild(name) :: Instance
-				local pitPrompt = (spot:FindFirstChild("DigPit") :: Instance):FindFirstChild("ExcavatePrompt") :: ProximityPrompt
-				for _, mound in moundsOf(spot) do
+				local active = #moundsIn(zones:FindFirstChild(name))
+				expect(active >= 1 and active <= MoundService.ACTIVE_PER_ZONE).toBe(true)
+			end
+		end)
+
+		it("should give every mound the standard dig prompt", function()
+			local zones = workspace:FindFirstChild("DigZones") :: Instance
+			for _, name in SPOTS do
+				for _, mound in allSlots(zones:FindFirstChild(name) :: Instance) do
 					local main = mound.PrimaryPart
 					expect(main).toBeTruthy()
 					local prompt = (main :: BasePart):FindFirstChild("ExcavatePrompt") :: ProximityPrompt?
 					expect(prompt).toBeTruthy()
 					local p = prompt :: ProximityPrompt
-					expect(p.KeyboardKeyCode).toBe(pitPrompt.KeyboardKeyCode)
-					expect(p.HoldDuration).toBe(pitPrompt.HoldDuration)
-					expect(p.MaxActivationDistance).toBe(pitPrompt.MaxActivationDistance)
-					expect(p.ActionText).toBe(pitPrompt.ActionText)
+					expect(p.KeyboardKeyCode).toBe(Enum.KeyCode.E)
+					expect(p.HoldDuration).toBe(1)
+					expect(p.MaxActivationDistance).toBe(10)
+					expect(p.ActionText).toBe("Excavate Fossil")
 				end
 			end
 		end)
 
-		it("should resolve each mound to its zone's ZoneID", function()
+		it("should resolve each active mound to its zone's ZoneID", function()
 			local zones = workspace:FindFirstChild("DigZones") :: Instance
 			for _, name in SPOTS do
 				local spot = zones:FindFirstChild(name) :: Instance
-				for _, mound in moundsOf(spot) do
+				for _, mound in moundsIn(spot) do
 					expect(DiggingService.getZoneIdOf(mound.PrimaryPart)).toBe(spot:GetAttribute("ZoneID"))
 				end
 			end
@@ -78,7 +101,7 @@ return function(DiggingService: any)
 		it("should not let mounds block players", function()
 			local zones = workspace:FindFirstChild("DigZones") :: Instance
 			for _, name in SPOTS do
-				for _, mound in moundsOf(zones:FindFirstChild(name) :: Instance) do
+				for _, mound in allSlots(zones:FindFirstChild(name) :: Instance) do
 					for _, d in mound:GetDescendants() do
 						if d:IsA("BasePart") then
 							expect(d.CanCollide).toBe(false)
