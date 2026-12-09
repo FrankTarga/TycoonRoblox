@@ -482,6 +482,56 @@ local function groundAt(x: number, z: number): RaycastResult?
 	return workspace:Raycast(Vector3.new(x, 60, z), Vector3.new(0, -120, 0), params)
 end
 
+-- Zone name and level painted on each spot's wooden SignBoard (both faces), instead
+-- of a floating BillboardGui that covered the screen.
+local SIGN_TEXT = {
+	BEGINNER_SITE = { "BEGINNER SITE", "LV 1" },
+	DESERT_CANYON = { "DESERT CANYON", "LV 2" },
+	FROZEN_TUNDRA = { "FROZEN TUNDRA", "LV 5" },
+	VOLCANIC_RIDGE = { "VOLCANIC RIDGE", "LV 10" },
+}
+
+function Zones.paintSigns()
+	local digZones = workspace:FindFirstChild("DigZones")
+	assert(digZones, "Workspace.DigZones is missing")
+	for _, spot in digZones:GetChildren() do
+		local board = spot:FindFirstChild("SignBoard")
+		local text = SIGN_TEXT[spot:GetAttribute("ZoneID")]
+		if not (board and board:IsA("BasePart") and text) then continue end
+		for _, old in board:GetChildren() do
+			if old:IsA("BillboardGui") or old:IsA("SurfaceGui") then old:Destroy() end
+		end
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			local gui = Instance.new("SurfaceGui")
+			gui.Name = "ZoneSign" .. face.Name
+			gui.Face = face
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 50
+			gui.LightInfluence = 0.6
+			gui.MaxDistance = 120
+			gui.Parent = board
+			local function label(t: string, y: number, h: number, color: Color3)
+				local l = Instance.new("TextLabel")
+				l.BackgroundTransparency = 1
+				l.Position = UDim2.fromScale(0.05, y)
+				l.Size = UDim2.fromScale(0.9, h)
+				l.Font = Enum.Font.FredokaOne
+				l.TextScaled = true
+				l.TextColor3 = color
+				l.Text = t
+				local s = Instance.new("UIStroke")
+				s.Color = Color3.fromRGB(60, 38, 20)
+				s.Thickness = 2
+				s.Parent = l
+				l.Parent = gui
+			end
+			label(text[1], 0.1, 0.48, Color3.fromRGB(255, 244, 220))
+			label(text[2], 0.6, 0.32, Color3.fromRGB(255, 205, 90))
+		end
+	end
+	print("[MapBuild] Zone signs painted.")
+end
+
 --- Removes each spot's old square DigPit and its border/props, keeping the sign and
 --- the mounds. The spot's pivot stays where the pit was (WorldPivot), so everything
 --- placed relative to it (mounds, barrier, TravelService pads) does not move.
@@ -601,6 +651,7 @@ function Zones.build()
 	-- 3. Dirt mounds last, so they avoid the dressing placed above
 	Zones.clearPits()
 	Zones.buildMounds()
+	Zones.paintSigns()
 	print("[MapBuild] Zones built.")
 end
 

@@ -35,48 +35,48 @@ local function build()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Mission line (top centre): small gold "MISSÃO 1/15", the mission in big
-	-- outlined text, and a chunky progress bar with the count and the reward.
+	-- Mission line (top centre): small gold "MISSION 1/15", the mission in compact
+	-- outlined text, and a slim progress bar with the count and the reward.
 	local frame = Instance.new("Frame")
 	frame.Name = "MissionCard"
 	frame.AnchorPoint = Vector2.new(0.5, 0)
-	frame.Position = UDim2.new(0.5, 0, 0, 8)
-	frame.Size = UDim2.fromOffset(720, 118)
+	frame.Position = UDim2.new(0.5, 0, 0, 6)
+	frame.Size = UDim2.fromOffset(460, 70)
 	frame.BackgroundTransparency = 1
 	frame.Visible = false
 	frame.Parent = gui
 
-	local h = UIKit.label(frame, "MISSION", 18, UIKit.Colors.Gold, UIKit.Theme.Font)
+	local h = UIKit.label(frame, "MISSION", 13, UIKit.Colors.Gold, UIKit.Theme.Font)
 	h.TextXAlignment = Enum.TextXAlignment.Center
 	h.Position = UDim2.fromOffset(0, 0)
-	h.Size = UDim2.new(1, 0, 0, 22)
+	h.Size = UDim2.new(1, 0, 0, 16)
 
-	local t = UIKit.label(frame, "", 38, UIKit.Colors.Text, UIKit.Theme.Font)
+	local t = UIKit.label(frame, "", 22, UIKit.Colors.Text, UIKit.Theme.Font)
 	t.TextXAlignment = Enum.TextXAlignment.Center
-	t.Position = UDim2.fromOffset(0, 22)
-	t.Size = UDim2.new(1, 0, 0, 46)
+	t.Position = UDim2.fromOffset(0, 16)
+	t.Size = UDim2.new(1, 0, 0, 28)
 	local tStroke = t:FindFirstChildOfClass("UIStroke")
-	if tStroke then tStroke.Thickness = 3.5 end
+	if tStroke then tStroke.Thickness = 2.5 end
 
 	local track = Instance.new("Frame")
 	track.AnchorPoint = Vector2.new(0.5, 0)
-	track.Position = UDim2.new(0.5, 0, 0, 76)
-	track.Size = UDim2.fromOffset(300, 24)
+	track.Position = UDim2.new(0.5, 0, 0, 48)
+	track.Size = UDim2.fromOffset(200, 18)
 	track.BackgroundColor3 = Color3.fromRGB(30, 36, 60)
 	track.BorderSizePixel = 0
 	track.Parent = frame
-	UIKit.corner(track, 12)
-	UIKit.stroke(track, UIKit.Theme.Outline, 3)
+	UIKit.corner(track, 9)
+	UIKit.stroke(track, UIKit.Theme.Outline, 2)
 
 	local f = Instance.new("Frame")
 	f.Size = UDim2.fromScale(0, 1)
 	f.BackgroundColor3 = UIKit.Colors.Gold
 	f.BorderSizePixel = 0
 	f.Parent = track
-	UIKit.corner(f, 12)
+	UIKit.corner(f, 9)
 	UIKit.gradient(f, 0.3)
 
-	local p = UIKit.label(track, "", 16, UIKit.Colors.Text, UIKit.Theme.Font)
+	local p = UIKit.label(track, "", 12, UIKit.Colors.Text, UIKit.Theme.Font)
 	p.TextXAlignment = Enum.TextXAlignment.Center
 	p.Size = UDim2.fromScale(1, 1)
 	p.ZIndex = 2
@@ -85,7 +85,7 @@ local function build()
 	local holder = Instance.new("Frame")
 	holder.Name = "Banners"
 	holder.AnchorPoint = Vector2.new(0.5, 0)
-	holder.Position = UDim2.new(0.5, 0, 0, 214)
+	holder.Position = UDim2.new(0.5, 0, 0, 150)
 	holder.Size = UDim2.fromOffset(480, 100)
 	holder.BackgroundTransparency = 1
 	holder.Parent = gui
