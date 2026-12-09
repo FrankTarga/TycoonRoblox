@@ -250,6 +250,36 @@ return function()
 	end)
 
 	-- =========================================================
+	-- SUITE 5b: earlier areas fade out in higher ones
+	-- =========================================================
+	describe("Expansion - Earlier areas fade out", function()
+		-- each area's own fossils (where the species first appears)
+		local home = {
+			TREX_TOOTH = 1, STEGOSAURUS_PLATE = 1, PARASAUROLOPHUS_CREST = 1, DILOPHOSAURUS_CREST = 1, PACHYCEPHALOSAURUS_DOME = 1,
+			RAPTOR_CLAW = 2, ANKYLOSAURUS_CLUB = 2, PROTOCERATOPS_FRILL = 2, OVIRAPTOR_BEAK = 2, CARNOTAURUS_HORN = 2,
+			TRICERATOPS_HORN = 3, PTERANODON_CREST = 3, PACHYRHINOSAURUS_BOSS = 3, TROODON_SKULL = 3, NANUQSAURUS_FANG = 3,
+		}
+		local order = { "BEGINNER_SITE", "DESERT_CANYON", "FROZEN_TUNDRA", "VOLCANIC_RIDGE" }
+
+		it("should drop only the previous area's fossils, at most 6% of the weight, and nothing older", function()
+			for index, zoneId in order do
+				local zone = ZoneConfig.getZone(zoneId) :: any
+				local total, older = 0, 0
+				for _, fossilId in zone.AvailableFossils do
+					local w = zone.FossilWeights[fossilId] or 0
+					total += w
+					local from = home[fossilId] or index
+					if from < index then
+						expect(from).toBe(index - 1) -- never two or more areas back
+						older += w
+					end
+				end
+				expect(older / total <= 0.06).toBe(true)
+			end
+		end)
+	end)
+
+	-- =========================================================
 	-- SUITE 6: Volcanic Ridge species
 	-- =========================================================
 	describe("Expansion - Volcanic Ridge species", function()
