@@ -10,14 +10,27 @@
 
 	Pads are built at runtime (like the default Tool Shop). Each player has a short
 	cooldown so arriving never bounces them straight back.
+
+	Teleport menu (side button "Teleport", TeleportController): RemoteFunction
+	TeleportTo("PLOT" | ZoneID) → { Success, Message }. Zones only if the player has
+	unlocked them (PlayerData.UnlockedZones); they arrive inside the zone's fence, on
+	the side facing the hub.
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+
+local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
 
 local TravelService = {}
 
 local PlotService = nil
+local DataService = nil
+
+local MENU_COOLDOWN = 2
+local ZONE_ARRIVAL_INSET = 8 -- studs from the zone's centre, towards the hub
+local lastMenuTeleport: { [number]: number } = {}
 
 local DIG_PORTAL_NAME = "DigPortal"
 local PLOT_PORTAL_NAME = "PlotPortal"
@@ -142,6 +155,108 @@ function TravelService.sendToPlot(player: Player): boolean
 	return PlotService.teleportToOwnPlot(player)
 end
 
+--- The dig spot (Workspace.DigZones child) of a zone.
+local function getZoneSpot(zoneId: string): PVInstance?
+	local zones = workspace:FindFirstChild("DigZones")
+	if not zones then return nil end
+	for _, spot in zones:GetChildren() do
+		if spot:GetAttribute("ZoneID") == zoneId and spot:IsA("PVInstance") then
+			return spot
+		end
+	end
+	return nil
+end
+
+--- Where the teleport menu drops a player in a zone: inside its fence, a few studs
+--- from the centre towards the hub, standing on the ground, facing the centre.
+function TravelService.getZoneArrival(zoneId: string): CFrame?
+	if zoneId == "BEGINNER_SITE" then
+		local beginner = TravelService.getDigArrival()
+		if beginner then return beginner end
+	end
+	local spot = getZoneSpot(zoneId)
+	if not spot then return nil end
+	local centre = spot:GetPivot().Position
+	local flat = Vector3.new(centre.X, 0, centre.Z)
+	local toHub = if flat.Magnitude > 1 then -flat.Unit else Vector3.new(0, 0, -1)
+	local radius = spot:GetAttribute("AreaRadius")
+	local inset = if typeof(radius) == "number" then math.min(ZONE_ARRIVAL_INSET, radius * 0.5) else ZONE_ARRIVAL_INSET
+	-- ground height: terrain only (a sign post or mound must not lift the arrival)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	-- solid parts (sign, rocks) to keep out of: try a few spots around the hub side
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	local characters = {}
+	for _, p in Players:GetPlayers() do
+		if p.Character then table.insert(characters, p.Character) end
+	end
+	overlap.FilterDescendantsInstances = characters
+	local first: CFrame? = nil
+	for _, degrees in { 0, 35, -35, 70, -70, 110, -110, 180 } do
+		local dir = CFrame.Angles(0, math.rad(degrees), 0):VectorToWorldSpace(toHub)
+		local point = flat + dir * inset
+		local hit = workspace:Raycast(point + Vector3.new(0, 200, 0), Vector3.new(0, -400, 0), params)
+		local y = if hit then hit.Position.Y else centre.Y
+		local at = Vector3.new(point.X, y + 4, point.Z)
+		local cf = CFrame.lookAt(at, Vector3.new(centre.X, at.Y, centre.Z))
+		first = first or cf
+		local blocked = false
+		for _, part in workspace:GetPartBoundsInBox(cf, Vector3.new(4, 6, 4), overlap) do
+			if part.CanCollide and part ~= workspace.Terrain then
+				blocked = true
+				break
+			end
+		end
+		if not blocked then
+			return cf
+		end
+	end
+	return first
+end
+
+--- Teleport menu: "PLOT" (home) or a ZoneID the player has unlocked.
+function TravelService.teleportTo(player: Player, target: any): (boolean, string)
+	if typeof(target) ~= "string" then
+		return false, "Unknown destination"
+	end
+	local now = os.clock()
+	if now - (lastMenuTeleport[player.UserId] or 0) < MENU_COOLDOWN then
+		return false, "Please wait a moment"
+	end
+	local character = player.Character
+	if not character then
+		return false, "No character"
+	end
+
+	if target == "PLOT" then
+		if not TravelService.sendToPlot(player) then
+			return false, "You have no park yet"
+		end
+		lastMenuTeleport[player.UserId] = now
+		lastTravel[player.UserId] = now
+		return true, "Back to your park"
+	end
+
+	local zone = ZoneConfig.getZone(target)
+	if not zone then
+		return false, "Unknown destination"
+	end
+	local data = DataService.getPlayerData(player.UserId)
+	if not data or not table.find(data.UnlockedZones, target) then
+		return false, zone.Name .. " is locked"
+	end
+	local arrival = TravelService.getZoneArrival(target)
+	if not arrival then
+		return false, "Zone not found"
+	end
+	lastMenuTeleport[player.UserId] = now
+	lastTravel[player.UserId] = now -- no pad bounce on arrival
+	character:PivotTo(arrival)
+	return true, "Welcome to " .. zone.Name
+end
+
 --- Builds the DigPortal of one plot (once).
 local function setupPlotPortal(plot: Instance)
 	if plot:FindFirstChild(DIG_PORTAL_NAME) then return end
@@ -192,6 +307,16 @@ end
 
 function TravelService.init()
 	PlotService = require(ServerScriptService.Services.PlotService)
+	DataService = require(ServerScriptService.Services.DataService)
+
+	local functions = ReplicatedStorage:WaitForChild("RemoteFunctions", 10)
+	local remote = functions and functions:WaitForChild("TeleportTo", 5) :: RemoteFunction?
+	if remote then
+		remote.OnServerInvoke = function(player: Player, target: any)
+			local ok, message = TravelService.teleportTo(player, target)
+			return { Success = ok, Message = message }
+		end
+	end
 
 	local plots = workspace:FindFirstChild("Plots")
 	if plots then
@@ -203,6 +328,7 @@ function TravelService.init()
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastTravel[player.UserId] = nil
+		lastMenuTeleport[player.UserId] = nil
 	end)
 
 	print("[TravelService] Initialized.")
