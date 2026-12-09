@@ -355,7 +355,9 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 	end
 
 	-- 9. Award XP & update statistics
-	playerData.XP += EconomyConfig.XPPerExcavation
+	-- more XP for rarer and bigger fossils
+	local xpGained = EconomyConfig.getExcavationXP(fossilItem)
+	playerData.XP += xpGained
 	playerData.Statistics.TotalFossilsExcavated += 1
 	if newPlayer then
 		onboarding.Digs += 1
@@ -382,6 +384,7 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 			Success = true,
 			FossilItem = fossilItem,
 			Cooldown = effectiveCooldown,
+			XP = xpGained,
 		})
 	end
 

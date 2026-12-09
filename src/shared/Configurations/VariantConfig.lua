@@ -58,12 +58,13 @@ VariantConfig.AnnounceMinRarityOrder = 5
 
 VariantConfig.Sizes = {
 	Small    = { Name = "Small",    DisplayName = "Small",    Order = 1, Weight = 35, IncomeMultiplier = 1.0,  Scale = 0.85, CageScale = 0.85, CageFit = 0.35, Color = Color3.fromRGB(170, 170, 170) },
-	Medium   = { Name = "Medium",   DisplayName = "Medium",   Order = 2, Weight = 25, IncomeMultiplier = 1.25, Scale = 1.0,  CageScale = 1.0,  CageFit = 0.4,  Color = Color3.fromRGB(200, 200, 200) },
-	Large    = { Name = "Large",    DisplayName = "Large",    Order = 3, Weight = 16, IncomeMultiplier = 1.6,  Scale = 1.25, CageScale = 1.3,  CageFit = 0.5,  Color = Color3.fromRGB(90, 200, 90) },
+	-- Colossal went 5% → 1%: the 4 points went to Medium (+2) and Large (+2)
+	Medium   = { Name = "Medium",   DisplayName = "Medium",   Order = 2, Weight = 27, IncomeMultiplier = 1.25, Scale = 1.0,  CageScale = 1.0,  CageFit = 0.4,  Color = Color3.fromRGB(200, 200, 200) },
+	Large    = { Name = "Large",    DisplayName = "Large",    Order = 3, Weight = 18, IncomeMultiplier = 1.6,  Scale = 1.25, CageScale = 1.3,  CageFit = 0.5,  Color = Color3.fromRGB(90, 200, 90) },
 	Giant    = { Name = "Giant",    DisplayName = "Giant",    Order = 4, Weight = 11, IncomeMultiplier = 2.2,  Scale = 1.55, CageScale = 1.7,  CageFit = 0.65, Color = Color3.fromRGB(70, 150, 255) },
 	Titanic  = { Name = "Titanic",  DisplayName = "Titanic",  Order = 5, Weight = 8,  IncomeMultiplier = 3.2,  Scale = 1.9,  CageScale = 2.6,  CageFit = 1.0,  Color = Color3.fromRGB(180, 80, 255) },
 	-- Colossal: so big it breaks out of the cage, on purpose
-	Colossal = { Name = "Colossal", DisplayName = "Colossal", Order = 6, Weight = 5,  IncomeMultiplier = 5.0,  Scale = 2.35, CageScale = 4.5,  CageFit = 1.7,  Color = Color3.fromRGB(255, 70, 70) },
+	Colossal = { Name = "Colossal", DisplayName = "Colossal", Order = 6, Weight = 1,  IncomeMultiplier = 5.0,  Scale = 2.35, CageScale = 4.5,  CageFit = 1.7,  Color = Color3.fromRGB(255, 70, 70) },
 } :: { [string]: SizeInfo }
 
 VariantConfig.Skins = {
@@ -73,12 +74,13 @@ VariantConfig.Skins = {
 		Sparkles = false, Light = false, Animated = false,
 	},
 	Silver = {
-		Name = "Silver", DisplayName = "Silver", Order = 2, Weight = 20, IncomeMultiplier = 1.5,
+		-- Prismatic went 5% → 1%: the 4 points went to Silver (+2) and Gold (+2)
+		Name = "Silver", DisplayName = "Silver", Order = 2, Weight = 22, IncomeMultiplier = 1.5,
 		Color = Color3.fromRGB(205, 212, 222), Material = Enum.Material.Foil, Reflectance = 0.25, Transparency = 0, Blend = 0.8,
 		Sparkles = true, Light = false, Animated = false,
 	},
 	Gold = {
-		Name = "Gold", DisplayName = "Gold", Order = 3, Weight = 14, IncomeMultiplier = 2.5,
+		Name = "Gold", DisplayName = "Gold", Order = 3, Weight = 16, IncomeMultiplier = 2.5,
 		Color = Color3.fromRGB(255, 196, 46), Material = Enum.Material.Foil, Reflectance = 0.3, Transparency = 0, Blend = 0.85,
 		Sparkles = true, Light = true, Animated = false,
 	},
@@ -88,7 +90,7 @@ VariantConfig.Skins = {
 		Sparkles = true, Light = true, Animated = false,
 	},
 	Prismatic = {
-		Name = "Prismatic", DisplayName = "Prismatic", Order = 5, Weight = 5, IncomeMultiplier = 7.5,
+		Name = "Prismatic", DisplayName = "Prismatic", Order = 5, Weight = 1, IncomeMultiplier = 7.5,
 		Color = Color3.fromRGB(255, 120, 230), Material = Enum.Material.SmoothPlastic, Reflectance = 0.2, Transparency = 0, Blend = 1,
 		Sparkles = true, Light = true, Animated = true,
 	},

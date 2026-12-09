@@ -13,7 +13,7 @@
 	     added directly to the player's inventory (no manual collection step required).
 	  4. The machine resets to Idle immediately after auto-collecting.
 	  5. Machine must be Idle before accepting a new DNA item.
-	  6. Awards EconomyConfig.XPPerIncubation (20 XP) upon successful incubation.
+	  6. Awards EconomyConfig.XPPerIncubation upon successful incubation.
 ]]
 
 local Players = game:GetService("Players")

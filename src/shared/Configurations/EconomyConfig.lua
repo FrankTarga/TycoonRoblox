@@ -41,12 +41,29 @@ EconomyConfig.OnboardingDigCooldownFactor = 0.5
 EconomyConfig.OnboardingMachineTimeFactor = 0.25
 
 ---------- XP Rewards ----------
-EconomyConfig.XPPerExcavation     = 10
-EconomyConfig.XPPerCleaning       = 5
-EconomyConfig.XPPerExtraction     = 15
-EconomyConfig.XPPerIncubation     = 20
-EconomyConfig.XPPerDinosaurPlaced = 10 -- repeatable (swap dinosaurs in and out), so kept low
-EconomyConfig.XPPerMerge          = 20 -- collecting a dinosaur from the Merge Station
+-- About double the first rebalance (it felt stuck). A dig also scales with the fossil's
+-- rarity and size (getExcavationXP): a Common Small = 20, a Rare Giant = 75, a Mythic
+-- Colossal = 600.
+EconomyConfig.XPPerExcavation     = 20 -- base, × XPRarityMultiplier × XPSizeMultiplier
+EconomyConfig.XPPerCleaning       = 10
+EconomyConfig.XPPerExtraction     = 30
+EconomyConfig.XPPerIncubation     = 40
+EconomyConfig.XPPerDinosaurPlaced = 15 -- repeatable (swap dinosaurs in and out), so kept low
+EconomyConfig.XPPerMerge          = 40 -- collecting a dinosaur from the Merge Station
+
+EconomyConfig.XPRarityMultiplier = {
+	Common = 1, Uncommon = 1.5, Rare = 2.5, Epic = 4, Legendary = 6, Mythic = 10,
+} :: { [string]: number }
+EconomyConfig.XPSizeMultiplier = {
+	Small = 1, Medium = 1.1, Large = 1.25, Giant = 1.5, Titanic = 2, Colossal = 3,
+} :: { [string]: number }
+
+--- XP for digging up `fossil` (base × its rarity × its size multiplier).
+function EconomyConfig.getExcavationXP(fossil: any): number
+	local rarity = EconomyConfig.XPRarityMultiplier[fossil and fossil.Rarity or ""] or 1
+	local size = EconomyConfig.XPSizeMultiplier[fossil and fossil.SizeTier or ""] or 1
+	return math.floor(EconomyConfig.XPPerExcavation * rarity * size + 0.5)
+end
 
 ---------- Leveling ----------
 -- Total XP to reach a level = BaseXPToLevel × (Level−1)^XPCurveExponent:
