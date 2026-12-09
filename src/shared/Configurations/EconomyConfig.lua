@@ -23,6 +23,11 @@ EconomyConfig.MaxAccumulatedIncome = 10000 -- Max income a cage can accumulate b
 -- Sell prices and the Index discovery reward still use the plain BaseIncome.
 EconomyConfig.GlobalIncomeMultiplier = 2
 
+---------- Friends ----------
+-- Each Roblox friend in the same server: +10% on collected cage income, up to 5 (+50%).
+EconomyConfig.FriendBonusPerFriend = 0.10
+EconomyConfig.MaxFriendBonus       = 5
+
 ---------- XP Rewards ----------
 EconomyConfig.XPPerExcavation     = 10
 EconomyConfig.XPPerCleaning       = 5

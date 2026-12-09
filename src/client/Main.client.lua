@@ -126,6 +126,7 @@ local CageManagerController = require(Controllers:WaitForChild("CageManagerContr
 local PrismaticSkinController = require(Controllers:WaitForChild("PrismaticSkinController"))
 local MergeController = require(Controllers:WaitForChild("MergeController"))
 local RevealController = require(Controllers:WaitForChild("RevealController"))
+local FriendController = require(Controllers:WaitForChild("FriendController"))
 
 PromptUIController.init()
 PlotController.init()
@@ -149,6 +150,7 @@ CageManagerController.init()
 PrismaticSkinController.init()
 MergeController.init()
 RevealController.init()
+FriendController.init()
 
 -- Controllers to be hooked in future phases:
 -- local UIController = require(Controllers.UIController)

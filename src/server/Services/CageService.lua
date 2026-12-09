@@ -411,6 +411,12 @@ function CageService.findFreeSlot(userId: number): string?
 	return nil
 end
 
+--- A collection's payout with the friends-in-server bonus (FriendService: +10% each, max +50%).
+local function withFriendBonus(userId: number, amount: number): number
+	local FriendService = require(script.Parent.FriendService)
+	return math.floor(amount * FriendService.getIncomeMultiplier(userId))
+end
+
 --- Income waiting in a cage, with its fraction of a dollar (not capped).
 local function rawPendingIncome(userId: number, cageId: string): number
 	local cage = getOrCreateCageData(userId, cageId)
@@ -573,7 +579,8 @@ function CageService.collectIncome(userId: number, cageId: string, cageInstance:
 		return false, "Player data not loaded"
 	end
 
-	-- Authoritatively add money and update stats
+	-- Authoritatively add money and update stats (friends in the server boost it)
+	pending = withFriendBonus(userId, pending)
 	data.Money += pending
 	data.Statistics.TotalMoneyEarned += pending
 
@@ -619,6 +626,7 @@ function CageService.collectAllIncome(userId: number): number
 	end
 
 	if total > 0 then
+		total = withFriendBonus(userId, total)
 		data.Money += total
 		data.Statistics.TotalMoneyEarned += total
 		fireMoneyUpdate(userId, data)
@@ -647,6 +655,7 @@ function CageService.retrieveDinosaur(userId: number, cageId: string, cageInstan
 	if pending > 0 then
 		local data = DataService.getPlayerData(userId)
 		if data then
+			pending = withFriendBonus(userId, pending)
 			data.Money += pending
 			data.Statistics.TotalMoneyEarned += pending
 			fireMoneyUpdate(userId, data)
@@ -719,6 +728,7 @@ end
 local function payPending(userId: number, data: Types.PlayerData, cageId: string): number
 	local pending = CageService.calculatePendingIncome(userId, cageId)
 	if pending > 0 then
+		pending = withFriendBonus(userId, pending)
 		data.Money += pending
 		data.Statistics.TotalMoneyEarned += pending
 	end
@@ -1123,9 +1133,11 @@ local function refreshIncomeBoards(plots: Instance)
 				local total = CageService.getTotalPendingIncome(owner)
 				local amount = board:FindFirstChild("Amount") :: TextLabel?
 				local hint = board:FindFirstChild("Hint") :: TextLabel?
-				if amount then amount.Text = "$" .. total end
+				local multiplier = require(script.Parent.FriendService).getIncomeMultiplier(owner)
+				if amount then amount.Text = "$" .. math.floor(total * multiplier) end
 				if hint then
-					hint.Text = if total > 0 then "Step here to collect" else "Dinosaur income appears here"
+					local friends = if multiplier > 1 then string.format(" (+%d%% amigos)", math.floor((multiplier - 1) * 100 + 0.5)) else ""
+					hint.Text = (if total > 0 then "Step here to collect" else "Dinosaur income appears here") .. friends
 				end
 				board.Enabled = true
 			else
