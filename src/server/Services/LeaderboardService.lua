@@ -3,7 +3,7 @@
 	LeaderboardService
 	Rankings that give players something to chase and show off:
 
-	  - leaderstats (Roblox player list, "this server"): Renda/s and Índice.
+	  - leaderstats (Roblox player list, "this server"): Income/s and Index.
 	  - Global boards in OrderedDataStores (one integer score per player, keyed by UserId):
 	      Income   — cage income per second (no friend bonus)
 	      Colossal — Colossal-size items owned (inventory + cages)
@@ -36,9 +36,9 @@ local BOARD_POSITION = Vector3.new(44, 0, 38) -- hub, mirrors the Merge Station 
 local BOARD_CFRAME = CFrame.lookAt(BOARD_POSITION, Vector3.new(0, 0, 10))
 
 local BOARDS = {
-	{ Key = "Income", Store = "Leaderboard_Income_v1", Title = "💰 RENDA GLOBAL", Format = function(v: number) return ItemUtils.formatMoney(v) .. "/s" end },
-	{ Key = "Colossal", Store = "Leaderboard_Colossal_v1", Title = "🔴 COLOSSAIS", Format = function(v: number) return tostring(v) end },
-	{ Key = "Index", Store = "Leaderboard_Index_v1", Title = "📖 ÍNDICE", Format = function(v: number) return tostring(v) .. " espécies" end },
+	{ Key = "Income", Store = "Leaderboard_Income_v1", Title = "💰 GLOBAL INCOME", Format = function(v: number) return ItemUtils.formatMoney(v) .. "/s" end },
+	{ Key = "Colossal", Store = "Leaderboard_Colossal_v1", Title = "🔴 COLOSSALS", Format = function(v: number) return tostring(v) end },
+	{ Key = "Index", Store = "Leaderboard_Index_v1", Title = "📖 INDEX", Format = function(v: number) return tostring(v) .. " species" end },
 }
 
 local DataService = nil
@@ -146,7 +146,7 @@ local MEDALS = { "🥇", "🥈", "🥉" }
 local function renderLines(title: string, rows: { { Name: string, Value: string } }): string
 	local lines = { string.format('<font size="30"><b>%s</b></font>', title), "" }
 	if #rows == 0 then
-		table.insert(lines, '<font color="#9AA5B8">Sem dados ainda</font>')
+		table.insert(lines, '<font color="#9AA5B8">No data yet</font>')
 	end
 	for i, row in rows do
 		local rank = MEDALS[i] or (tostring(i) .. ".")
@@ -200,7 +200,7 @@ end
 
 local PANEL_KEYS = { "Server", "Income", "Colossal", "Index" }
 local function panelTitles(): { string }
-	return { "⭐ TOP DO SERVIDOR", BOARDS[1].Title, BOARDS[2].Title, BOARDS[3].Title }
+	return { "⭐ SERVER TOP", BOARDS[1].Title, BOARDS[2].Title, BOARDS[3].Title }
 end
 
 --- Builds the hub board, or uses the one placed in the map (Workspace.Leaderboards with
@@ -223,7 +223,7 @@ local function buildBoard()
 	local model = Instance.new("Model")
 	model.Name = "Leaderboards"
 
-	local titles = { "⭐ TOP DO SERVIDOR", BOARDS[1].Title, BOARDS[2].Title, BOARDS[3].Title }
+	local titles = { "⭐ SERVER TOP", BOARDS[1].Title, BOARDS[2].Title, BOARDS[3].Title }
 	local keys = { "Server", "Income", "Colossal", "Index" }
 	local width = 11
 	for i = 1, 4 do
@@ -271,7 +271,7 @@ local function refreshServerPanel()
 	for i = 1, math.min(#rows, TOP) do
 		lines[i] = { Name = rows[i].Name, Value = ItemUtils.formatMoney(rows[i].Score) .. "/s" }
 	end
-	label.Text = renderLines("⭐ TOP DO SERVIDOR", lines)
+	label.Text = renderLines("⭐ SERVER TOP", lines)
 end
 
 local function refreshGlobal()
@@ -306,14 +306,14 @@ local function ensureStats(player: Player): (IntValue?, IntValue?)
 		folder = Instance.new("Folder")
 		folder.Name = "leaderstats"
 		local income = Instance.new("IntValue")
-		income.Name = "Renda/s"
+		income.Name = "Income/s"
 		income.Parent = folder
 		local index = Instance.new("IntValue")
-		index.Name = "Índice"
+		index.Name = "Index"
 		index.Parent = folder
 		folder.Parent = player
 	end
-	return folder:FindFirstChild("Renda/s") :: IntValue?, folder:FindFirstChild("Índice") :: IntValue?
+	return folder:FindFirstChild("Income/s") :: IntValue?, folder:FindFirstChild("Index") :: IntValue?
 end
 
 local function updateStats(player: Player)

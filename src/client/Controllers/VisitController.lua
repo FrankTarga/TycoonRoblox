@@ -91,14 +91,14 @@ local function refresh()
 		income.Position = UDim2.fromOffset(58, 30)
 		income.Size = UDim2.new(1, -200, 0, 20)
 		local mine = row.Player == player
-		local button = UIKit.button(frame, if mine then "MEU PARQUE" else "VISITAR", if mine then UIKit.Colors.Equip else TEAL)
+		local button = UIKit.button(frame, if mine then "MY PARK" else "VISIT", if mine then UIKit.Colors.Equip else TEAL)
 		button.Font = Enum.Font.FredokaOne
 		button.TextSize = 15
 		button.AnchorPoint = Vector2.new(1, 0.5)
 		button.Position = UDim2.new(1, -8, 0.5, 0)
 		button.Size = UDim2.fromOffset(120, 38)
 		if not row.HasPlot then
-			UIKit.setButton(button, "SEM PARQUE", UIKit.Colors.Disabled, false)
+			UIKit.setButton(button, "NO PARK", UIKit.Colors.Disabled, false)
 		end
 		local userId = row.Player.UserId
 		button.Activated:Connect(function()
@@ -114,7 +114,7 @@ function VisitController.open()
 end
 
 local function build()
-	local w = UIKit.window(playerGui, "VisitGui", "🏞️ VISITAR PARQUES", 440, 420)
+	local w = UIKit.window(playerGui, "VisitGui", "🏞️ VISIT PARKS", 440, 420)
 	window = w
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency = 1
@@ -134,7 +134,7 @@ local function build()
 	end)
 
 	-- side button (right column)
-	local button = UIKit.sideButton("VisitButton", "🏞️", "Visitar", TEAL, "Right", 3)
+	local button = UIKit.sideButton("VisitButton", "🏞️", "Visit", TEAL, "Right", 3)
 	button.Activated:Connect(VisitController.open)
 end
 

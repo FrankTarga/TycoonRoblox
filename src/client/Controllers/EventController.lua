@@ -58,7 +58,7 @@ local function render()
 	if #lines == 0 then
 		local nextShower = ReplicatedStorage:GetAttribute("NextMeteorShower")
 		if typeof(nextShower) == "number" then
-			table.insert(lines, string.format('☄️ Meteoros em %s', clock(nextShower - now)))
+			table.insert(lines, string.format('☄️ Meteors in %s', clock(nextShower - now)))
 		end
 	end
 	label.TextSize = if color then 20 else 24

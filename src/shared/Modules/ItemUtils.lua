@@ -172,7 +172,7 @@ function ItemUtils.getBaseName(item: Types.ItemData): string
 	return "Unknown Item"
 end
 
---- Size and skin words for a name: "Colossal Ouro" (Médio and Normal are left out).
+--- Size and skin words for a name: "Colossal Gold" (Medium and Normal are left out).
 function ItemUtils.getVariantPrefix(item: Types.ItemData): string
 	local words = {}
 	local size = VariantConfig.getSize(item.SizeTier)
@@ -187,18 +187,18 @@ function ItemUtils.getVariantPrefix(item: Types.ItemData): string
 end
 
 --- Returns the human-readable display name for any item, with its size and skin:
---- "Colossal Ouro T-Rex Tooth", "Grande Tyrannosaurus Rex". A fossil not cleaned yet
---- is marked "(Sujo)": "T-Rex Tooth (Sujo)" → "T-Rex Tooth" after the bench.
+--- "Colossal Gold T-Rex Tooth", "Large Tyrannosaurus Rex". A fossil not cleaned yet
+--- is marked "(Dirty)": "T-Rex Tooth (Dirty)" → "T-Rex Tooth" after the bench.
 function ItemUtils.getDisplayName(item: Types.ItemData): string
 	local prefix = ItemUtils.getVariantPrefix(item)
 	local name = ItemUtils.getBaseName(item)
 	if item.ItemType == "Fossil" and not item.IsCleaned then
-		name ..= " (Sujo)"
+		name ..= " (Dirty)"
 	end
 	return if prefix ~= "" then prefix .. " " .. name else name
 end
 
---- "[Colossal] [Prismático]" (the skin tag only when it is not Normal).
+--- "[Colossal] [Prismatic]" (the skin tag only when it is not Normal).
 function ItemUtils.getVariantTags(item: Types.ItemData): string
 	local size = VariantConfig.getSize(item.SizeTier)
 	local skin = VariantConfig.getSkin(item.SkinTier)
@@ -209,8 +209,8 @@ function ItemUtils.getVariantTags(item: Types.ItemData): string
 	return tags
 end
 
---- A find worth announcing to the whole server: size Titânico+ , skin Diamante+ or
---- rarity Lendário+ (VariantConfig.Announce*).
+--- A find worth announcing to the whole server: size Titanic+, skin Diamond+ or
+--- rarity Legendary+ (VariantConfig.Announce*).
 function ItemUtils.isAnnounceWorthy(item: Types.ItemData): boolean
 	local rarity = RarityConfig.getRarity(item.Rarity)
 	return VariantConfig.getSize(item.SizeTier).Order >= VariantConfig.AnnounceMinSizeOrder

@@ -6,7 +6,7 @@
 	    (SpawnPad); targetUserId = own id / nil goes home. 3 s cooldown.
 	  - Every plot's sign shows its income: "@name's PARK · $x/s" (refreshed every 5 s),
 	    and the plot Model carries the attribute "IncomePerSecond" for the client list.
-	  - The owner is told when someone visits ("Fulano está visitando seu parque!").
+	  - The owner is told when someone visits ("Someone is visiting your park!").
 ]]
 
 local Players = game:GetService("Players")
@@ -29,7 +29,7 @@ local lastVisit: { [number]: number } = {}
 function VisitService.visit(player: Player, targetUserId: any): (boolean, string)
 	local now = os.clock()
 	if now - (lastVisit[player.UserId] or 0) < COOLDOWN then
-		return false, "Aguarde um instante"
+		return false, "Please wait a moment"
 	end
 	local character = player.Character
 	if not character then return false, "Sem personagem" end
@@ -37,7 +37,7 @@ function VisitService.visit(player: Player, targetUserId: any): (boolean, string
 	local targetId = if typeof(targetUserId) == "number" then targetUserId else player.UserId
 	local plot = PlotService.getPlot(targetId)
 	if not plot then
-		return false, "Esse jogador não tem um parque"
+		return false, "That player has no park"
 	end
 	lastVisit[player.UserId] = now
 	local pad = plot:FindFirstChild("SpawnPad") :: BasePart?
@@ -49,11 +49,11 @@ function VisitService.visit(player: Player, targetUserId: any): (boolean, string
 		local events = ReplicatedStorage:FindFirstChild("RemoteEvents")
 		local notice = events and events:FindFirstChild("ProgressNotice") :: RemoteEvent?
 		if owner and notice then
-			notice:FireClient(owner, { Kind = "Visit", Title = "Visita!", Text = player.DisplayName .. " está visitando seu parque! 👀" })
+			notice:FireClient(owner, { Kind = "Visit", Title = "Visitor!", Text = player.DisplayName .. " is visiting your park! 👀" })
 		end
-		return true, "Visitando o parque de " .. (if owner then owner.DisplayName else "um jogador")
+		return true, "Visiting the park of " .. (if owner then owner.DisplayName else "a player")
 	end
-	return true, "De volta ao seu parque"
+	return true, "Back to your park"
 end
 
 local function refreshSigns()

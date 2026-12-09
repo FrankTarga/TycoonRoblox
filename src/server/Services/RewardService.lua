@@ -162,14 +162,14 @@ function RewardService.claimDaily(userId: number): (boolean, string)
 	local daily = data.Daily
 	local day = today()
 	if daily.LastClaimDay == day then
-		return false, "Você já resgatou hoje. Volte amanhã!"
+		return false, "Already claimed today. Come back tomorrow!"
 	end
 	daily.Streak = if daily.LastClaimDay == day - 1 then daily.Streak + 1 else 1
 	daily.LastClaimDay = day
 	local cycleDay = ((daily.Streak - 1) % #RewardConfig.Daily) + 1
 	local reward = RewardConfig.Daily[cycleDay]
 	local paid, fossils = RewardService.grant(userId, reward, if reward.Money then dailyMoney(data, reward) else nil)
-	return true, string.format("Dia %d: %s", cycleDay, describeGrant(paid, fossils))
+	return true, string.format("Day %d: %s", cycleDay, describeGrant(paid, fossils))
 end
 
 -------------------------------------------------------------------------
@@ -179,24 +179,24 @@ end
 --- Redeems a promo code (case-insensitive, once per player). Returns ok, message.
 function RewardService.redeemCode(userId: number, code: any): (boolean, string)
 	if typeof(code) ~= "string" or #code > 40 then
-		return false, "Código inválido"
+		return false, "Invalid code"
 	end
 	local key = string.upper((string.gsub(code, "%s", "")))
 	local entry = RewardConfig.Codes[key]
 	if not entry then
-		return false, "Código inválido"
+		return false, "Invalid code"
 	end
 	if entry.Expires and now() > entry.Expires then
-		return false, "Este código expirou"
+		return false, "This code has expired"
 	end
 	local data = DataService.getPlayerData(userId)
 	if not data then return false, "Player data not loaded" end
 	if data.RedeemedCodes[key] then
-		return false, "Você já usou este código"
+		return false, "You already used this code"
 	end
 	data.RedeemedCodes[key] = true
 	local paid, fossils = RewardService.grant(userId, entry.Reward)
-	return true, "Código resgatado: " .. describeGrant(paid, fossils)
+	return true, "Code redeemed: " .. describeGrant(paid, fossils)
 end
 
 -------------------------------------------------------------------------
@@ -217,13 +217,13 @@ function RewardService.init()
 	if functions then
 		local busy: { [number]: boolean } = {}
 		local function guarded(player: Player, fn: () -> (boolean, string)): any
-			if busy[player.UserId] then return { Success = false, Message = "Aguarde" } end
+			if busy[player.UserId] then return { Success = false, Message = "Please wait" } end
 			busy[player.UserId] = true
 			local ok, success, message = pcall(fn)
 			busy[player.UserId] = nil
 			if not ok then
 				warn("[RewardService]", success)
-				return { Success = false, Message = "Tente de novo" }
+				return { Success = false, Message = "Try again" }
 			end
 			local data = DataService.getPlayerData(player.UserId)
 			return {

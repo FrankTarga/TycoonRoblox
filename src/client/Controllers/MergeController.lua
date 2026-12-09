@@ -284,10 +284,10 @@ local function renderSlots()
 	if mode == "Size" and not canSize and canSkin then mode = "Skin" end
 	if mode == "Skin" and not canSkin and canSize then mode = "Size" end
 	if sizeButton then
-		UIKit.setButton(sizeButton, "Evoluir Tamanho", if mode == "Size" then UIKit.Colors.Equip elseif canSize then UIKit.Colors.Card else UIKit.Colors.Disabled, canSize)
+		UIKit.setButton(sizeButton, "Evolve Size", if mode == "Size" then UIKit.Colors.Equip elseif canSize then UIKit.Colors.Card else UIKit.Colors.Disabled, canSize)
 	end
 	if skinButton then
-		UIKit.setButton(skinButton, "Evoluir Skin", if mode == "Skin" then UIKit.Colors.Equip elseif canSkin then UIKit.Colors.Card else UIKit.Colors.Disabled, canSkin)
+		UIKit.setButton(skinButton, "Evolve Skin", if mode == "Skin" then UIKit.Colors.Equip elseif canSkin then UIKit.Colors.Card else UIKit.Colors.Disabled, canSkin)
 	end
 
 	-- Result preview
@@ -313,7 +313,7 @@ local function renderSlots()
 	else
 		if resultView then resultView:ClearAllChildren() end
 		if resultName then
-			resultName.Text = if sample then tostring(newSkinOrReason) else "Escolha 3 dinossauros iguais"
+			resultName.Text = if sample then tostring(newSkinOrReason) else "Pick 3 identical dinosaurs"
 		end
 		if incomeLabel then incomeLabel.Text = "" end
 	end
@@ -326,18 +326,18 @@ local function renderSlots()
 	local state = mergeState.State
 	if statusLabel then
 		if state == "Processing" then
-			statusLabel.Text = string.format("Fusão em andamento: %s — %ds", tostring(mergeState.Result and mergeState.Result.Name or ""), math.max(0, math.ceil(endsAt - os.clock())))
+			statusLabel.Text = string.format("Merging: %s — %ds", tostring(mergeState.Result and mergeState.Result.Name or ""), math.max(0, math.ceil(endsAt - os.clock())))
 		elseif state == "OutputReady" then
-			statusLabel.Text = string.format("Pronto: %s!", tostring(mergeState.Result and mergeState.Result.Name or ""))
+			statusLabel.Text = string.format("Ready: %s!", tostring(mergeState.Result and mergeState.Result.Name or ""))
 		else
 			statusLabel.Text = if #items > 0 and #items < MergeConfig.InputCount
-				then string.format("Faltam %d dinossauro(s) iguais", MergeConfig.InputCount - #items)
+				then string.format("%d more identical dinosaur(s) needed", MergeConfig.InputCount - #items)
 				else ""
 		end
 	end
 	if fuseButton then
 		if state == "OutputReady" then
-			UIKit.setButton(fuseButton, "COLETAR DINOSSAURO", UIKit.Colors.Gold, not busy)
+			UIKit.setButton(fuseButton, "COLLECT DINOSAUR", UIKit.Colors.Gold, not busy)
 		elseif state == "Processing" then
 			UIKit.setButton(fuseButton, "FUNDINDO...", UIKit.Colors.Disabled, false)
 		else
@@ -354,10 +354,10 @@ render = function()
 	window.HeaderRight.Text = "$" .. PlayerState.Money
 	if filterButton then
 		local dino = speciesFilter and DinosaurConfig.getDinosaur(speciesFilter)
-		filterButton.Text = "Espécie: " .. (if dino then dino.Name else "Todas")
+		filterButton.Text = "Species: " .. (if dino then dino.Name else "All")
 	end
 	if onlyThreeButton then
-		UIKit.setButton(onlyThreeButton, "Só 3+", if onlyThree then UIKit.Colors.Equip else UIKit.Colors.Card, true)
+		UIKit.setButton(onlyThreeButton, "Only 3+", if onlyThree then UIKit.Colors.Equip else UIKit.Colors.Card, true)
 	end
 end
 
@@ -381,7 +381,7 @@ local function invoke(name: string, ...: any): any
 	end)
 	busy = false
 	if not ok or typeof(result) ~= "table" then
-		notify("A Máquina de Fusão está ocupada, tente de novo.", false)
+		notify("The Merge Machine is busy, try again.", false)
 		return nil
 	end
 	PlayerState.apply(result)
@@ -397,7 +397,7 @@ local function autoSelect()
 			return
 		end
 	end
-	notify("Você não tem 3 dinossauros iguais (mesma espécie, tamanho e skin).", false)
+	notify("You don't have 3 identical dinosaurs (same species, size and skin).", false)
 end
 
 local function fuseOrCollect()
@@ -441,7 +441,7 @@ local function slotBox(parent: Instance, x: number, y: number, size: number, tit
 end
 
 local function build()
-	local w = UIKit.window(playerGui, "MergeGui", "FUSÃO / EVOLUÇÃO", WIDTH, HEIGHT)
+	local w = UIKit.window(playerGui, "MergeGui", "MERGE / EVOLVE", WIDTH, HEIGHT)
 	window = w
 
 	-- Left: grouped dinosaurs
@@ -450,7 +450,7 @@ local function build()
 	left.Size = UDim2.new(0, LIST_WIDTH, 1, 0)
 	left.Parent = w.Body
 
-	local filter = UIKit.button(left, "Espécie: Todas", UIKit.Colors.Card)
+	local filter = UIKit.button(left, "Species: All", UIKit.Colors.Card)
 	filter.Size = UDim2.new(1, -78, 0, 30)
 	filter.Activated:Connect(function()
 		-- cycles: all → each species → all
@@ -463,7 +463,7 @@ local function build()
 	end)
 	filterButton = filter
 
-	local three = UIKit.button(left, "Só 3+", UIKit.Colors.Card)
+	local three = UIKit.button(left, "Only 3+", UIKit.Colors.Card)
 	three.Position = UDim2.new(1, -72, 0, 0)
 	three.Size = UDim2.fromOffset(64, 30)
 	three.Activated:Connect(function()
@@ -487,7 +487,7 @@ local function build()
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroll
 
-	local empty = UIKit.label(left, "Nenhum dinossauro aqui. Incube DNA na sua incubadora!", 12, UIKit.Colors.SubText)
+	local empty = UIKit.label(left, "No dinosaurs here. Hatch DNA in your incubator!", 12, UIKit.Colors.SubText)
 	empty.TextWrapped = true
 	empty.TextTruncate = Enum.TextTruncate.None
 	empty.TextXAlignment = Enum.TextXAlignment.Center
@@ -502,7 +502,7 @@ local function build()
 	right.Size = UDim2.new(1, -(LIST_WIDTH + 16), 1, 0)
 	right.Parent = w.Body
 
-	local tip = UIKit.label(right, "3 dinossauros iguais (espécie + tamanho + skin) viram 1 de tier acima.", 12, UIKit.Colors.SubText)
+	local tip = UIKit.label(right, "3 identical dinosaurs (species + size + skin) become 1 of the next tier.", 12, UIKit.Colors.SubText)
 	tip.Size = UDim2.new(1, 0, 0, 18)
 
 	local slot = 92
@@ -561,7 +561,7 @@ local function build()
 	fee.Size = UDim2.new(1, 0, 0, 18)
 	feeLabel = fee
 
-	local sizeB = UIKit.button(right, "Evoluir Tamanho", UIKit.Colors.Equip)
+	local sizeB = UIKit.button(right, "Evolve Size", UIKit.Colors.Equip)
 	sizeB.TextSize = 15
 	sizeB.Position = UDim2.fromOffset(0, 254)
 	sizeB.Size = UDim2.new(0.5, -6, 0, 40)
@@ -570,7 +570,7 @@ local function build()
 	end)
 	sizeButton = sizeB
 
-	local skinB = UIKit.button(right, "Evoluir Skin", UIKit.Colors.Card)
+	local skinB = UIKit.button(right, "Evolve Skin", UIKit.Colors.Card)
 	skinB.TextSize = 15
 	skinB.Position = UDim2.new(0.5, 6, 0, 254)
 	skinB.Size = UDim2.new(0.5, -6, 0, 40)
@@ -735,7 +735,7 @@ local function updateWorld()
 			local total = math.max(1, tonumber(mergeState.ProcessingTime) or 1)
 			local left = math.max(0, endsAt - os.clock())
 			barFill.Size = UDim2.fromScale(math.clamp(1 - left / total, 0, 1), 1)
-			barText.Text = string.format("Fusão: %ds", math.ceil(left))
+			barText.Text = string.format("Merge: %ds", math.ceil(left))
 		elseif ready then
 			bang.Position = UDim2.fromOffset(0, math.sin(os.clock() * 4) * 4)
 		end
@@ -798,7 +798,7 @@ function MergeController.init()
 		if since >= 0.5 then
 			since = 0
 			if window and window.Gui.Enabled and mergeState.State == "Processing" and statusLabel then
-				statusLabel.Text = string.format("Fusão em andamento: %s — %ds",
+				statusLabel.Text = string.format("Merging: %s — %ds",
 					tostring(mergeState.Result and mergeState.Result.Name or ""), math.max(0, math.ceil(endsAt - os.clock())))
 			end
 		end

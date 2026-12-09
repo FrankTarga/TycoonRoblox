@@ -343,10 +343,10 @@ local function finishWithServer()
 			if result.Success then
 				local quality = if result.Item then result.Item.Quality else 0
 				if instruction then
-					instruction.Text = string.format("Fóssil limpo! Qualidade %d%% — leve ao DNA Extractor", quality)
+					instruction.Text = string.format("Fossil cleaned! Quality %d%% — take it to the DNA Extractor", quality)
 					instruction.TextColor3 = GREEN
 				end
-				notify(string.format("Fóssil limpo! Qualidade %d%%", quality), true)
+				notify(string.format("Fossil cleaned! Quality %d%%", quality), true)
 				task.delay(1.8, function()
 					CleaningController.close(false)
 				end)
@@ -354,7 +354,7 @@ local function finishWithServer()
 			elseif typeof(result.RetryIn) == "number" then
 				task.wait(result.RetryIn + 0.15)
 			else
-				notify(tostring(result.Reason or "Não foi possível limpar"), false)
+				notify(tostring(result.Reason or "Could not clean it"), false)
 				task.delay(1.2, function() CleaningController.close(false) end)
 				return
 			end
@@ -362,7 +362,7 @@ local function finishWithServer()
 			task.wait(0.5)
 		end
 	end
-	notify("Não foi possível concluir a limpeza", false)
+	notify("Could not finish cleaning", false)
 	CleaningController.close(true)
 end
 
@@ -447,7 +447,7 @@ local function scrub(from: Vector2, to: Vector2)
 	end
 	finished = true
 	pressing = false
-	if instruction then instruction.Text = "Revelando o fóssil..." end
+	if instruction then instruction.Text = "Revealing the fossil..." end
 	shine()
 	task.delay(0.9, function()
 		if isOpen then finishWithServer() end
@@ -560,13 +560,13 @@ local function build()
 		CleaningController.close(true)
 	end)
 
-	local text = UIKit.label(frame, "Segure o pincel e esfregue para limpar o fóssil", 17, UIKit.Colors.Text, Enum.Font.GothamBold)
+	local text = UIKit.label(frame, "Hold the brush and scrub to clean the fossil", 17, UIKit.Colors.Text, Enum.Font.GothamBold)
 	text.Position = UDim2.fromOffset(16, 50)
 	text.Size = UDim2.new(1, -32, 0, 22)
 	text.TextXAlignment = Enum.TextXAlignment.Center
 	instruction = text
 
-	local warn = UIKit.label(frame, "⚠️ Crosta muito dura para este pincel! Dê upgrade na Tool Shop.", 15, Color3.fromRGB(255, 190, 60), Enum.Font.GothamBlack)
+	local warn = UIKit.label(frame, "⚠️ This crust is too hard for your brush! Upgrade at the Tool Shop.", 15, Color3.fromRGB(255, 190, 60), Enum.Font.GothamBlack)
 	warn.Position = UDim2.fromOffset(16, 74)
 	warn.Size = UDim2.new(1, -32, 0, 20)
 	warn.TextXAlignment = Enum.TextXAlignment.Center
@@ -711,7 +711,7 @@ local function open(data: any)
 	local brushInfo = EquipmentConfig.getEquipment(data.BrushID)
 	if warning then warning.Visible = stats.TooHard == true end
 	if instruction then
-		instruction.Text = "Segure o pincel e esfregue para limpar o fóssil"
+		instruction.Text = "Hold the brush and scrub to clean the fossil"
 		instruction.TextColor3 = UIKit.Colors.Text
 	end
 	if footer then
@@ -742,11 +742,11 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 	-- Client pre-check for instant feedback (the server checks again)
 	local carried = CarryController.getCarriedItem()
 	if not carried or carried.ItemType ~= "Fossil" then
-		notify("Segure um fóssil sujo para limpar", false)
+		notify("Hold a dirty fossil to clean it", false)
 		return
 	end
 	if carried.IsCleaned then
-		notify("Este fóssil já está limpo — leve ao DNA Extractor", false)
+		notify("This fossil is already clean — take it to the DNA Extractor", false)
 		return
 	end
 
@@ -760,7 +760,7 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 	if ok and typeof(result) == "table" and result.Success and result.Session then
 		open(result.Session)
 	else
-		notify(if ok and typeof(result) == "table" then tostring(result.Reason) else "Não foi possível abrir a bancada", false)
+		notify(if ok and typeof(result) == "table" then tostring(result.Reason) else "Could not open the bench", false)
 	end
 end
 

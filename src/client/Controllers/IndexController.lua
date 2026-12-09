@@ -224,7 +224,7 @@ end
 local refresh: () -> ()
 
 local function buildSideButton()
-	local button = UIKit.sideButton("IndexButton", "📖", "Índice", Color3.fromRGB(30, 190, 245), "Left", 1)
+	local button = UIKit.sideButton("IndexButton", "📖", "Index", Color3.fromRGB(30, 190, 245), "Left", 1)
 
 	local b = Instance.new("Frame")
 	b.Name = "Badge"
@@ -314,7 +314,7 @@ local function buildWindow(parent: Instance): ScreenGui
 	title.TextSize = 32
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = Color3.new(1, 1, 1)
-	title.Text = "Índice de Dinossauros"
+	title.Text = "Dinosaur Index"
 	title.Parent = header
 	textStroke(title, 3)
 
@@ -420,7 +420,7 @@ local function buildWindow(parent: Instance): ScreenGui
 	UIKit.corner(rewardBox, 10)
 	UIKit.stroke(rewardBox, UIKit.Colors.Gold, 1.5)
 
-	local rewardTitle = UIKit.label(rewardBox, "Recompensa de Descoberta", 14, UIKit.Colors.Gold, Enum.Font.GothamBlack)
+	local rewardTitle = UIKit.label(rewardBox, "Discovery Reward", 14, UIKit.Colors.Gold, Enum.Font.GothamBlack)
 	rewardTitle.Position = UDim2.fromOffset(8, 8)
 	rewardTitle.Size = UDim2.new(1, -16, 0, 18)
 	rewardTitle.TextXAlignment = Enum.TextXAlignment.Center
@@ -441,7 +441,7 @@ local function buildWindow(parent: Instance): ScreenGui
 	status.Font = Enum.Font.GothamBlack
 	status.TextSize = 18
 	status.TextColor3 = Color3.new(1, 1, 1)
-	status.Text = "BLOQUEADO"
+	status.Text = "LOCKED"
 	status.Parent = rewardBox
 	UIKit.corner(status, 8)
 	UIKit.stroke(status, OUTLINE, 2)
@@ -477,14 +477,14 @@ local function showDetail(dinoId: string?)
 	detail.Rarity.Text = dino.Rarity
 	detail.Rarity.TextColor3 = rarityColor(dino.Rarity)
 	-- base income (2× buff included) for a Pequeno / Normal one, up to ×37.5
-	-- for a Colossal Prismático
+	-- for a Colossal Prismatic
 	local perSecond = ItemUtils.getSpeciesIncomePerTick(dinoId) / EconomyConfig.IncomeTickInterval
 	local best = VariantConfig.Sizes.Colossal.IncomeMultiplier * VariantConfig.Skins.Prismatic.IncomeMultiplier
 	detail.Income.Text = if isFound
-		then string.format("Renda Passiva: %s (até %s)", ItemUtils.formatIncomePerSecond(perSecond), ItemUtils.formatIncomePerSecond(perSecond * best))
-		else "Renda Passiva: ???"
+		then string.format("Passive Income: %s (up to %s)", ItemUtils.formatIncomePerSecond(perSecond), ItemUtils.formatIncomePerSecond(perSecond * best))
+		else "Passive Income: ???"
 	detail.RewardValue.Text = "+$" .. DinosaurConfig.getDiscoveryReward(dinoId)
-	detail.Status.Text = if isFound then "RECEBIDO" else "BLOQUEADO"
+	detail.Status.Text = if isFound then "CLAIMED" else "LOCKED"
 	detail.Status.BackgroundColor3 = if isFound then RECEIVED else LOCKED
 end
 
@@ -586,7 +586,7 @@ local function buildZoneTab(entry: ZoneEntry, order: number)
 	levelText.TextScaled = true
 	levelText.TextXAlignment = Enum.TextXAlignment.Left
 	levelText.TextColor3 = Color3.new(1, 1, 1)
-	levelText.Text = string.format("Nível %d", zone.RequiredLevel)
+	levelText.Text = string.format("Level %d", zone.RequiredLevel)
 	levelText.Parent = tab
 	textStroke(levelText, 1)
 

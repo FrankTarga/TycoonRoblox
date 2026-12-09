@@ -46,7 +46,7 @@ local function build()
 	frame.Visible = false
 	frame.Parent = gui
 
-	local h = UIKit.label(frame, "MISSÃO", 18, UIKit.Colors.Gold, UIKit.Theme.Font)
+	local h = UIKit.label(frame, "MISSION", 18, UIKit.Colors.Gold, UIKit.Theme.Font)
 	h.TextXAlignment = Enum.TextXAlignment.Center
 	h.Position = UDim2.fromOffset(0, 0)
 	h.Size = UDim2.new(1, 0, 0, 22)
@@ -98,13 +98,13 @@ local function updateCard(payload: any)
 	if typeof(payload) ~= "table" then return end
 	card.Visible = true
 	if payload.Done then
-		header.Text = "MISSÕES"
-		titleLabel.Text = "Todas as missões completas!"
-		progressLabel.Text = "Continue crescendo seu parque"
+		header.Text = "MISSIONS"
+		titleLabel.Text = "All missions complete!"
+		progressLabel.Text = "Keep growing your park"
 		fill.Size = UDim2.fromScale(1, 1)
 		return
 	end
-	header.Text = string.format("MISSÃO %d/%d", payload.Index or 0, payload.Total or 0)
+	header.Text = string.format("MISSION %d/%d", payload.Index or 0, payload.Total or 0)
 	titleLabel.Text = tostring(payload.Title or "")
 	local current, target = tonumber(payload.Current) or 0, math.max(1, tonumber(payload.Target) or 1)
 	progressLabel.Text = string.format("%d / %d   ·   💵 $%d", current, target, tonumber(payload.Reward) or 0)

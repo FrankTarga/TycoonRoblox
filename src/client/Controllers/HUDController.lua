@@ -77,7 +77,7 @@ local function buildHUD()
 	toolLabel.Size = UDim2.new(1, -4, 0, 20)
 	toolLabel.TextSize = 16
 
-	-- level: star badge + "Nível N" + XP bar
+	-- level: star badge + "Level N" + XP bar
 	local star = Instance.new("TextLabel")
 	star.Name = "LevelStar"
 	star.BackgroundTransparency = 1
@@ -88,7 +88,7 @@ local function buildHUD()
 	star.Text = "⭐"
 	star.Parent = statsFrame
 
-	levelLabel = outlined(statsFrame, "LevelLabel", "Nível 1", UIKit.Theme.MoneyFont, Color3.new(1, 1, 1), 2.5)
+	levelLabel = outlined(statsFrame, "LevelLabel", "Level 1", UIKit.Theme.MoneyFont, Color3.new(1, 1, 1), 2.5)
 	levelLabel.Position = UDim2.fromOffset(40, 24)
 	levelLabel.Size = UDim2.fromOffset(110, 32)
 	levelLabel.TextSize = 28
@@ -183,7 +183,7 @@ local function updateHUD()
 	end
 
 	if levelLabel then
-		levelLabel.Text = string.format("Nível %d", currentLevel)
+		levelLabel.Text = string.format("Level %d", currentLevel)
 	end
 
 	if xpFill then

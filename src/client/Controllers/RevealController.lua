@@ -79,7 +79,7 @@ local function label(parent: Instance, text: string, size: number, color: Color3
 	return l
 end
 
---- "[Colossal] [Prismático] [Raro]" with each tag in its colour.
+--- "[Colossal] [Prismatic] [Rare]" with each tag in its colour.
 local function tagsText(item: any): string
 	local size = VariantConfig.getSize(item.SizeTier)
 	local skin = VariantConfig.getSkin(item.SkinTier)
@@ -304,7 +304,7 @@ local function banner(data: any)
 	local color = mainColor(item)
 	local rainbow = VariantConfig.getSkin(data.SkinTier).Animated
 	local icon = if rainbow then "🌈" elseif data.Source == "Merge" then "🧬" else "🦖"
-	local verb = if data.Source == "Merge" then "criou" else "encontrou"
+	local verb = if data.Source == "Merge" then "created" else "found"
 	local mine = data.UserId == player.UserId
 
 	local frame = Instance.new("Frame")
@@ -328,7 +328,7 @@ local function banner(data: any)
 	frame.Size = UDim2.new(0.9, 0, 0, 64)
 
 	local text = label(frame, string.format('%s <b>%s</b> %s <font color="#%s"><b>%s</b></font>!',
-		icon, if mine then "Você" else tostring(data.PlayerName), verb, color:ToHex(), string.upper(tostring(data.ItemName))),
+		icon, if mine then "You" else tostring(data.PlayerName), verb, color:ToHex(), string.upper(tostring(data.ItemName))),
 		18, Color3.new(1, 1, 1), Enum.Font.GothamBold)
 	text.Size = UDim2.new(1, -24, 1, 0)
 	text.Position = UDim2.fromOffset(12, 0)

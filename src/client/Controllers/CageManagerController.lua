@@ -12,7 +12,7 @@
 	    the caged and inventory dinosaurs (CageService.equipBestDinosaurs).
 	  - One row per caged dinosaur: model on a rarity-coloured tile, name, money per
 	    second, and a red "Vender" button (press twice: the first press asks to confirm).
-	    Empty slots show as "Jaula Vazia" at the end.
+	    Empty slots show as "Empty Slot" at the end.
 
 	The server decides everything; every call returns { Success, Message, State } and
 	the panel redraws from State (CageService.getManagerState).
@@ -215,7 +215,7 @@ local function buildRow(entry: any, order: number)
 	income.TextScaled = true
 	income.TextXAlignment = Enum.TextXAlignment.Left
 	income.TextColor3 = Color3.fromRGB(200, 205, 215)
-	-- "(+$25/s) Colossal ×5 · Prismático ×7.5 = ×37.5"
+	-- "(+$25/s) Colossal ×5 · Prismatic ×7.5 = ×37.5"
 	local size = VariantConfig.getSize(entry.SizeTier)
 	local skin = VariantConfig.getSkin(entry.SkinTier)
 	local function mult(n: number): string
@@ -229,7 +229,7 @@ local function buildRow(entry: any, order: number)
 		mult(size.IncomeMultiplier * skin.IncomeMultiplier))
 	income.Parent = row
 
-	local sell = chunkyButton(row, string.format("Vender $%s", short(entry.SellPrice)), RED)
+	local sell = chunkyButton(row, string.format("Sell $%s", short(entry.SellPrice)), RED)
 	sell.AnchorPoint = Vector2.new(1, 0.5)
 	sell.Position = UDim2.new(1, -8, 0.5, 0)
 	sell.Size = UDim2.fromOffset(100, 46)
@@ -243,12 +243,12 @@ local function buildRow(entry: any, order: number)
 			return
 		end
 		armedAt = os.clock()
-		sell.Text = "Confirmar?"
+		sell.Text = "Confirm?"
 		sell.BackgroundColor3 = Color3.fromRGB(240, 170, 30)
 		local stamp = armedAt
 		task.delay(2.5, function()
 			if armedAt == stamp and sell.Parent then
-				sell.Text = string.format("Vender $%s", short(entry.SellPrice))
+				sell.Text = string.format("Sell $%s", short(entry.SellPrice))
 				sell.BackgroundColor3 = RED
 			end
 		end)
@@ -267,7 +267,7 @@ local function buildEmptyRow(order: number)
 	row.Parent = list
 	UIKit.corner(row, 10)
 	UIKit.stroke(row, Color3.fromRGB(80, 86, 100), 1.5)
-	local text = UIKit.label(row, "Jaula Vazia", 16, UIKit.Colors.SubText, Enum.Font.GothamBold)
+	local text = UIKit.label(row, "Empty Slot", 16, UIKit.Colors.SubText, Enum.Font.GothamBold)
 	text.Size = UDim2.fromScale(1, 1)
 	text.TextXAlignment = Enum.TextXAlignment.Center
 end
@@ -285,21 +285,21 @@ local function render()
 	end
 
 	if countLabel then
-		countLabel.Text = string.format("%d/%d Ativos", state.Count, state.Capacity)
+		countLabel.Text = string.format("%d/%d Active", state.Count, state.Capacity)
 	end
 	if buyButton then
 		if state.CanBuySlot then
-			buyButton.Text = string.format("+1 JAULA [$%s]", short(state.SlotCost))
+			buyButton.Text = string.format("+1 SLOT [$%s]", short(state.SlotCost))
 			buyButton.BackgroundColor3 = if state.Money >= state.SlotCost then RED else Color3.fromRGB(120, 60, 60)
 		else
-			buyButton.Text = "JAULA MÁXIMA"
+			buyButton.Text = "CAGE FULL"
 			buyButton.BackgroundColor3 = UIKit.Colors.Disabled
 		end
 	end
 	if equipButton then
 		equipButton.Text = if state.InventoryDinosaurs > 0
-			then string.format("⭐ Equipar Melhores (%d na mochila)", state.InventoryDinosaurs)
-			else "⭐ Equipar Melhores"
+			then string.format("⭐ Equip Best (%d in backpack)", state.InventoryDinosaurs)
+			else "⭐ Equip Best"
 	end
 end
 
@@ -377,7 +377,7 @@ local function build()
 	screen = gui
 
 	-- Paw button (top of the right column)
-	local paw = UIKit.sideButton("CageManagerButton", "🐾", "Jaulas", ORANGE, "Right", 1)
+	local paw = UIKit.sideButton("CageManagerButton", "🐾", "Cages", ORANGE, "Right", 1)
 	paw.Activated:Connect(CageManagerController.toggle)
 	pawButton = paw
 
@@ -434,12 +434,12 @@ local function build()
 	count.TextScaled = true
 	count.TextXAlignment = Enum.TextXAlignment.Left
 	count.TextColor3 = Color3.new(1, 1, 1)
-	count.Text = "0/10 Ativos"
+	count.Text = "0/10 Active"
 	count.Parent = header
 	textStroke(count, 2.5)
 	countLabel = count
 
-	local buy = chunkyButton(header, "+1 JAULA", RED)
+	local buy = chunkyButton(header, "+1 SLOT", RED)
 	buy.AnchorPoint = Vector2.new(1, 0.5)
 	buy.Position = UDim2.new(1, -10, 0.5, 0)
 	buy.Size = UDim2.new(0.55, -14, 0, 42)
@@ -451,7 +451,7 @@ local function build()
 	buyButton = buy
 
 	-- Equip best
-	local equip = chunkyButton(frame, "⭐ Equipar Melhores", GREEN)
+	local equip = chunkyButton(frame, "⭐ Equip Best", GREEN)
 	equip.Position = UDim2.fromOffset(10, 70)
 	equip.Size = UDim2.new(1, -20, 0, 42)
 	equip.Activated:Connect(function()

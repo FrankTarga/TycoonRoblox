@@ -251,7 +251,7 @@ local function finish(userId: number)
 		local notice = ReplicatedStorage:FindFirstChild("RemoteEvents")
 		local progress = notice and notice:FindFirstChild("ProgressNotice") :: RemoteEvent?
 		if progress then
-			progress:FireClient(player, { Kind = "Info", Title = "Fusão pronta!", Text = "Colete na Máquina de Fusão (F)" })
+			progress:FireClient(player, { Kind = "Info", Title = "Merge ready!", Text = "Collect it at the Merge Machine (F)" })
 		end
 	end
 end
@@ -386,7 +386,7 @@ function MergeService.startMerge(userId: number, itemUIDs: any, mode: any): (boo
 	fireState(userId)
 	print(string.format("[MergeService] Player %d merging 3× %s → %s (fee $%d)",
 		userId, ItemUtils.getDisplayName(first), ItemUtils.getDisplayName(result), fee))
-	return true, "Fusão iniciada!"
+	return true, "Merge started!"
 end
 
 local function awardXP(userId: number, data: Types.PlayerData)
@@ -492,7 +492,7 @@ local function signText(parent: BasePart, face: Enum.NormalId)
 	title.Font = Enum.Font.FredokaOne
 	title.TextScaled = true
 	title.TextColor3 = GLOW
-	title.Text = "FUSÃO / EVOLUÇÃO"
+	title.Text = "MERGE / EVOLVE"
 	title.Parent = gui
 	local sub = Instance.new("TextLabel")
 	sub.BackgroundTransparency = 1
@@ -501,7 +501,7 @@ local function signText(parent: BasePart, face: Enum.NormalId)
 	sub.Font = Enum.Font.GothamBold
 	sub.TextScaled = true
 	sub.TextColor3 = Color3.fromRGB(235, 245, 255)
-	sub.Text = "3 dinossauros iguais → 1 evoluído"
+	sub.Text = "3 identical dinosaurs → 1 evolved"
 	sub.Parent = gui
 end
 
@@ -509,7 +509,7 @@ local function prompt(parent: Instance, name: string, action: string, key: Enum.
 	local p = Instance.new("ProximityPrompt")
 	p.Name = name
 	p.ActionText = action
-	p.ObjectText = "Máquina de Fusão"
+	p.ObjectText = "Merge Machine"
 	p.KeyboardKeyCode = key
 	p.GamepadKeyCode = pad
 	p.HoldDuration = 0
@@ -609,8 +609,8 @@ local function buildDefaultStation(): Model
 	local console = part(m, "Console", Vector3.new(4, 3, 1.6), CFrame.new(0, 1.6 + 1.5, -7), METAL, Enum.Material.Metal)
 	local screen = part(m, "ConsoleScreen", Vector3.new(3.4, 1.6, 0.1), CFrame.new(0, 1.6 + 2.4, -7.85) * CFrame.Angles(math.rad(-15), 0, 0), GLOW, Enum.Material.Neon, nil, false)
 	screen.Transparency = 0.2
-	prompt(console, OPEN_PROMPT_NAME, "Abrir Fusão", Enum.KeyCode.E, Enum.KeyCode.ButtonX)
-	prompt(console, COLLECT_PROMPT_NAME, "Coletar Dinossauro", Enum.KeyCode.F, Enum.KeyCode.ButtonY)
+	prompt(console, OPEN_PROMPT_NAME, "Open Merge", Enum.KeyCode.E, Enum.KeyCode.ButtonX)
+	prompt(console, COLLECT_PROMPT_NAME, "Collect Dinosaur", Enum.KeyCode.F, Enum.KeyCode.ButtonY)
 
 	m.PrimaryPart = base
 	m.WorldPivot = DEFAULT_CFRAME

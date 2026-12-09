@@ -101,13 +101,13 @@ local function renderDaily()
 	end
 	if claimButton then
 		if status.CanClaim then
-			UIKit.setButton(claimButton, string.format("RESGATAR DIA %d", status.Day), UIKit.Colors.Buy, not busy)
+			UIKit.setButton(claimButton, string.format("CLAIM DAY %d", status.Day), UIKit.Colors.Buy, not busy)
 		else
-			UIKit.setButton(claimButton, "Já resgatado hoje", UIKit.Colors.Disabled, false)
+			UIKit.setButton(claimButton, "Already claimed today", UIKit.Colors.Disabled, false)
 		end
 	end
 	if nextLabel then
-		nextLabel.Text = string.format("Sequência: %d dia(s) · próximo em %s · faltar um dia reinicia a sequência",
+		nextLabel.Text = string.format("Streak: %d day(s) · next in %s · missing a day resets the streak",
 			status.Streak, formatDuration(status.NextIn or 0))
 	end
 	dailyWindow.HeaderRight.Text = "$" .. PlayerState.Money
@@ -122,7 +122,7 @@ local function refreshDaily()
 end
 
 local function buildDaily()
-	local w = UIKit.window(playerGui, "DailyGui", "🎁 RECOMPENSA DIÁRIA", 760, 330)
+	local w = UIKit.window(playerGui, "DailyGui", "🎁 DAILY REWARD", 760, 330)
 	dailyWindow = w
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1
@@ -143,7 +143,7 @@ local function buildDaily()
 		card.Parent = row
 		UIKit.corner(card, 10)
 		UIKit.stroke(card)
-		local title = UIKit.label(card, "Dia " .. i, 16, UIKit.Colors.Gold, Enum.Font.FredokaOne)
+		local title = UIKit.label(card, "Day " .. i, 16, UIKit.Colors.Gold, Enum.Font.FredokaOne)
 		title.TextXAlignment = Enum.TextXAlignment.Center
 		title.Size = UDim2.new(1, 0, 0, 28)
 		local icon = UIKit.label(card, if i == 7 then "👑" elseif i == 3 or i == 5 then "🦴" else "💰", 30, Color3.new(1, 1, 1), Enum.Font.GothamBold)
@@ -171,7 +171,7 @@ local function buildDaily()
 	nl.Position = UDim2.fromOffset(0, 176)
 	nl.Size = UDim2.new(1, 0, 0, 18)
 	nextLabel = nl
-	local claim = UIKit.button(w.Body, "RESGATAR", UIKit.Colors.Buy)
+	local claim = UIKit.button(w.Body, "CLAIM", UIKit.Colors.Buy)
 	claim.Font = Enum.Font.FredokaOne
 	claim.TextSize = 20
 	claim.Position = UDim2.new(0.5, -150, 1, -48)
@@ -203,9 +203,9 @@ end
 -------------------------------------------------------------------------
 
 local function buildCodes()
-	local w = UIKit.window(playerGui, "CodesGui", "🎟️ CÓDIGOS", 420, 200)
+	local w = UIKit.window(playerGui, "CodesGui", "🎟️ CODES", 420, 200)
 	codeWindow = w
-	local tip = UIKit.label(w.Body, "Digite um código das nossas redes sociais:", 13, UIKit.Colors.SubText)
+	local tip = UIKit.label(w.Body, "Enter a code from our social media:", 13, UIKit.Colors.SubText)
 	tip.Size = UDim2.new(1, 0, 0, 20)
 	local box = Instance.new("TextBox")
 	box.PlaceholderText = "EX.: DINO100"
@@ -222,7 +222,7 @@ local function buildCodes()
 	UIKit.corner(box, 8)
 	UIKit.stroke(box)
 	codeBox = box
-	local redeem = UIKit.button(w.Body, "RESGATAR", PURPLE)
+	local redeem = UIKit.button(w.Body, "REDEEM", PURPLE)
 	redeem.Font = Enum.Font.FredokaOne
 	redeem.TextSize = 18
 	redeem.Position = UDim2.new(0, 0, 1, -44)
@@ -263,7 +263,7 @@ local function welcomeBack(data: any)
 	local scale = Instance.new("UIScale")
 	scale.Scale = 0
 	scale.Parent = card
-	local title = UIKit.label(card, "Bem-vindo de volta!", 24, UIKit.Colors.Gold, Enum.Font.FredokaOne)
+	local title = UIKit.label(card, "Welcome back!", 24, UIKit.Colors.Gold, Enum.Font.FredokaOne)
 	title.TextXAlignment = Enum.TextXAlignment.Center
 	title.Position = UDim2.fromOffset(0, 12)
 	title.Size = UDim2.new(1, 0, 0, 30)
@@ -276,11 +276,11 @@ local function welcomeBack(data: any)
 	text.Position = UDim2.fromOffset(16, 48)
 	text.Size = UDim2.new(1, -32, 0, 80)
 	text.Text = if pending > 0
-		then string.format('Você ficou fora por <b>%s</b>.\nSeus dinossauros renderam <font color="#55E66E"><b>%s</b></font>!\nPise no pad verde do seu lote para coletar.',
+		then string.format('You were away for <b>%s</b>.\nYour dinosaurs earned <font color="#55E66E"><b>%s</b></font>!\nStep on the green pad on your plot to collect.',
 			formatDuration(tonumber(data.Away) or 0), ItemUtils.formatMoney(pending))
-		else string.format("Você ficou fora por <b>%s</b>.\nColoque dinossauros na jaula para render dinheiro mesmo offline!",
+		else string.format("You were away for <b>%s</b>.\nPut dinosaurs in your cage to earn money even offline!",
 			formatDuration(tonumber(data.Away) or 0))
-	local ok = UIKit.button(card, "BORA!", UIKit.Colors.Buy)
+	local ok = UIKit.button(card, "LET'S GO!", UIKit.Colors.Buy)
 	ok.Font = Enum.Font.FredokaOne
 	ok.TextSize = 18
 	ok.Position = UDim2.new(0.5, -80, 1, -54)
@@ -311,7 +311,7 @@ function RewardsController.init()
 	sideGui = gui
 
 	-- left column, under Índice
-	local daily = UIKit.sideButton("DailyButton", "🎁", "Diário", Color3.fromRGB(90, 215, 40), "Left", 2)
+	local daily = UIKit.sideButton("DailyButton", "🎁", "Daily", Color3.fromRGB(90, 215, 40), "Left", 2)
 	daily.Activated:Connect(RewardsController.openDaily)
 	local badge = UIKit.label(daily, "!", 20, Color3.new(1, 1, 1), Enum.Font.FredokaOne)
 	badge.TextXAlignment = Enum.TextXAlignment.Center
@@ -326,7 +326,7 @@ function RewardsController.init()
 	UIKit.stroke(badge, UIKit.Theme.Outline, 2.5)
 	dailyBadge = badge
 
-	local codes = UIKit.sideButton("CodesButton", "🎟️", "Códigos", PURPLE, "Left", 3)
+	local codes = UIKit.sideButton("CodesButton", "🎟️", "Codes", PURPLE, "Left", 3)
 	codes.Activated:Connect(function()
 		if codeWindow then
 			codeWindow.Gui.Enabled = not codeWindow.Gui.Enabled

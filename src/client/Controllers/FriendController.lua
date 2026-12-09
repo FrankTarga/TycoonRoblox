@@ -56,7 +56,7 @@ end
 
 local function build()
 	-- right column, under the cage manager (paw)
-	local button = UIKit.sideButton("InviteButton", "👥", "Convidar", GREEN, "Right", 2)
+	local button = UIKit.sideButton("InviteButton", "👥", "Invite", GREEN, "Right", 2)
 
 	-- current bonus, a badge on the corner ("+10%" = what one friend gives)
 	local badge = Instance.new("TextLabel")
@@ -72,7 +72,7 @@ local function build()
 	UIKit.stroke(badge, OUTLINE, 2)
 	bonusLabel = badge
 
-	local hint = UIKit.label(button, "Amigos no servidor: +10% de renda cada", 11, Color3.new(1, 1, 1), Enum.Font.GothamBold)
+	local hint = UIKit.label(button, "Friends in the server: +10% income each", 11, Color3.new(1, 1, 1), Enum.Font.GothamBold)
 	hint.Visible = false
 	hint.BackgroundTransparency = 0.2
 	hint.BackgroundColor3 = Color3.fromRGB(20, 22, 30)

@@ -2,7 +2,7 @@
 --[[
 	TradeController
 	Trading UI (server: TradeService, which validates everything):
-	  - "Trocar" side button: list of players in the server, "PEDIR TROCA" on each.
+	  - "Trocar" side button: list of players in the server, "ASK TO TRADE" on each.
 	  - Invite popup: "<Fulano> quer trocar com você" — Aceitar / Recusar (30 s).
 	  - Trade window: my items (click to add/remove from my offer), my offer and their
 	    offer with names, tags and value, PRONTO / cancel. When both are ready a 5 s
@@ -144,7 +144,7 @@ local function toggleOffer(uid: string)
 		table.remove(uids, index)
 	else
 		if state and #uids >= state.MaxItems then
-			notify(string.format("No máximo %d itens", state.MaxItems), false)
+			notify(string.format("At most %d items", state.MaxItems), false)
 			return
 		end
 		table.insert(uids, uid)
@@ -160,7 +160,7 @@ local function render()
 		return
 	end
 	w.Gui.Enabled = true
-	w.HeaderRight.Text = "com " .. tostring(state.OtherName)
+	w.HeaderRight.Text = "with " .. tostring(state.OtherName)
 
 	local offered: { [string]: boolean } = {}
 	for _, item in state.MyOffer do offered[item.ItemUID] = true end
@@ -184,44 +184,44 @@ local function render()
 
 	local myTitle = my.Parent and my.Parent:FindFirstChild("MyOfferTitle") :: TextLabel?
 	if myTitle then
-		myTitle.Text = string.format("Sua oferta (%s)%s", ItemUtils.formatMoney(offerValue(state.MyOffer)), if state.MyReady then " ✔" else "")
+		myTitle.Text = string.format("Your offer (%s)%s", ItemUtils.formatMoney(offerValue(state.MyOffer)), if state.MyReady then " ✔" else "")
 	end
 	local theirTitle = their.Parent and their.Parent:FindFirstChild("TheirOfferTitle") :: TextLabel?
 	if theirTitle then
-		theirTitle.Text = string.format("Oferta de %s (%s)%s", tostring(state.OtherName), ItemUtils.formatMoney(offerValue(state.TheirOffer)), if state.TheirReady then " ✔" else "")
+		theirTitle.Text = string.format("%s's offer (%s)%s", tostring(state.OtherName), ItemUtils.formatMoney(offerValue(state.TheirOffer)), if state.TheirReady then " ✔" else "")
 	end
 
 	if readyButton then
 		if state.MyReady then
-			UIKit.setButton(readyButton, "CANCELAR PRONTO", UIKit.Colors.Disabled, true)
+			UIKit.setButton(readyButton, "UNREADY", UIKit.Colors.Disabled, true)
 		else
-			UIKit.setButton(readyButton, "PRONTO", UIKit.Colors.Buy, true)
+			UIKit.setButton(readyButton, "READY", UIKit.Colors.Buy, true)
 		end
 	end
 	if statusLabel then
 		if state.ConfirmAt then
 			local left = math.max(0, state.ConfirmAt - os.time())
-			statusLabel.Text = string.format("Confirmando em %ds… confira os itens!", left)
+			statusLabel.Text = string.format("Confirming in %ds… check the items!", left)
 			statusLabel.TextColor3 = UIKit.Colors.Gold
 		elseif state.MyReady and not state.TheirReady then
-			statusLabel.Text = "Esperando " .. tostring(state.OtherName) .. " ficar pronto"
+			statusLabel.Text = "Waiting for " .. tostring(state.OtherName) .. " to be ready"
 			statusLabel.TextColor3 = UIKit.Colors.SubText
 		elseif state.TheirReady then
-			statusLabel.Text = tostring(state.OtherName) .. " está pronto"
+			statusLabel.Text = tostring(state.OtherName) .. " is ready"
 			statusLabel.TextColor3 = UIKit.Colors.Money
 		else
-			statusLabel.Text = "Clique nos seus itens para oferecer. Qualquer mudança desfaz o PRONTO."
+			statusLabel.Text = "Click your items to offer them. Any change resets READY."
 			statusLabel.TextColor3 = UIKit.Colors.SubText
 		end
 	end
 end
 
 local function buildTradeWindow()
-	local w = UIKit.window(playerGui, "TradeGui", "🤝 TROCA", 860, 470)
+	local w = UIKit.window(playerGui, "TradeGui", "🤝 TRADE", 860, 470)
 	tradeWindow = w
 	w.Gui.Enabled = false
 	local colW = 1 / 3
-	local titles = { { "Mine", "Seus itens (clique para oferecer)" }, { "MyOffer", "Sua oferta" }, { "TheirOffer", "Oferta deles" } }
+	local titles = { { "Mine", "Your items (click to offer)" }, { "MyOffer", "Your offer" }, { "TheirOffer", "Their offer" } }
 	for i, t in titles do
 		local title = UIKit.label(w.Body, t[2], 14, UIKit.Colors.Gold, Enum.Font.FredokaOne)
 		title.Name = t[1] .. "Title"
@@ -233,7 +233,7 @@ local function buildTradeWindow()
 	status.Position = UDim2.new(0, 4, 1, -64)
 	status.Size = UDim2.new(1, -8, 0, 18)
 	statusLabel = status
-	local ready = UIKit.button(w.Body, "PRONTO", UIKit.Colors.Buy)
+	local ready = UIKit.button(w.Body, "READY", UIKit.Colors.Buy)
 	ready.Font = Enum.Font.FredokaOne
 	ready.TextSize = 18
 	ready.Position = UDim2.new(0.5, -210, 1, -42)
@@ -242,7 +242,7 @@ local function buildTradeWindow()
 		if state then call("TradeSetReady", not state.MyReady) end
 	end)
 	readyButton = ready
-	local cancel = UIKit.button(w.Body, "CANCELAR TROCA", UIKit.Colors.Danger)
+	local cancel = UIKit.button(w.Body, "CANCEL TRADE", UIKit.Colors.Danger)
 	cancel.Font = Enum.Font.FredokaOne
 	cancel.TextSize = 16
 	cancel.Position = UDim2.new(0.5, 40, 1, -42)
@@ -272,7 +272,7 @@ local function refreshPicker()
 			local name = UIKit.label(row, p.DisplayName, 16, UIKit.Colors.Text, Enum.Font.FredokaOne)
 			name.Position = UDim2.fromOffset(10, 0)
 			name.Size = UDim2.new(1, -160, 1, 0)
-			local ask = UIKit.button(row, "PEDIR TROCA", PINK)
+			local ask = UIKit.button(row, "ASK TO TRADE", PINK)
 			ask.Font = Enum.Font.FredokaOne
 			ask.TextSize = 14
 			ask.AnchorPoint = Vector2.new(1, 0.5)
@@ -289,7 +289,7 @@ local function refreshPicker()
 		end
 	end
 	if n == 0 then
-		local empty = UIKit.label(list, "Nenhum outro jogador no servidor. Convide amigos!", 14, UIKit.Colors.SubText)
+		local empty = UIKit.label(list, "No other players in the server. Invite friends!", 14, UIKit.Colors.SubText)
 		empty.Size = UDim2.new(1, 0, 0, 30)
 	end
 end
@@ -304,14 +304,14 @@ local function showInvite(data: any)
 	card.Parent = sideGui
 	UIKit.corner(card, 12)
 	UIKit.stroke(card, PINK, 3)
-	local text = UIKit.label(card, string.format("🤝 %s quer trocar com você!", tostring(data.FromName)), 16, UIKit.Colors.Text, Enum.Font.FredokaOne)
+	local text = UIKit.label(card, string.format("🤝 %s wants to trade with you!", tostring(data.FromName)), 16, UIKit.Colors.Text, Enum.Font.FredokaOne)
 	text.TextXAlignment = Enum.TextXAlignment.Center
 	text.Position = UDim2.fromOffset(10, 8)
 	text.Size = UDim2.new(1, -20, 0, 30)
-	local accept = UIKit.button(card, "ACEITAR", UIKit.Colors.Buy)
+	local accept = UIKit.button(card, "ACCEPT", UIKit.Colors.Buy)
 	accept.Position = UDim2.new(0, 20, 1, -56)
 	accept.Size = UDim2.new(0.5, -30, 0, 42)
-	local decline = UIKit.button(card, "RECUSAR", UIKit.Colors.Danger)
+	local decline = UIKit.button(card, "DECLINE", UIKit.Colors.Danger)
 	decline.Position = UDim2.new(0.5, 10, 1, -56)
 	decline.Size = UDim2.new(0.5, -30, 0, 42)
 	local from = data.FromUserId
@@ -348,9 +348,9 @@ function TradeController.init()
 	sideGui = gui
 
 	-- side button (right column)
-	local button = UIKit.sideButton("TradeButton", "🤝", "Trocar", PINK, "Right", 4)
+	local button = UIKit.sideButton("TradeButton", "🤝", "Trade", PINK, "Right", 4)
 
-	local w = UIKit.window(playerGui, "TradePickGui", "🤝 TROCAR COM…", 420, 380)
+	local w = UIKit.window(playerGui, "TradePickGui", "🤝 TRADE WITH…", 420, 380)
 	pickWindow = w
 	pickList = scroll(w.Body, UDim2.new(), UDim2.fromScale(1, 1))
 	w.Close.Activated:Connect(function() w.Gui.Enabled = false end)

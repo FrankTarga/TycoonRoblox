@@ -49,7 +49,7 @@ local invites: { [string]: number } = {} -- "from:to" → expires at (os.clock)
 local function notice(userId: number, text: string, isError: boolean?)
 	local player = Players:GetPlayerByUserId(userId)
 	if player and noticeRemote then
-		noticeRemote:FireClient(player, { Kind = if isError then "Error" else "Trade", Title = "Troca", Text = text })
+		noticeRemote:FireClient(player, { Kind = if isError then "Error" else "Trade", Title = "Trade", Text = text })
 	end
 end
 
@@ -122,17 +122,17 @@ function TradeService.execute(trade: Trade): (boolean, string)
 	local dataA = DataService.getPlayerData(trade.A.UserId)
 	local dataB = DataService.getPlayerData(trade.B.UserId)
 	if not dataA or not dataB then
-		return false, "Dados de jogador indisponíveis"
+		return false, "Player data unavailable"
 	end
 	for _, side in { trade.A, trade.B } do
 		for _, uid in side.Offer do
 			if not InventoryService.getItem(side.UserId, uid) then
-				return false, "Um item não está mais disponível"
+				return false, "An item is no longer available"
 			end
 		end
 	end
 	if #trade.A.Offer == 0 and #trade.B.Offer == 0 then
-		return false, "A troca está vazia"
+		return false, "The trade is empty"
 	end
 	local fromA: { Types.ItemData } = {}
 	local fromB: { Types.ItemData } = {}
@@ -152,7 +152,7 @@ function TradeService.execute(trade: Trade): (boolean, string)
 	end
 	print(string.format("[TradeService] Trade #%d done: %d → %d (%d items), %d → %d (%d items)",
 		trade.Id, trade.A.UserId, trade.B.UserId, #fromA, trade.B.UserId, trade.A.UserId, #fromB))
-	return true, "Troca concluída!"
+	return true, "Trade complete!"
 end
 
 -------------------------------------------------------------------------
@@ -161,43 +161,43 @@ end
 
 function TradeService.request(fromId: number, toId: any): (boolean, string)
 	if typeof(toId) ~= "number" or toId == fromId then
-		return false, "Jogador inválido"
+		return false, "Invalid player"
 	end
 	local target = Players:GetPlayerByUserId(toId)
 	local from = Players:GetPlayerByUserId(fromId)
 	if not target or not from then
-		return false, "Jogador não está no servidor"
+		return false, "Player is not in the server"
 	end
 	if tradesByUser[fromId] then
-		return false, "Você já está em uma troca"
+		return false, "You are already in a trade"
 	end
 	if tradesByUser[toId] then
-		return false, target.DisplayName .. " já está em uma troca"
+		return false, target.DisplayName .. " is already in a trade"
 	end
 	invites[fromId .. ":" .. toId] = os.clock() + INVITE_TTL
 	if inviteRemote then
 		inviteRemote:FireClient(target, { FromUserId = fromId, FromName = from.DisplayName, ExpiresIn = INVITE_TTL })
 	end
-	return true, "Pedido de troca enviado para " .. target.DisplayName
+	return true, "Trade request sent to " .. target.DisplayName
 end
 
 function TradeService.respond(toId: number, fromId: any, accept: any): (boolean, string)
-	if typeof(fromId) ~= "number" then return false, "Pedido inválido" end
+	if typeof(fromId) ~= "number" then return false, "Invalid request" end
 	local key = fromId .. ":" .. toId
 	local expires = invites[key]
 	invites[key] = nil
 	if not expires or os.clock() > expires then
-		return false, "O pedido expirou"
+		return false, "The request expired"
 	end
 	if accept ~= true then
-		notice(fromId, "Seu pedido de troca foi recusado")
-		return true, "Pedido recusado"
+		notice(fromId, "Your trade request was declined")
+		return true, "Request declined"
 	end
 	if tradesByUser[fromId] or tradesByUser[toId] then
-		return false, "Alguém já está em outra troca"
+		return false, "Someone is already in another trade"
 	end
 	if not Players:GetPlayerByUserId(fromId) then
-		return false, "Jogador saiu do servidor"
+		return false, "Player left the server"
 	end
 	nextId += 1
 	local trade: Trade = {
@@ -210,24 +210,24 @@ function TradeService.respond(toId: number, fromId: any, accept: any): (boolean,
 	tradesByUser[fromId] = trade
 	tradesByUser[toId] = trade
 	push(trade)
-	return true, "Troca aberta"
+	return true, "Trade opened"
 end
 
 function TradeService.setOffer(userId: number, uids: any): (boolean, string)
 	local trade = tradesByUser[userId]
-	if not trade then return false, "Você não está em uma troca" end
-	if typeof(uids) ~= "table" then return false, "Oferta inválida" end
+	if not trade then return false, "You are not in a trade" end
+	if typeof(uids) ~= "table" then return false, "Invalid offer" end
 	local offer: { string } = {}
 	local seen: { [string]: boolean } = {}
 	for _, uid in uids do
 		if typeof(uid) ~= "string" or seen[uid] then continue end
 		if not InventoryService.getItem(userId, uid) then
-			return false, "Item não encontrado"
+			return false, "Item not found"
 		end
 		seen[uid] = true
 		table.insert(offer, uid)
 		if #offer > MAX_ITEMS then
-			return false, string.format("No máximo %d itens", MAX_ITEMS)
+			return false, string.format("At most %d items", MAX_ITEMS)
 		end
 	end
 	local me = sides(trade, userId)
@@ -237,14 +237,14 @@ function TradeService.setOffer(userId: number, uids: any): (boolean, string)
 	push(trade)
 	if wasReady then
 		local _, other = sides(trade, userId)
-		notice(other.UserId, "⚠️ A oferta mudou! Confira antes de confirmar.")
+		notice(other.UserId, "⚠️ The offer changed! Check it before confirming.")
 	end
-	return true, "Oferta atualizada"
+	return true, "Offer updated"
 end
 
 function TradeService.setReady(userId: number, ready: any): (boolean, string)
 	local trade = tradesByUser[userId]
-	if not trade then return false, "Você não está em uma troca" end
+	if not trade then return false, "You are not in a trade" end
 	local me, other = sides(trade, userId)
 	me.Ready = ready == true
 	if not me.Ready then
@@ -262,15 +262,15 @@ function TradeService.setReady(userId: number, ready: any): (boolean, string)
 		end)
 	end
 	push(trade)
-	return true, if me.Ready then "Pronto" else "Não pronto"
+	return true, if me.Ready then "Ready" else "Not ready"
 end
 
 function TradeService.cancel(userId: number): (boolean, string)
 	local trade = tradesByUser[userId]
-	if not trade then return false, "Você não está em uma troca" end
+	if not trade then return false, "You are not in a trade" end
 	local player = Players:GetPlayerByUserId(userId)
-	close(trade, (if player then player.DisplayName else "Um jogador") .. " cancelou a troca", true)
-	return true, "Troca cancelada"
+	close(trade, (if player then player.DisplayName else "A player") .. " cancelled the trade", true)
+	return true, "Trade cancelled"
 end
 
 --- The trade a player is in (tests / other services).
@@ -300,7 +300,7 @@ function TradeService.init()
 				local ok, success, message = pcall(fn, player, ...)
 				if not ok then
 					warn("[TradeService]", name, success)
-					return { Success = false, Message = "Erro na troca" }
+					return { Success = false, Message = "Trade error" }
 				end
 				return { Success = success, Message = message }
 			end
@@ -331,7 +331,7 @@ function TradeService.init()
 	Players.PlayerRemoving:Connect(function(player)
 		local trade = tradesByUser[player.UserId]
 		if trade then
-			close(trade, player.DisplayName .. " saiu do servidor", true)
+			close(trade, player.DisplayName .. " left the server", true)
 		end
 		for key in invites do
 			local a, b = string.match(key, "^(%d+):(%d+)$")

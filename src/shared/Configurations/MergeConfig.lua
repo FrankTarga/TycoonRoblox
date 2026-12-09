@@ -75,13 +75,13 @@ function MergeConfig.getResultTiers(item: any, mode: string?): (string?, string?
 	local nextSize = MergeConfig.nextSize(size)
 	local nextSkin = MergeConfig.nextSkin(skin)
 	if not nextSize and not nextSkin then
-		return nil, "Already at the max tier (Colossal + Prismático)", nil
+		return nil, "Already at the max tier (Colossal + Prismatic)", nil
 	end
 	if mode == "Size" then
 		if not nextSize then return nil, "Size is already Colossal: evolve the skin", nil end
 		return nextSize, skin, "Size"
 	elseif mode == "Skin" then
-		if not nextSkin then return nil, "Skin is already Prismático: evolve the size", nil end
+		if not nextSkin then return nil, "Skin is already Prismatic: evolve the size", nil end
 		return size, nextSkin, "Skin"
 	end
 	-- Auto: the size first, the skin once the size is maxed

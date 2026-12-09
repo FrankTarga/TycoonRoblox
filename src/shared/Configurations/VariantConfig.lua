@@ -47,17 +47,17 @@ VariantConfig.DefaultSize = "Medium"
 VariantConfig.DefaultSkin = "Normal"
 
 -- Finds at or above these Orders are announced to the whole server (AnnounceService):
--- Titânico/Colossal, Diamante/Prismático, Lendário/Mítico.
+-- Titanic/Colossal, Diamond/Prismatic, Legendary/Mythic.
 VariantConfig.AnnounceMinSizeOrder = 5
 VariantConfig.AnnounceMinSkinOrder = 4
 VariantConfig.AnnounceMinRarityOrder = 5
 
 VariantConfig.Sizes = {
-	Small    = { Name = "Small",    DisplayName = "Pequeno",  Order = 1, Weight = 35, IncomeMultiplier = 1.0,  Scale = 0.85, Color = Color3.fromRGB(170, 170, 170) },
-	Medium   = { Name = "Medium",   DisplayName = "Médio",    Order = 2, Weight = 25, IncomeMultiplier = 1.25, Scale = 1.0,  Color = Color3.fromRGB(200, 200, 200) },
-	Large    = { Name = "Large",    DisplayName = "Grande",   Order = 3, Weight = 16, IncomeMultiplier = 1.6,  Scale = 1.25, Color = Color3.fromRGB(90, 200, 90) },
-	Giant    = { Name = "Giant",    DisplayName = "Gigante",  Order = 4, Weight = 11, IncomeMultiplier = 2.2,  Scale = 1.55, Color = Color3.fromRGB(70, 150, 255) },
-	Titanic  = { Name = "Titanic",  DisplayName = "Titânico", Order = 5, Weight = 8,  IncomeMultiplier = 3.2,  Scale = 1.9,  Color = Color3.fromRGB(180, 80, 255) },
+	Small    = { Name = "Small",    DisplayName = "Small",    Order = 1, Weight = 35, IncomeMultiplier = 1.0,  Scale = 0.85, Color = Color3.fromRGB(170, 170, 170) },
+	Medium   = { Name = "Medium",   DisplayName = "Medium",   Order = 2, Weight = 25, IncomeMultiplier = 1.25, Scale = 1.0,  Color = Color3.fromRGB(200, 200, 200) },
+	Large    = { Name = "Large",    DisplayName = "Large",    Order = 3, Weight = 16, IncomeMultiplier = 1.6,  Scale = 1.25, Color = Color3.fromRGB(90, 200, 90) },
+	Giant    = { Name = "Giant",    DisplayName = "Giant",    Order = 4, Weight = 11, IncomeMultiplier = 2.2,  Scale = 1.55, Color = Color3.fromRGB(70, 150, 255) },
+	Titanic  = { Name = "Titanic",  DisplayName = "Titanic",  Order = 5, Weight = 8,  IncomeMultiplier = 3.2,  Scale = 1.9,  Color = Color3.fromRGB(180, 80, 255) },
 	Colossal = { Name = "Colossal", DisplayName = "Colossal", Order = 6, Weight = 5,  IncomeMultiplier = 5.0,  Scale = 2.35, Color = Color3.fromRGB(255, 70, 70) },
 } :: { [string]: SizeInfo }
 
@@ -68,22 +68,22 @@ VariantConfig.Skins = {
 		Sparkles = false, Light = false, Animated = false,
 	},
 	Silver = {
-		Name = "Silver", DisplayName = "Prata", Order = 2, Weight = 20, IncomeMultiplier = 1.5,
+		Name = "Silver", DisplayName = "Silver", Order = 2, Weight = 20, IncomeMultiplier = 1.5,
 		Color = Color3.fromRGB(205, 212, 222), Material = Enum.Material.Foil, Reflectance = 0.25, Transparency = 0, Blend = 0.8,
 		Sparkles = true, Light = false, Animated = false,
 	},
 	Gold = {
-		Name = "Gold", DisplayName = "Ouro", Order = 3, Weight = 14, IncomeMultiplier = 2.5,
+		Name = "Gold", DisplayName = "Gold", Order = 3, Weight = 14, IncomeMultiplier = 2.5,
 		Color = Color3.fromRGB(255, 196, 46), Material = Enum.Material.Foil, Reflectance = 0.3, Transparency = 0, Blend = 0.85,
 		Sparkles = true, Light = true, Animated = false,
 	},
 	Diamond = {
-		Name = "Diamond", DisplayName = "Diamante", Order = 4, Weight = 9, IncomeMultiplier = 4.0,
+		Name = "Diamond", DisplayName = "Diamond", Order = 4, Weight = 9, IncomeMultiplier = 4.0,
 		Color = Color3.fromRGB(110, 230, 255), Material = Enum.Material.Glass, Reflectance = 0.35, Transparency = 0.15, Blend = 0.9,
 		Sparkles = true, Light = true, Animated = false,
 	},
 	Prismatic = {
-		Name = "Prismatic", DisplayName = "Prismático", Order = 5, Weight = 5, IncomeMultiplier = 7.5,
+		Name = "Prismatic", DisplayName = "Prismatic", Order = 5, Weight = 5, IncomeMultiplier = 7.5,
 		Color = Color3.fromRGB(255, 120, 230), Material = Enum.Material.SmoothPlastic, Reflectance = 0.2, Transparency = 0, Blend = 1,
 		Sparkles = true, Light = true, Animated = true,
 	},

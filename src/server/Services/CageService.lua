@@ -146,7 +146,7 @@ function CageService.registerDiscovery(userId: number, dinosaurId: string): (boo
 	local player = Players:GetPlayerByUserId(userId)
 	if player and QuestService then
 		local dino = DinosaurConfig.getDinosaur(dinosaurId)
-		QuestService.notice(player, "Discovery", "Novo Dinossauro Descoberto!",
+		QuestService.notice(player, "Discovery", "New Dinosaur Discovered!",
 			string.format("%s  +$%d", if dino then dino.Name else dinosaurId, reward))
 	end
 	print(string.format("[CageService] Player %d discovered %s (+$%d).", userId, dinosaurId, reward))
@@ -1136,7 +1136,7 @@ local function refreshIncomeBoards(plots: Instance)
 				local multiplier = require(script.Parent.FriendService).getIncomeMultiplier(owner)
 				if amount then amount.Text = "$" .. math.floor(total * multiplier) end
 				if hint then
-					local friends = if multiplier > 1 then string.format(" (+%d%% amigos)", math.floor((multiplier - 1) * 100 + 0.5)) else ""
+					local friends = if multiplier > 1 then string.format(" (+%d%% friends)", math.floor((multiplier - 1) * 100 + 0.5)) else ""
 					hint.Text = (if total > 0 then "Step here to collect" else "Dinosaur income appears here") .. friends
 				end
 				board.Enabled = true
@@ -1225,7 +1225,7 @@ function CageService.init()
 		bind("SellCagedDinosaur", function(player, cageId)
 			local ok, result = CageService.sellCagedDinosaur(player.UserId, cageId)
 			if ok then
-				return true, string.format("Dinossauro vendido por $%d", result)
+				return true, string.format("Dinosaur sold for $%d", result)
 			end
 			return false, tostring(result)
 		end)
@@ -1233,14 +1233,14 @@ function CageService.init()
 			local ok, result = CageService.equipBestDinosaurs(player.UserId)
 			if not ok then return false, tostring(result) end
 			if result.Added == 0 and result.Removed == 0 then
-				return true, "Seus melhores dinossauros já estão na jaula"
+				return true, "Your best dinosaurs are already in the cage"
 			end
-			return true, string.format("%d dinossauro(s) colocados na jaula", result.Added)
+			return true, string.format("%d dinosaur(s) placed in the cage", result.Added)
 		end)
 		bind("BuyCageSlot", function(player)
 			local ProgressionService = require(ServerScriptService.Services.ProgressionService)
 			local ok, reason = ProgressionService.buyCage(player.UserId)
-			if ok then return true, "+1 vaga na jaula!" end
+			if ok then return true, "+1 cage slot!" end
 			return false, if reason == "Insufficient funds" then "Dinheiro insuficiente" else tostring(reason)
 		end)
 		Players.PlayerRemoving:Connect(function(player)

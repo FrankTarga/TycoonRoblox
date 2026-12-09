@@ -41,7 +41,7 @@ RewardConfig.Codes = {
 -- Welcome back: shown when the player was away at least this long (seconds)
 RewardConfig.WelcomeBackAfter = 120
 
---- "$1,500 + 2 fósseis (Grande+, Ouro)" — for the UI.
+--- "$1,500 + 2 fossils (Large+, Gold)" — for the UI.
 function RewardConfig.describe(reward: Reward, money: number?): string
 	local parts = {}
 	local amount = money or reward.Money
@@ -58,14 +58,14 @@ function RewardConfig.describe(reward: Reward, money: number?): string
 	if fossil then
 		local extras = {}
 		if fossil.MinSize then
-			local names = { Small = "Pequeno", Medium = "Médio", Large = "Grande", Giant = "Gigante", Titanic = "Titânico", Colossal = "Colossal" }
+			local names = { Small = "Small", Medium = "Medium", Large = "Large", Giant = "Giant", Titanic = "Titanic", Colossal = "Colossal" }
 			table.insert(extras, (names[fossil.MinSize] or fossil.MinSize) .. "+")
 		end
 		if fossil.Skin then
-			local names = { Silver = "Prata", Gold = "Ouro", Diamond = "Diamante", Prismatic = "Prismático" }
+			local names = { Silver = "Silver", Gold = "Gold", Diamond = "Diamond", Prismatic = "Prismatic" }
 			table.insert(extras, names[fossil.Skin] or fossil.Skin)
 		end
-		local what = if fossil.Count == 1 then "1 fóssil" else fossil.Count .. " fósseis"
+		local what = if fossil.Count == 1 then "1 fossil" else fossil.Count .. " fossils"
 		table.insert(parts, what .. (if #extras > 0 then " (" .. table.concat(extras, ", ") .. ")" else ""))
 	end
 	return table.concat(parts, " + ")

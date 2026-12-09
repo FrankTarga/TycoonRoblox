@@ -2,7 +2,7 @@
 --[[
 	AnnounceService
 	Tells everyone in the server when a player gets something rare (ItemUtils.isAnnounceWorthy:
-	size Titânico+, skin Diamante+ or rarity Lendário+): RemoteEvent RareAnnouncement to
+	size Titanic+, skin Diamond+ or rarity Legendary+): RemoteEvent RareAnnouncement to
 	all clients, which show a banner, play a sound and light up the finder
 	(RevealController). Used by DiggingService (a dig) and MergeService (a merge result).
 ]]
