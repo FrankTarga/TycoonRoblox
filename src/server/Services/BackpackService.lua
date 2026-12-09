@@ -19,8 +19,11 @@ local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local DinoModels = require(ReplicatedStorage.Modules.DinoModels)
 local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
+local FossilAssets = require(ReplicatedStorage.Modules.FossilAssets)
 
 local BackpackService = {}
+
+local HELD_FOSSIL_LENGTH = 1.5 -- studs: fossils are scaled to this size in the hand
 
 --- Hotbar picture of an item: the species icon for dinosaurs (when one is set).
 local function iconOf(item: Types.ItemData): string
@@ -77,10 +80,19 @@ local function buildHandle(item: Types.ItemData): BasePart
 	local custom = if items then items:FindFirstChild(item.ConfigID) else nil
 	-- a dinosaur is held as a small copy of its species model
 	local dinoModel = if item.ItemType == "Dinosaur" and item.DinosaurID then DinoModels.clone(item.DinosaurID, 2.6) else nil
+	-- a fossil is held as its bone: under its crusts until it is cleaned
+	local fossilModel: Model? = nil
+	if item.ItemType == "Fossil" then
+		fossilModel = if item.IsCleaned then FossilAssets.getCleanFossil(item.ConfigID) else FossilAssets.getDirtyFossil(item.ConfigID, item.Rarity)
+		local length = fossilModel and fossilModel:GetAttribute("Length")
+		if fossilModel and fossilModel.PrimaryPart and typeof(length) == "number" and length > 0 then
+			fossilModel:ScaleTo(HELD_FOSSIL_LENGTH / length)
+		end
+	end
 
-	if dinoModel or (custom and custom:IsA("Model")) then
+	if dinoModel or fossilModel or (custom and custom:IsA("Model")) then
 		handle.Transparency = 1
-		local model = if dinoModel then dinoModel else (custom :: Model):Clone()
+		local model = dinoModel or fossilModel or (custom :: Model):Clone()
 		model:PivotTo(if dinoModel then handle.CFrame * CFrame.new(0, -0.4, 0) else handle.CFrame)
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
@@ -161,7 +173,20 @@ function BackpackService.sync(player: Player, autoEquip: boolean?)
 	local newestUID: string? = nil
 	for _, item in data.Inventory do
 		local tool = existing[item.ItemUID]
-		if tool then
+		-- A fossil that was just cleaned: rebuild its Tool so the hand shows the clean bone
+		-- (and keep holding it if it was held).
+		if tool and item.ItemType == "Fossil" and tool:GetAttribute("IsCleaned") ~= (item.IsCleaned == true) then
+			local wasHeld = tool.Parent == player.Character
+			existing[item.ItemUID] = nil
+			tool:Destroy()
+			local fresh = createTool(player, item)
+			updateTool(fresh, item)
+			fresh.Parent = backpack
+			if wasHeld then
+				task.defer(CarryingService.setCarriedItem, player.UserId, item.ItemUID)
+			end
+			tool = nil
+		elseif tool then
 			existing[item.ItemUID] = nil
 			updateTool(tool, item)
 		else

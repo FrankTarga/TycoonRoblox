@@ -14,6 +14,9 @@ export type EquipmentInfo = {
 	Tier: number,
 	SpeedMultiplier: number, -- Multiplier on excavation/cleaning speed
 	LuckBonus: number,       -- Additive luck bonus
+	CleanPower: number?,     -- Brushes: crust HP removed per stroke on the cleaning bench
+	BrushRadius: number?,    -- Brushes: reach of the bristles on the bench (also multiplies the stroke)
+	BrushColor: Color3?,     -- Brushes: handle colour of the 3D model
 	Cost: number,
 	RequiredLevel: number,
 	Icon: string,
@@ -67,6 +70,9 @@ EquipmentConfig.Equipment = {
 		Tier = 1,
 		SpeedMultiplier = 1.0,
 		LuckBonus = 0,
+		CleanPower = 1.0,
+		BrushRadius = 1.0,
+		BrushColor = Color3.fromRGB(150, 98, 52),
 		Cost = 0,
 		RequiredLevel = 1,
 		Icon = "rbxassetid://0",
@@ -79,6 +85,9 @@ EquipmentConfig.Equipment = {
 		Tier = 2,
 		SpeedMultiplier = 1.3,
 		LuckBonus = 5,
+		CleanPower = 2.2,
+		BrushRadius = 1.3,
+		BrushColor = Color3.fromRGB(40, 120, 220),
 		Cost = 200,
 		RequiredLevel = 2,
 		Icon = "rbxassetid://0",
@@ -91,6 +100,9 @@ EquipmentConfig.Equipment = {
 		Tier = 3,
 		SpeedMultiplier = 1.7,
 		LuckBonus = 15,
+		CleanPower = 5.5,
+		BrushRadius = 1.8,
+		BrushColor = Color3.fromRGB(70, 220, 235),
 		Cost = 800,
 		RequiredLevel = 5,
 		Icon = "rbxassetid://0",

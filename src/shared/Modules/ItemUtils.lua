@@ -151,6 +151,63 @@ function ItemUtils.getSellPrice(item: Types.ItemData): number
 	return math.max(1, math.floor(base * rarityMultiplier * cleanBonus * EconomyConfig.FossilSellMultiplier))
 end
 
+----------------------------------------------------------------------
+-- Fossil cleaning (bench minigame) — shared by CleaningService and CleaningController
+----------------------------------------------------------------------
+
+ItemUtils.Cleaning = {
+	Chunks = 8,             -- DirtChunk_1 … DirtChunk_8 on every dirty fossil
+	BaseTotalHP = 14,       -- all 8 crusts of a Common fossil: 14 strokes with a Basic Brush
+	StrokesPerSecond = 2,   -- a steady scrubbing pace (used for ExpectedCleanTime)
+	MinTimeFactor = 0.45,   -- the server accepts a finish after this share of ExpectedCleanTime
+	MinAllowedFloor = 0.6,  -- … and never sooner than this many seconds
+}
+
+export type CleaningStats = {
+	TotalDirtHP: number,         -- HP of all 8 crusts together
+	ChunkHP: number,             -- HP of one crust
+	StrokePower: number,         -- HP one full stroke removes (CleanPower × BrushRadius)
+	Strokes: number,             -- full strokes needed to clean the fossil
+	ExpectedCleanTime: number,   -- seconds of steady scrubbing
+	MinAllowedTime: number,      -- seconds the server waits before accepting the finish
+	BrushRadius: number,
+	DirtResistance: number,
+	RecommendedBrushTier: number,
+	BrushTier: number,
+	TooHard: boolean,            -- brush Tier below the rarity's RecommendedBrushTier
+}
+
+--- Pure: how hard a fossil is to clean with a brush.
+--- Crust HP grows with the fossil's rarity (RarityConfig.DirtResistance); each stroke
+--- removes CleanPower × BrushRadius HP (EquipmentConfig).
+function ItemUtils.getCleaningStats(fossilItem: Types.ItemData, brushInfo: any?): CleaningStats
+	local c = ItemUtils.Cleaning
+	local rarity = RarityConfig.getRarity(fossilItem.Rarity) :: any
+	local resistance = if rarity and rarity.DirtResistance then rarity.DirtResistance else 1
+	local recommended = if rarity and rarity.RecommendedBrushTier then rarity.RecommendedBrushTier else 1
+	local power = if brushInfo and brushInfo.CleanPower then brushInfo.CleanPower else 1
+	local radius = if brushInfo and brushInfo.BrushRadius then brushInfo.BrushRadius else 1
+	local tier = if brushInfo and brushInfo.Tier then brushInfo.Tier else 1
+
+	local total = c.BaseTotalHP * resistance
+	local strokePower = math.max(0.01, power * radius)
+	local strokes = total / strokePower
+	local expected = strokes / c.StrokesPerSecond
+	return {
+		TotalDirtHP = total,
+		ChunkHP = total / c.Chunks,
+		StrokePower = strokePower,
+		Strokes = strokes,
+		ExpectedCleanTime = expected,
+		MinAllowedTime = math.max(c.MinAllowedFloor, expected * c.MinTimeFactor),
+		BrushRadius = radius,
+		DirtResistance = resistance,
+		RecommendedBrushTier = recommended,
+		BrushTier = tier,
+		TooHard = tier < recommended,
+	}
+end
+
 --- Money per second a caged dinosaur makes (what CageService actually pays:
 --- BaseIncome every EconomyConfig.IncomeTickInterval seconds). 0 for non-dinosaurs.
 function ItemUtils.getDinosaurIncomePerSecond(item: Types.ItemData): number

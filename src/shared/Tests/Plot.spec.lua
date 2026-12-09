@@ -142,7 +142,7 @@ return function(PlotService: any, CarryingService: any, DNAExtractorService: any
 			InventoryService.addItem(OWNER_B.UserId, fossil)
 			CarryingService.setCarriedItem(OWNER_B.UserId, fossil.ItemUID)
 
-			local success, reason = CleaningService.cleanCarriedFossil(OWNER_B.UserId, stationA)
+			local success, reason = CleaningService.startCleaning(OWNER_B.UserId, stationA)
 			expect(success).toBe(false)
 			expect(reason).toBe("This belongs to another player's plot")
 			expect(fossil.IsCleaned).toBe(false)

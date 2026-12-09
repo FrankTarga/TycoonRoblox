@@ -1,0 +1,358 @@
+--!strict
+--[[
+	FossilAssets
+	Stylised low-poly models for the cleaning system, built from parts in code so they
+	live in the repository:
+
+	  Assets.Items.<FossilID>         clean fossil (polished ivory bone). BackpackService
+	                                  holds it once the fossil is clean.
+	  Assets.DirtyFossils.<FossilID>  the same bone under 8 crusts DirtChunk_1 … DirtChunk_8
+	                                  (removed one by one on the cleaning bench).
+	  Assets.Equipment.<BrushID>      archaeology brush: tier-coloured handle, metal ferrule,
+	  Assets.Items.<BrushID>          dense bristles, Attachment "BristleTip" at the tip.
+
+	FossilAssets.publish() (server, at start) puts any missing one into
+	ReplicatedStorage.Assets; a model already there (made by hand in Studio) is kept.
+	The get* functions return a copy from Assets, or build one if it is missing.
+
+	All models are Anchored, non-colliding, with a centred PrimaryPart ("Core"; for
+	brushes "Tip", at the bristle tip).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
+local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig)
+local RarityConfig = require(ReplicatedStorage.Configurations.RarityConfig)
+
+local FossilAssets = {}
+
+local IVORY = Color3.fromRGB(238, 226, 198)
+local IVORY_DARK = Color3.fromRGB(204, 186, 150)
+local ROOT = Color3.fromRGB(168, 136, 96)
+local GROOVE = Color3.fromRGB(176, 156, 118)
+
+-------------------------------------------------------------------------
+-- PART HELPERS
+-------------------------------------------------------------------------
+
+local function newPart(model: Model, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = shape or Enum.PartType.Block
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = model
+	return p
+end
+
+--- A cylinder standing along the Y axis of `cf`.
+local function upCylinder(model: Model, name: string, length: number, diameter: number, cf: CFrame, color: Color3, material: Enum.Material?): Part
+	return newPart(model, name, Vector3.new(length, diameter, diameter), cf * CFrame.Angles(0, 0, math.rad(90)), color, material, Enum.PartType.Cylinder)
+end
+
+--- A bending, tapering chain of segments growing along +Y from `cf` (round
+--- segments with balls at the joints, or flat blocks). Returns the CFrame at its end.
+local function chain(model: Model, name: string, cf: CFrame, segments: number, segLength: number,
+	r0: number, r1: number, bend: number, color: Color3, flat: number?): CFrame
+	local current = cf
+	for i = 1, segments do
+		local t = (i - 1) / math.max(1, segments - 1)
+		local d = (r0 + (r1 - r0) * t) * 2
+		current = current * CFrame.Angles(0, 0, bend)
+		local mid = current * CFrame.new(0, segLength / 2, 0)
+		if flat then
+			newPart(model, name, Vector3.new(d, segLength * 1.08, flat), mid, color)
+		else
+			upCylinder(model, name, segLength * 1.1, d, mid, color)
+			newPart(model, name .. "Joint", Vector3.new(d, d, d), current, color, nil, Enum.PartType.Ball)
+		end
+		current = current * CFrame.new(0, segLength, 0)
+	end
+	return current
+end
+
+local function finish(model: Model): Model
+	local cf, size = model:GetBoundingBox()
+	local core = newPart(model, "Core", Vector3.new(0.2, 0.2, 0.2), CFrame.new(cf.Position), IVORY)
+	core.Transparency = 1
+	model.PrimaryPart = core
+	model:SetAttribute("Length", math.max(size.X, size.Y, size.Z))
+	return model
+end
+
+-------------------------------------------------------------------------
+-- CLEAN FOSSILS (bone grows along +Y)
+-------------------------------------------------------------------------
+
+local BUILDERS: { [string]: (model: Model) -> () } = {}
+
+-- Curved conical tooth with a darker root and a serrated back edge.
+BUILDERS.TREX_TOOTH = function(model)
+	local base = CFrame.new(0, -1.1, 0)
+	upCylinder(model, "Root", 0.55, 0.62, base * CFrame.new(0, 0.1, 0), ROOT)
+	upCylinder(model, "RootTip", 0.3, 0.44, base * CFrame.new(0, -0.25, 0), ROOT)
+	newPart(model, "Collar", Vector3.new(0.72, 0.72, 0.72), base * CFrame.new(0, 0.38, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+	local tip = chain(model, "Crown", base * CFrame.new(0, 0.38, 0), 6, 0.34, 0.34, 0.07, math.rad(-7), IVORY)
+	newPart(model, "Tip", Vector3.new(0.14, 0.14, 0.14), tip, IVORY, nil, Enum.PartType.Ball)
+	-- serrations along the back edge
+	local edge = base * CFrame.new(0, 0.38, 0)
+	for i = 1, 6 do
+		edge = edge * CFrame.Angles(0, 0, math.rad(-7)) * CFrame.new(0, 0.34, 0)
+		local r = 0.34 + (0.07 - 0.34) * ((i - 1) / 5)
+		newPart(model, "Serration", Vector3.new(0.06, 0.22, 0.1), edge * CFrame.new(-r * 0.92, -0.17, 0), GROOVE)
+	end
+end
+
+-- Sickle-shaped claw on a knuckle.
+BUILDERS.RAPTOR_CLAW = function(model)
+	local base = CFrame.new(0.3, -1.0, 0)
+	newPart(model, "Knuckle", Vector3.new(0.78, 0.78, 0.78), base, IVORY_DARK, nil, Enum.PartType.Ball)
+	upCylinder(model, "Phalanx", 0.6, 0.5, base * CFrame.new(0, -0.35, 0), ROOT)
+	local tip = chain(model, "Blade", base * CFrame.new(0, 0.2, 0), 7, 0.3, 0.3, 0.05, math.rad(17), IVORY, 0.3)
+	newPart(model, "Tip", Vector3.new(0.1, 0.12, 0.12), tip, IVORY, nil, Enum.PartType.Ball)
+	-- keratin groove along the side
+	local groove = base * CFrame.new(0, 0.2, 0)
+	for _ = 1, 6 do
+		groove = groove * CFrame.Angles(0, 0, math.rad(17)) * CFrame.new(0, 0.3, 0)
+		newPart(model, "Groove", Vector3.new(0.05, 0.28, 0.32), groove * CFrame.new(0, -0.15, 0), GROOVE)
+	end
+end
+
+-- Big brow horn: wide rough base, long tapering curved cone with growth rings.
+BUILDERS.TRICERATOPS_HORN = function(model)
+	local base = CFrame.new(0, -1.25, 0)
+	upCylinder(model, "Base", 0.35, 1.35, base, ROOT)
+	for i = 1, 7 do
+		local a = math.rad(i * 51)
+		newPart(model, "BaseRock", Vector3.new(0.34, 0.34, 0.34), base * CFrame.new(math.cos(a) * 0.62, 0.05, math.sin(a) * 0.62), IVORY_DARK, nil, Enum.PartType.Ball)
+	end
+	local tip = chain(model, "Horn", base * CFrame.new(0, 0.15, 0), 7, 0.36, 0.58, 0.08, math.rad(-5), IVORY)
+	newPart(model, "Tip", Vector3.new(0.16, 0.16, 0.16), tip, IVORY, nil, Enum.PartType.Ball)
+	-- growth rings
+	local ring = base * CFrame.new(0, 0.15, 0)
+	for i = 1, 5 do
+		ring = ring * CFrame.Angles(0, 0, math.rad(-5)) * CFrame.new(0, 0.36, 0)
+		local d = (0.58 + (0.08 - 0.58) * (i / 6)) * 2 + 0.04
+		upCylinder(model, "Ring", 0.05, d, ring, GROOVE)
+	end
+end
+
+-- Neural spine: vertebra at the bottom, tall flat blade above with ridges.
+BUILDERS.SPINOSAURUS_SPINE = function(model)
+	local base = CFrame.new(0, -1.3, 0)
+	newPart(model, "Centrum", Vector3.new(0.8, 0.62, 0.62), base * CFrame.Angles(0, math.rad(90), 0), ROOT, nil, Enum.PartType.Cylinder)
+	newPart(model, "ProcessL", Vector3.new(0.55, 0.16, 0.2), base * CFrame.new(-0.5, 0.15, 0) * CFrame.Angles(0, 0, math.rad(20)), IVORY_DARK)
+	newPart(model, "ProcessR", Vector3.new(0.55, 0.16, 0.2), base * CFrame.new(0.5, 0.15, 0) * CFrame.Angles(0, 0, math.rad(-20)), IVORY_DARK)
+	local tip = chain(model, "Blade", base * CFrame.new(0, 0.3, 0), 7, 0.38, 0.3, 0.1, math.rad(-3), IVORY, 0.16)
+	newPart(model, "Tip", Vector3.new(0.22, 0.12, 0.16), tip, IVORY)
+	-- ridges along the blade
+	local ridge = base * CFrame.new(0, 0.3, 0)
+	for i = 1, 6 do
+		ridge = ridge * CFrame.Angles(0, 0, math.rad(-3)) * CFrame.new(0, 0.38, 0)
+		local w = (0.3 + (0.1 - 0.3) * (i / 7)) * 2
+		newPart(model, "Ridge", Vector3.new(w * 0.15, 0.36, 0.2), ridge * CFrame.new(0, -0.19, 0), GROOVE)
+	end
+end
+
+--- A generic bone for fossils without a builder (new FossilConfig entries).
+local function genericBone(model: Model)
+	upCylinder(model, "Shaft", 1.8, 0.4, CFrame.new(), IVORY)
+	newPart(model, "EndA", Vector3.new(0.7, 0.7, 0.7), CFrame.new(0, 0.95, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+	newPart(model, "EndB", Vector3.new(0.7, 0.7, 0.7), CFrame.new(0, -0.95, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+end
+
+function FossilAssets.buildCleanFossil(fossilId: string): Model
+	local model = Instance.new("Model")
+	model.Name = fossilId
+	local builder = BUILDERS[fossilId] or genericBone
+	builder(model)
+	model:SetAttribute("Kind", "CleanFossil")
+	return finish(model)
+end
+
+-------------------------------------------------------------------------
+-- DIRTY FOSSILS
+-------------------------------------------------------------------------
+
+--- Colours and material of the crust for a rarity (RarityConfig.DirtColor/DirtMaterial).
+function FossilAssets.applyDirtLook(model: Model, rarity: string)
+	local info = RarityConfig.getRarity(rarity) :: any
+	local color = if info and info.DirtColor then info.DirtColor else Color3.fromRGB(112, 78, 48)
+	local material = if info and info.DirtMaterial then info.DirtMaterial else Enum.Material.Ground
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") and string.sub(part.Name, 1, 10) == "DirtChunk_" then
+			local index = part:GetAttribute("ChunkIndex") or 1
+			-- a little variation between crusts
+			local shade = 0.9 + ((index * 37) % 20) / 100
+			part.Color = Color3.new(math.min(1, color.R * shade), math.min(1, color.G * shade), math.min(1, color.B * shade))
+			part.Material = material
+			part.Reflectance = if material == Enum.Material.Glass then 0.15 else 0
+			part.Transparency = if rarity == "Mythic" then 0.12 else 0
+		end
+	end
+end
+
+--- The clean bone covered by DirtChunk_1 … DirtChunk_8, spread from the bottom to
+--- the top of the bone, alternating sides.
+function FossilAssets.buildDirtyFossil(fossilId: string, rarity: string?): Model
+	local model = FossilAssets.buildCleanFossil(fossilId)
+	model:SetAttribute("Kind", "DirtyFossil")
+	local bones: { BasePart } = {}
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") and part.Name ~= "Core" then
+			table.insert(bones, part)
+		end
+	end
+	local cf, size = model:GetBoundingBox()
+	local bottom = cf.Position.Y - size.Y / 2
+	local count = 8
+	for i = 1, count do
+		local y = bottom + size.Y * ((i - 0.5) / count)
+		-- centre of the bone at this height
+		local sum, n, thick = Vector3.zero, 0, 0.3
+		for _, b in bones do
+			if math.abs(b.Position.Y - y) < size.Y / count then
+				sum += b.Position
+				n += 1
+				thick = math.max(thick, math.min(b.Size.Y, b.Size.Z, b.Size.X))
+			end
+		end
+		local center = if n > 0 then sum / n else Vector3.new(cf.Position.X, y, cf.Position.Z)
+		local side = if i % 2 == 0 then 1 else -1
+		local d = math.max(thick * 1.7, size.Y / count * 1.45)
+		local chunk = newPart(model, "DirtChunk_" .. i, Vector3.new(d, d, d),
+			CFrame.new(center.X + side * 0.06, y, center.Z + side * 0.05), Color3.new(0.4, 0.3, 0.2), Enum.Material.Ground, Enum.PartType.Ball)
+		chunk:SetAttribute("ChunkIndex", i)
+		chunk:SetAttribute("BaseSize", chunk.Size)
+		-- a couple of pebbles stuck to the crust (decor, removed with it)
+		for k = 1, 2 do
+			local a = math.rad(i * 70 + k * 140)
+			local pebble = newPart(model, "Pebble", Vector3.new(d * 0.32, d * 0.32, d * 0.32),
+				chunk.CFrame * CFrame.new(math.cos(a) * d * 0.42, (k - 1.5) * d * 0.3, math.sin(a) * d * 0.42), IVORY_DARK, Enum.Material.Slate, Enum.PartType.Ball)
+			pebble.Parent = chunk
+		end
+	end
+	FossilAssets.applyDirtLook(model, rarity or (FossilConfig.getFossil(fossilId) or { Rarity = "Common" } :: any).Rarity)
+	return model
+end
+
+-------------------------------------------------------------------------
+-- BRUSHES (bristles at the bottom, PrimaryPart "Tip" at the bristle tip)
+-------------------------------------------------------------------------
+
+function FossilAssets.buildBrush(brushId: string): Model
+	local info = EquipmentConfig.getEquipment(brushId) :: any
+	local tier = if info then info.Tier else 1
+	local handleColor = if info and info.BrushColor then info.BrushColor else Color3.fromRGB(150, 98, 52)
+	local model = Instance.new("Model")
+	model.Name = brushId
+
+	local tip = newPart(model, "Tip", Vector3.new(0.1, 0.1, 0.1), CFrame.new(), handleColor)
+	tip.Transparency = 1
+	local attach = Instance.new("Attachment")
+	attach.Name = "BristleTip"
+	attach.Parent = tip
+
+	-- bristles: a dense block plus loose tufts
+	local bristleColor = if tier >= 3 then Color3.fromRGB(245, 245, 250) elseif tier == 2 then Color3.fromRGB(60, 50, 45) else Color3.fromRGB(232, 205, 150)
+	newPart(model, "Bristles", Vector3.new(0.5, 0.55, 0.2), CFrame.new(0, 0.3, 0), bristleColor, Enum.Material.Fabric)
+	for i = -2, 2 do
+		newPart(model, "Tuft", Vector3.new(0.07, 0.62, 0.07), CFrame.new(i * 0.1, 0.28, 0.08), bristleColor, Enum.Material.Fabric)
+		newPart(model, "Tuft", Vector3.new(0.07, 0.6, 0.07), CFrame.new(i * 0.1 + 0.05, 0.29, -0.08), bristleColor, Enum.Material.Fabric)
+	end
+
+	-- metal ferrule
+	local metal = if tier >= 3 then Color3.fromRGB(200, 210, 225) else Color3.fromRGB(170, 170, 175)
+	newPart(model, "Ferrule", Vector3.new(0.56, 0.3, 0.26), CFrame.new(0, 0.7, 0), metal, Enum.Material.Metal)
+	newPart(model, "FerruleRim", Vector3.new(0.6, 0.06, 0.3), CFrame.new(0, 0.56, 0), metal, Enum.Material.Metal)
+	upCylinder(model, "Neck", 0.25, 0.3, CFrame.new(0, 0.95, 0), metal, Enum.Material.Metal)
+
+	-- ergonomic handle: thick grip, waist, rounded end
+	upCylinder(model, "Handle", 1.1, 0.32, CFrame.new(0, 1.6, 0), handleColor)
+	upCylinder(model, "Grip", 0.5, 0.36, CFrame.new(0, 1.45, 0), handleColor:Lerp(Color3.new(0, 0, 0), 0.25), Enum.Material.Fabric)
+	newPart(model, "End", Vector3.new(0.34, 0.34, 0.34), CFrame.new(0, 2.15, 0), handleColor, nil, Enum.PartType.Ball)
+	if tier >= 3 then
+		newPart(model, "Gem", Vector3.new(0.22, 0.22, 0.22), CFrame.new(0, 2.32, 0) * CFrame.Angles(math.rad(45), 0, math.rad(45)), Color3.fromRGB(120, 240, 255), Enum.Material.Neon)
+	elseif tier == 2 then
+		upCylinder(model, "Band", 0.06, 0.37, CFrame.new(0, 1.9, 0), Color3.fromRGB(255, 210, 90), Enum.Material.Metal)
+	end
+
+	model.PrimaryPart = tip
+	model:SetAttribute("Kind", "Brush")
+	return model
+end
+
+-------------------------------------------------------------------------
+-- LOOKUP & PUBLISH
+-------------------------------------------------------------------------
+
+local function folder(parent: Instance, name: string): Instance
+	local f = parent:FindFirstChild(name)
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = name
+		f.Parent = parent
+	end
+	return f
+end
+
+local function fromAssets(sub: string, id: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local f = if assets then assets:FindFirstChild(sub) else nil
+	local m = if f then f:FindFirstChild(id) else nil
+	if m and m:IsA("Model") then
+		return m:Clone()
+	end
+	return nil
+end
+
+--- A copy of the dirty fossil for this fossil and rarity.
+function FossilAssets.getDirtyFossil(fossilId: string, rarity: string): Model
+	local model = fromAssets("DirtyFossils", fossilId) or FossilAssets.buildDirtyFossil(fossilId, rarity)
+	FossilAssets.applyDirtLook(model, rarity)
+	return model
+end
+
+function FossilAssets.getCleanFossil(fossilId: string): Model
+	return fromAssets("Items", fossilId) or FossilAssets.buildCleanFossil(fossilId)
+end
+
+function FossilAssets.getBrush(brushId: string): Model
+	return fromAssets("Equipment", brushId) or FossilAssets.buildBrush(brushId)
+end
+
+--- Server: fills ReplicatedStorage.Assets with every missing fossil/brush model.
+function FossilAssets.publish()
+	local assets = folder(ReplicatedStorage, "Assets")
+	local items = folder(assets, "Items")
+	local dirty = folder(assets, "DirtyFossils")
+	local equipment = folder(assets, "Equipment")
+	for fossilId, info in FossilConfig.Fossils do
+		if not items:FindFirstChild(fossilId) then
+			FossilAssets.buildCleanFossil(fossilId).Parent = items
+		end
+		if not dirty:FindFirstChild(fossilId) then
+			FossilAssets.buildDirtyFossil(fossilId, info.Rarity).Parent = dirty
+		end
+	end
+	for _, brush in EquipmentConfig.getEquipmentByType("Brush") do
+		if not equipment:FindFirstChild(brush.EquipmentID) then
+			FossilAssets.buildBrush(brush.EquipmentID).Parent = equipment
+		end
+		if not items:FindFirstChild(brush.EquipmentID) then
+			FossilAssets.buildBrush(brush.EquipmentID).Parent = items
+		end
+	end
+end
+
+return FossilAssets
