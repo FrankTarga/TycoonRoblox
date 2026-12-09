@@ -1205,6 +1205,38 @@ Workspace/
 
 ---
 
+## 30b. VIRALITY & RETENTION SYSTEMS
+
+- **Reveal + announcements** (RevealController, AnnounceService). Each dig shows a suspense card that shakes longer the rarer the find (ItemUtils.getHypeLevel). Finds that pass ItemUtils.isAnnounceWorthy (size Titanic+, skin Diamond+ or rarity Legendary+) go to the whole server: a top banner plus a pillar of light over the finder. Remote: RareAnnouncement.
+- **Friends** (FriendService, FriendController). Each Roblox friend in the server adds +10% to collected cage income, up to +50% (EconomyConfig.FriendBonusPerFriend / MaxFriendBonus). The bonus is shown on the "Convidar" button (SocialService:PromptGameInvite) and on the income pad. The invite dialog is suggested once per session after the player's own rare find.
+- **Rewards** (RewardService, RewardConfig, RewardsController):
+  - Daily reward on a 7-day cycle (UTC days; missing a day resets the streak).
+  - Promo codes: RewardConfig.Codes, once per player.
+  - Offline income is capped at 2 h (EconomyConfig.OfflineIncomeMaxSeconds).
+  - A "welcome back" card.
+  - PlayerData gains Daily, LastSeen, RedeemedCodes and Onboarding.
+- **Leaderboards** (LeaderboardService):
+  - leaderstats: Renda/s and Índice.
+  - OrderedDataStores: Leaderboard_Income_v1, Colossal_v1 and Index_v1.
+  - A hub board at (44, 0, 38), facing the plaza.
+- **Events** (EventService, EventConfig, EventController):
+  - Prismatic Weekend (Saturday–Sunday UTC): special skins ×2.
+  - Meteor Shower (minutes 30–40 of every hour): +1 luck, digging ×1.5 faster, meteors on screen.
+  - EventService.forceEvent(id, seconds) runs an event for testing.
+- **Visits** (VisitService, VisitController): teleport to any player's park; plot signs show income per second.
+- **First minutes:** for a new player's first 5 digs the cooldown is halved, and the very first fossil is at least Large and Silver. The first DNA extraction and first incubation take 25% of the normal time.
+- **New species** (models generated with generate_mesh, stored in Assets.Dinosaurs with their parts named):
+
+  | Species | Rarity | Fossil | Zones |
+  |---|---|---|---|
+  | Ankylosaurus | Uncommon | ANKYLOSAURUS_CLUB | Desert Canyon, Frozen Tundra |
+  | Pteranodon | Rare | PTERANODON_CREST | Frozen Tundra, Volcanic Ridge |
+  | Brachiosaurus | Legendary | BRACHIOSAURUS_VERTEBRA | Volcanic Ridge |
+  | Mosasaurus | Mythic | MOSASAURUS_JAW | Volcanic Ridge |
+
+- **Trading** (TradeService, TradeController): invite → both offer up to 8 items → both PRONTO → 5 s countdown → atomic swap, re-validated on the server. Any change clears PRONTO on both sides and warns the other player.
+---
+
 ## 31. FINAL PROJECT OBJECTIVE
 
 Build a stable, modular, multiplayer-ready Roblox tycoon game with a satisfying physical gameplay loop.

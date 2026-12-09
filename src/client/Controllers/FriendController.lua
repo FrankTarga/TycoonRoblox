@@ -102,9 +102,10 @@ local function build()
 
 	-- current bonus, a badge on the corner ("+10%" = what one friend gives)
 	local badge = Instance.new("TextLabel")
-	badge.AnchorPoint = Vector2.new(0.5, 0.5)
-	badge.Position = UDim2.new(1, -4, 0, 4)
-	badge.Size = UDim2.fromOffset(46, 22)
+	badge.AnchorPoint = Vector2.new(1, 0)
+	badge.Position = UDim2.new(1, -3, 0, 3)
+	badge.Size = UDim2.fromOffset(38, 18)
+	badge.ZIndex = 3
 	badge.Font = Enum.Font.FredokaOne
 	badge.TextScaled = true
 	badge.TextColor3 = Color3.new(1, 1, 1)

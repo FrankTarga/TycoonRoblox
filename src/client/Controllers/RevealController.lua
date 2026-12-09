@@ -134,7 +134,7 @@ local function reveal(item: any)
 	local card = Instance.new("Frame")
 	card.Name = "RevealCard"
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
-	card.Position = UDim2.fromScale(0.5, 0.42)
+	card.Position = UDim2.fromScale(0.5, 0.56) -- below the rare-find banner
 	card.Size = UDim2.fromOffset(320, 360)
 	card.BackgroundColor3 = Color3.fromRGB(22, 26, 34)
 	card.BackgroundTransparency = 0.05
