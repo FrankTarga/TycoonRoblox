@@ -16,6 +16,7 @@ export type ZoneInfo = {
 	RarityMultipliers: { [string]: number }, -- Rarity name → weight multiplier
 	LuckMultiplier: number,
 	ExcavationCooldown: number,           -- Seconds between digs
+	FossilWeights: { [string]: number }?, -- FossilID → base roll weight (replaces the rarity weight); each zone favours its new dinosaur
 	Description: string,
 }
 
@@ -44,6 +45,7 @@ ZoneConfig.Zones = {
 		RequiredLevel = 2,
 		UnlockCost = 300,
 		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW" },
+		FossilWeights = { RAPTOR_CLAW = 70, TREX_TOOTH = 30 },
 		RarityMultipliers = {
 			Common    = 0.8,
 			Uncommon  = 1.4,
@@ -62,6 +64,7 @@ ZoneConfig.Zones = {
 		RequiredLevel = 5,
 		UnlockCost = 1500,
 		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "TRICERATOPS_HORN" },
+		FossilWeights = { TRICERATOPS_HORN = 65, RAPTOR_CLAW = 20, TREX_TOOTH = 15 },
 		RarityMultipliers = {
 			Common    = 0.6,
 			Uncommon  = 1.2,
@@ -80,6 +83,7 @@ ZoneConfig.Zones = {
 		RequiredLevel = 10,
 		UnlockCost = 5000,
 		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "TRICERATOPS_HORN", "SPINOSAURUS_SPINE" },
+		FossilWeights = { SPINOSAURUS_SPINE = 60, TRICERATOPS_HORN = 20, RAPTOR_CLAW = 12, TREX_TOOTH = 8 },
 		RarityMultipliers = {
 			Common    = 0.4,
 			Uncommon  = 1.0,

@@ -11,8 +11,9 @@
 	      IncubatorInsertPrompt   holding DNA, incubator idle
 	      CagePlacementPrompt     holding a dinosaur
 	      CageCollectPrompt       the cage has income waiting (shown on the collect pad)
-	It also highlights the physical upgrade button (tag UpgradeButton) under the mouse, and
-	presses it through RequestMachineUpgrade when the click comes while a tool is held.
+	It also highlights the physical buttons under the mouse (machine upgrades, tag
+	UpgradeButton, and zone unlock consoles, tag UnlockButton), and presses them through
+	RequestMachineUpgrade / RequestZoneUnlock when the click comes while a tool is held.
 
 	This is presentation only: the server validates every action.
 	Plot ownership comes from the OwnerUserId attribute on each Workspace.Plots model.
@@ -137,7 +138,7 @@ local function watchPlot(plot: Instance)
 end
 
 -------------------------------------------------------------------------
--- UPGRADE BUTTONS (hover highlight, clicks while holding a tool)
+-- PHYSICAL BUTTONS (hover highlight, clicks while holding a tool)
 -- ClickDetectors stop firing while a Tool is equipped, and players usually hold an
 -- item, so the button under the mouse is found by raycast and pressed through
 -- RequestMachineUpgrade (the server validates it like a normal click).
@@ -164,6 +165,10 @@ local function buttonAt(ray: Ray): Instance?
 	while node and node ~= workspace do
 		if CollectionService:HasTag(node, "UpgradeButton") then
 			return if ownPlotOf(node) then node else nil
+		elseif CollectionService:HasTag(node, "UnlockButton") then
+			-- Zone unlock consoles are shared; hide them once the zone is unlocked.
+			local unlocked = string.split(tostring(player:GetAttribute("UnlockedZones") or ""), ",")
+			return if table.find(unlocked, node:GetAttribute("ZoneID")) then nil else node
 		end
 		node = node.Parent
 	end
@@ -189,7 +194,8 @@ end
 
 local function setupUpgradeButtons()
 	local remotes = ReplicatedStorage:WaitForChild("RemoteEvents", 10)
-	local remote = if remotes then remotes:WaitForChild("RequestMachineUpgrade", 5) else nil
+	local upgradeRemote = if remotes then remotes:WaitForChild("RequestMachineUpgrade", 5) else nil
+	local unlockRemote = if remotes then remotes:WaitForChild("RequestZoneUnlock", 5) else nil
 
 	RunService.RenderStepped:Connect(function()
 		local camera = workspace.CurrentCamera
@@ -210,7 +216,9 @@ local function setupUpgradeButtons()
 		local camera = workspace.CurrentCamera
 		if not camera then return end
 		local button = buttonAt(camera:ScreenPointToRay(input.Position.X, input.Position.Y)) -- GUI space
-		if button and remote and remote:IsA("RemoteEvent") then
+		if not button then return end
+		local remote = if CollectionService:HasTag(button, "UnlockButton") then unlockRemote else upgradeRemote
+		if remote and remote:IsA("RemoteEvent") then
 			remote:FireServer(button)
 		end
 	end)

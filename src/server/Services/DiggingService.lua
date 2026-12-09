@@ -84,10 +84,11 @@ local function rollFossil(zoneInfo: ZoneConfig.ZoneInfo, shovelInfo: EquipmentCo
 		local fossil = FossilConfig.getFossil(fossilId)
 		if fossil then
 			local rarity = RarityConfig.getRarity(fossil.Rarity)
-			local baseWeight = if rarity then rarity.Weight else 10
+			local zoneWeight = if zoneInfo.FossilWeights then zoneInfo.FossilWeights[fossilId] else nil
+			local baseWeight = zoneWeight or (if rarity then rarity.Weight else 10)
 
-			-- Apply zone rarity multiplier if defined
-			local zoneMultiplier = if zoneInfo.RarityMultipliers and zoneInfo.RarityMultipliers[fossil.Rarity]
+			-- Apply zone rarity multiplier if defined (zone weights already include it)
+			local zoneMultiplier = if zoneWeight == nil and zoneInfo.RarityMultipliers and zoneInfo.RarityMultipliers[fossil.Rarity]
 				then zoneInfo.RarityMultipliers[fossil.Rarity]
 				else 1.0
 
@@ -121,6 +122,20 @@ local function rollFossil(zoneInfo: ZoneConfig.ZoneInfo, shovelInfo: EquipmentCo
 	end
 
 	return candidates[#candidates].fossilId
+end
+
+--- The ZoneID of a dig spot. The client sends the part holding the prompt (e.g. a
+--- spot model's DigPit), while the attribute sits on the spot model, so look upwards.
+function DiggingService.getZoneIdOf(inst: Instance): string?
+	local node: Instance? = inst
+	while node and node ~= workspace do
+		local id = node:GetAttribute("ZoneID")
+		if typeof(id) == "string" and id ~= "" then
+			return id
+		end
+		node = node.Parent
+	end
+	return nil
 end
 
 -------------------------------------------------------------------------
@@ -182,8 +197,8 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 	end
 
 	-- 4. Identify zone and validate player access
-	local zoneId = spot:GetAttribute("ZoneID")
-	if typeof(zoneId) ~= "string" or zoneId == "" then
+	local zoneId = DiggingService.getZoneIdOf(spot)
+	if not zoneId then
 		zoneId = "BEGINNER_SITE"
 	end
 

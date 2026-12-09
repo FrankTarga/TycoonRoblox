@@ -5,10 +5,12 @@
 	  - Machine speed upgrades: a physical console with a round button next to the DNA
 	    Extractor and Incubator of each plot, clicked or tapped (ClickDetector, tag
 	    UpgradeButton; MachineConfig.Upgrades, each level cuts the processing time).
-	  - Zone unlocks: a prompt (key R) on every locked excavation zone
-	    (ProgressionService.unlockZone).
-	Button labels are refreshed every second for the plot's owner. Every purchase is
-	validated on the server; the result is shown with QuestService.notice.
+	  - Zone unlocks: a force-field barrier around every locked dig zone with an unlock
+	    console in front (tag UnlockButton; ProgressionService.unlockZone). Players see and
+	    bump into a barrier only until they unlock that zone (client ZoneBarrierController).
+	Button labels refresh every second; Money / Level / UnlockedZones are mirrored as
+	player attributes for the client. Every purchase is validated on the server; the
+	result is shown with QuestService.notice.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -26,7 +28,6 @@ local PlotService = nil
 local ProgressionService = nil
 local QuestService = nil
 
-local PROMPT_KEY = Enum.KeyCode.R
 local REACH = 14
 
 -- Tag → (MachineID, structure kind, display name)
@@ -45,25 +46,6 @@ local function getMoneyRemote(): RemoteEvent?
 	local folder = ReplicatedStorage:FindFirstChild("RemoteEvents")
 	local remote = if folder then folder:FindFirstChild("MoneyUpdated") else nil
 	return if remote and remote:IsA("RemoteEvent") then remote else nil
-end
-
-local function anchorPart(inst: Instance): BasePart?
-	if inst:IsA("BasePart") then return inst end
-	if inst:IsA("Model") then
-		return inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart", true)
-	end
-	return nil
-end
-
-local function makePrompt(parent: BasePart, name: string): ProximityPrompt
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = name
-	prompt.KeyboardKeyCode = PROMPT_KEY
-	prompt.HoldDuration = 0.5
-	prompt.MaxActivationDistance = 10
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = parent
-	return prompt
 end
 
 local function feedback(player: Player, ok: boolean, title: string, reason: string?)
@@ -303,16 +285,184 @@ local function setupMachine(machine: Instance, tag: string)
 end
 
 -------------------------------------------------------------------------
--- ZONES
+-- ZONES — a force-field barrier around every locked dig zone, with an unlock
+-- console in front (facing the beginner camp). Built once for everyone in
+-- Workspace.ZoneBarriers (DigZones only holds the spots). The parts do not
+-- collide on the server; client ZoneBarrierController makes them solid and
+-- visible only for players who have not unlocked that zone yet, and colours the
+-- console from the player's Money / Level / UnlockedZones attributes.
 -------------------------------------------------------------------------
 
-local function setupZonePrompts()
+local BARRIER_SEGMENTS = 28
+local BARRIER_HEIGHT = 9
+local ZONE_COLORS: { [string]: Color3 } = {
+	DESERT_CANYON = Color3.fromRGB(255, 170, 70),
+	FROZEN_TUNDRA = Color3.fromRGB(120, 210, 255),
+	VOLCANIC_RIDGE = Color3.fromRGB(255, 90, 60),
+}
+
+local unlockButtons: { [Instance]: string } = {} -- console model → ZoneID
+
+--- Mirrors what the barrier consoles need on each player (read by ZoneBarrierController).
+local function refreshPlayerAttributes()
+	for _, player in Players:GetPlayers() do
+		local data = DataService.getPlayerData(player.UserId) :: any
+		if data then
+			player:SetAttribute("Money", data.Money)
+			player:SetAttribute("Level", data.Level)
+			player:SetAttribute("UnlockedZones", table.concat(data.UnlockedZones or {}, ","))
+		end
+	end
+end
+
+local function pressUnlock(player: Player, console: Instance)
+	local zoneId = unlockButtons[console]
+	local zone = if zoneId then ZoneConfig.getZone(zoneId) else nil
+	if not zone or busy[player] then return end
+	busy[player] = true
+	task.delay(0.3, function()
+		busy[player] = nil
+	end)
+
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+	local consolePart = (console :: Model).PrimaryPart
+	if not root or not consolePart or (root.Position - consolePart.Position).Magnitude > REACH + 4 then
+		feedback(player, false, "Can't unlock", "Too far away")
+		return
+	end
+
+	local button = console:FindFirstChild("Button") :: BasePart?
+	if button then
+		local rest = button.CFrame
+		button.CFrame = rest * CFrame.new(-0.15, 0, 0)
+		task.delay(0.15, function()
+			button.CFrame = rest
+		end)
+	end
+	local ok, why = ProgressionService.unlockZone(player.UserId, zoneId :: string)
+	if ok then
+		refreshPlayerAttributes()
+	end
+	feedback(player, ok, if ok then zone.Name .. " unlocked!" else "Can't unlock", why)
+end
+
+local function buildBarrier(folder: Instance, spot: Instance, zone: ZoneConfig.ZoneInfo, campCenter: Vector3)
+	local center: CFrame, size: Vector3
+	if spot:IsA("Model") then
+		center, size = spot:GetBoundingBox()
+	else
+		center, size = (spot :: BasePart).CFrame, (spot :: BasePart).Size
+	end
+	local floorY = spot:GetPivot().Position.Y - 0.4
+	local c = Vector3.new(center.Position.X, floorY, center.Position.Z)
+	local radius = math.max(size.X, size.Z) * 0.72 + 3
+	local color = ZONE_COLORS[zone.ZoneID] or Color3.fromRGB(255, 200, 80)
+
+	local model = Instance.new("Model")
+	model.Name = zone.ZoneID .. "Barrier"
+	model:SetAttribute("ZoneID", zone.ZoneID)
+
+	-- Force-field ring
+	local wall = Instance.new("Model")
+	wall.Name = "Wall"
+	wall.Parent = model
+	local segWidth = 2 * math.pi * radius / BARRIER_SEGMENTS + 0.15
+	for i = 1, BARRIER_SEGMENTS do
+		local a = (i - 0.5) / BARRIER_SEGMENTS * math.pi * 2
+		local pos = c + Vector3.new(math.cos(a) * radius, BARRIER_HEIGHT / 2, math.sin(a) * radius)
+		local panel = newPart(wall, "Panel", Vector3.new(segWidth, BARRIER_HEIGHT, 0.4), CFrame.lookAt(pos, Vector3.new(c.X, pos.Y, c.Z)), color, Enum.Material.ForceField)
+		panel.Transparency = 0.2
+		if i % 4 == 0 then
+			local post = newPart(wall, "Post", Vector3.new(0.8, BARRIER_HEIGHT + 0.6, 0.8), CFrame.new(c + Vector3.new(math.cos(a) * radius, (BARRIER_HEIGHT + 0.6) / 2, math.sin(a) * radius)), CONSOLE_COLOR, Enum.Material.Metal)
+			newPart(wall, "PostLight", Vector3.new(1, 0.4, 1), post.CFrame * CFrame.new(0, (BARRIER_HEIGHT + 0.6) / 2 + 0.2, 0), color, Enum.Material.Neon)
+		end
+	end
+
+	-- Unlock console just outside the ring, facing the camp
+	local toCamp = (campCenter - c) * Vector3.new(1, 0, 1)
+	local front = if toCamp.Magnitude > 1 then toCamp.Unit else Vector3.new(0, 0, -1)
+	local spotPos = c + front * (radius + 2.2)
+	local base = CFrame.lookAt(spotPos, spotPos + front)
+
+	local console = Instance.new("Model")
+	console.Name = "UnlockConsole"
+	local H = 3.4
+	local body = newPart(console, "Console", Vector3.new(3, H, 1.6), base * CFrame.new(0, H / 2, 0), CONSOLE_COLOR, Enum.Material.Metal)
+	newPart(console, "Trim", Vector3.new(3.1, 0.2, 1.7), base * CFrame.new(0, H + 0.1, 0), color)
+	newPart(console, "Foot", Vector3.new(3.4, 0.25, 1.9), base * CFrame.new(0, 0.125, 0), CONSOLE_COLOR, Enum.Material.Metal)
+	local bezel = newPart(console, "Bezel", Vector3.new(0.2, 1.8, 1.8), base * CFrame.new(0, H + 0.3, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(30, 34, 40), Enum.Material.Metal)
+	bezel.Shape = Enum.PartType.Cylinder
+	local button = newPart(console, "Button", Vector3.new(0.35, 1.45, 1.45), base * CFrame.new(0, H + 0.52, 0) * CFrame.Angles(0, 0, math.rad(90)), BUTTON_GREEN, Enum.Material.Neon)
+	button.Shape = Enum.PartType.Cylinder
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Label"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 60
+	gui.LightInfluence = 0.2
+	gui.Parent = body
+	local title = newLabel(gui, "Title", UDim2.fromScale(0.06, 0.06), UDim2.fromScale(0.88, 0.16), Enum.Font.GothamBlack, color)
+	title.Text = "UNLOCK"
+	local name = newLabel(gui, "ZoneName", UDim2.fromScale(0.06, 0.23), UDim2.fromScale(0.88, 0.14), Enum.Font.GothamBold, Color3.fromRGB(235, 240, 245))
+	name.Text = zone.Name
+	local price = newLabel(gui, "Price", UDim2.fromScale(0.06, 0.4), UDim2.fromScale(0.88, 0.3), Enum.Font.FredokaOne, BUTTON_GREEN)
+	price.Text = "$" .. zone.UnlockCost
+	local detail = newLabel(gui, "Detail", UDim2.fromScale(0.08, 0.73), UDim2.fromScale(0.84, 0.14), Enum.Font.GothamBold, Color3.fromRGB(235, 240, 245))
+	detail.Text = string.format("Level %d", zone.RequiredLevel)
+
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide = false -- solid only on the clients of players who have not unlocked it
+		end
+	end
+	for _, d in console:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide = d.Name == "Console" or d.Name == "Foot"
+		end
+	end
+
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = REACH
+	click.Parent = console
+	console.PrimaryPart = body
+	console:SetAttribute("ZoneID", zone.ZoneID)
+	console:SetAttribute("UnlockCost", zone.UnlockCost)
+	console:SetAttribute("RequiredLevel", zone.RequiredLevel)
+	console.Parent = model
+	CollectionService:AddTag(console, "UnlockButton")
+	unlockButtons[console] = zone.ZoneID
+	click.MouseClick:Connect(function(player: Player)
+		pressUnlock(player, console)
+	end)
+
+	CollectionService:AddTag(model, "ZoneBarrier")
+	model.Parent = folder
+end
+
+local function setupZoneBarriers()
 	local zones = workspace:FindFirstChild("DigZones")
 	if not zones then return end
+	local folder = workspace:FindFirstChild("ZoneBarriers")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "ZoneBarriers"
+		folder.Parent = workspace
+	end
+
+	-- The beginner camp, where the consoles face.
+	local campCenter = Vector3.new(0, 0, 0)
+	for _, spot in zones:GetChildren() do
+		if spot:GetAttribute("ZoneID") == "BEGINNER_SITE" then
+			campCenter = spot:GetPivot().Position
+		end
+	end
+
 	for _, spot in zones:GetChildren() do
 		local zoneId = spot:GetAttribute("ZoneID")
 		if typeof(zoneId) ~= "string" then
-			-- Models keep the attribute on a child part
+			-- Models may keep the attribute on a child part
 			for _, d in spot:GetDescendants() do
 				local id = d:GetAttribute("ZoneID")
 				if typeof(id) == "string" then
@@ -322,17 +472,8 @@ local function setupZonePrompts()
 			end
 		end
 		local zone = if typeof(zoneId) == "string" then ZoneConfig.getZone(zoneId) else nil
-		local digPrompt = spot:FindFirstChildWhichIsA("ProximityPrompt", true)
-		local part = if digPrompt and digPrompt.Parent and digPrompt.Parent:IsA("BasePart") then digPrompt.Parent else anchorPart(spot)
-		if zone and zone.UnlockCost > 0 and part and not part:FindFirstChild("UnlockPrompt") then
-			local prompt = makePrompt(part :: BasePart, "UnlockPrompt")
-			prompt.ObjectText = string.format("%s · Level %d", zone.Name, zone.RequiredLevel)
-			prompt.ActionText = string.format("Unlock $%d", zone.UnlockCost)
-			local zoneKey = zoneId :: string
-			prompt.Triggered:Connect(function(player: Player)
-				local ok, why = ProgressionService.unlockZone(player.UserId, zoneKey)
-				feedback(player, ok, if ok then zone.Name .. " unlocked!" else "Can't unlock", why)
-			end)
+		if zone and zone.UnlockCost > 0 and not folder:FindFirstChild(zone.ZoneID .. "Barrier") then
+			buildBarrier(folder, spot, zone, campCenter)
 		end
 	end
 end
@@ -356,9 +497,17 @@ function UnlockService.init()
 		end
 	end
 
-	setupZonePrompts()
+	setupZoneBarriers()
 
 	local remotes = ReplicatedStorage:WaitForChild("RemoteEvents", 10)
+	local unlockRemote = if remotes then remotes:WaitForChild("RequestZoneUnlock", 5) else nil
+	if unlockRemote and unlockRemote:IsA("RemoteEvent") then
+		unlockRemote.OnServerEvent:Connect(function(player: Player, console: any)
+			if typeof(console) == "Instance" and unlockButtons[console] then
+				pressUnlock(player, console)
+			end
+		end)
+	end
 	local upgradeRemote = if remotes then remotes:WaitForChild("RequestMachineUpgrade", 5) else nil
 	if upgradeRemote and upgradeRemote:IsA("RemoteEvent") then
 		upgradeRemote.OnServerEvent:Connect(function(player: Player, button: any)
@@ -377,6 +526,7 @@ function UnlockService.init()
 			for machine, ui in machineButtons do
 				refreshMachineButton(machine, ui)
 			end
+			refreshPlayerAttributes()
 		end
 	end)
 

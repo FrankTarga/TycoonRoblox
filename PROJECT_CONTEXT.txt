@@ -910,7 +910,7 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 - `ProgressNotice` remote {Kind = "LevelUp" | "Quest" | "Info" | "Error", Title, Text}: banners for the first two, HUD toasts for the others.
 - `UnlockService` (there was no UI for these before):
   - machine speed upgrades (2026-12-08: a physical console, model `UpgradeButton` tagged `UpgradeButton`, stands at the front-right of each plot's DNA Extractor and Incubator; its round button is clicked or tapped (`ClickDetector`, 14 studs) and the front shows price / level / time saved, green when affordable, red when not, grey at max. ClickDetectors do not fire while a Tool is held, so client `PlotController` raycasts the click and fires `RequestMachineUpgrade(buttonModel)`; the server validates both the same way): `PlayerData.MachineUpgrades[MachineID]`, `MachineConfig.Upgrades` (time ×1 / 0.8 / 0.6 / 0.45; costs $150 / $400 / $900), applied when processing starts;
-  - "Unlock $X" prompt (R) on every locked dig zone (`ProgressionService.unlockZone`).
+  - zone unlocks (2026-12-08): `Workspace.ZoneBarriers.<ZoneID>Barrier` (tag `ZoneBarrier`) is a ring of ForceField panels around every locked dig zone, with an `UnlockConsole` (tag `UnlockButton`, attributes ZoneID / UnlockCost / RequiredLevel) just outside it, facing the beginner camp. A click or tap on its round button calls `ProgressionService.unlockZone`; while a tool is held, the click goes through `RequestZoneUnlock(console)`. The server builds the barrier without collision. Client `ZoneBarrierController` makes it solid and visible only for players who have not unlocked the zone, and colours the console from the player attributes `Money`, `Level` and `UnlockedZones`, which UnlockService mirrors every second.
   Labels refresh every second for the plot owner. (The "Buy Cage" prompt was removed: see "One big cage".)
 
 **One big cage + new map (2026-12-08, not playtested):**
@@ -1082,6 +1082,8 @@ StarterPlayer/
       ShopController.lua
       SellController.lua
       CageDinoAnimator.lua
+      PromptUIController.lua
+      ZoneBarrierController.lua
     UI/
       UIKit.lua
       PlayerState.lua
@@ -1121,7 +1123,9 @@ Workspace/
 7. **IncubatorService:** Authoritative per-player state machine for Dinosaur incubation (Idle/Processing states, DNA validation, item consumption, incubation timer, dinosaur item generation, automatic inventory collection, XP award, auto-provisioned machine).
 8. **CageService:** Authoritative dinosaur cage management and passive income system (placement validation, dinosaur consumption, passive income generation, income capping, authoritative collection into money balance, dinosaur retrieval, auto-provisioned cage).
 9. **ProgressionService:** Authoritative economy store, equipment purchasing and equipping, zone unlocks, plot expansions, cage purchases, and fossil selling.
-10. **Client Controllers:** `ExcavationController`, `CarryController`, `InventoryController`, `CleaningController`, `MachineController`, `CageController`, `HUDController`, `PlotController`, `CarryHintController`, `MachineStatusController`, `ShopController`, `SellController`.
+10. **Client Controllers:** `ExcavationController`, `CarryController`, `InventoryController`, `CleaningController`, `MachineController`, `CageController`, `HUDController`, `PlotController`, `CarryHintController`, `MachineStatusController`, `ShopController`, `SellController`, `CageDinoAnimator`, `PromptUIController`, `ZoneBarrierController`.
+   - `PromptUIController` sets every ProximityPrompt to `Style = Custom` on the client and draws a compact pill instead of the default UI: the key cap fills while held, several prompts on one part stack up, and the pill can also be tapped or clicked.
+   - Dig zones (2026-12-08): `DiggingService.getZoneIdOf` reads `ZoneID` from the dug part or any ancestor. The prompt sits on the spot's `DigPit` and the attribute on the spot model; before, every zone rolled as BEGINNER_SITE (T-Rex only) and the unlock check was skipped. `ZoneConfig.FossilWeights` makes each zone favour its new dinosaur (Desert: 70% Raptor; Tundra: 65% Triceratops; Volcanic: 60% Spinosaurus).
 13. **BackpackService:** Mirrors the inventory into default Roblox Backpack tools; equipping a tool carries the item; new items go straight into empty hands.
 14. **TravelService:** Teleport pads between each plot and the dig site.
 11. **Spec tests:** `.spec.lua` suites in `src/shared/Tests`, run in Studio by `TestRunner.server.lua`. 105/105 passing (2026-12-08).
