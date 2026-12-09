@@ -279,6 +279,26 @@ local function column(side: string): Frame
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.HorizontalAlignment = if side == "Left" then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Right
 	layout.Parent = f
+
+	-- Fit the column between the top of the screen and the bottom HUD (stats block on
+	-- the left, meteor timer on the right): on short screens it shrinks instead of
+	-- covering them.
+	local uiScale = Instance.new("UIScale")
+	uiScale.Parent = f
+	local screen = gui :: ScreenGui
+	local BOTTOM_RESERVED, TOP_MARGIN = 150, 10
+	local function fit()
+		local avail = screen.AbsoluteSize.Y - BOTTOM_RESERVED - TOP_MARGIN
+		local content = layout.AbsoluteContentSize.Y / math.max(uiScale.Scale, 0.01)
+		if avail <= 0 or content <= 0 then return end
+		uiScale.Scale = math.clamp(avail / content, 0.5, 1)
+		f.Position = UDim2.new(f.Position.X.Scale, f.Position.X.Offset, 0, TOP_MARGIN + avail / 2)
+	end
+	f.AnchorPoint = Vector2.new(f.AnchorPoint.X, 0.5)
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+	task.defer(fit)
+
 	sideColumns[side] = f
 	return f
 end

@@ -1353,7 +1353,7 @@ function CageService.init()
 			local ProgressionService = require(ServerScriptService.Services.ProgressionService)
 			local ok, reason = ProgressionService.buyCage(player.UserId)
 			if ok then return true, "+1 cage slot!" end
-			return false, if reason == "Insufficient funds" then "Dinheiro insuficiente" else tostring(reason)
+			return false, if reason == "Insufficient funds" then "Not enough money" else tostring(reason)
 		end)
 		Players.PlayerRemoving:Connect(function(player)
 			lastCall[player.UserId] = nil

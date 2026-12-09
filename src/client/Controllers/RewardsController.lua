@@ -185,6 +185,12 @@ local function buildDaily()
 			notify(tostring(result.Message), result.Success == true)
 		end
 		renderDaily()
+		-- after a successful claim, get out of the way so the player can play
+		if typeof(result) == "table" and result.Success then
+			task.delay(1.2, function()
+				w.Gui.Enabled = false
+			end)
+		end
 	end)
 	claimButton = claim
 	w.Close.Activated:Connect(function()

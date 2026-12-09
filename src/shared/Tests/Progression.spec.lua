@@ -151,12 +151,13 @@ return function(ProgressionService: any)
 		it("should expand plot, deducting scaled cost and incrementing ExpansionLevel", function()
 			local data = DataService.getPlayerData(userId)
 			local cost = EconomyConfig.getPlotExpansionCost(1) -- Base cost: 500
+			local startMoney = if data then data.Money else 0
 
 			local success, _ = ProgressionService.expandPlot(userId)
 			expect(success).toBe(true)
 
 			if data then
-				expect(data.Money).toBe(1000 - cost)
+				expect(data.Money).toBe(startMoney - cost)
 				expect(data.PlotData.ExpansionLevel).toBe(2)
 			end
 		end)

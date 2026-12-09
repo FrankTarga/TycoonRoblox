@@ -47,6 +47,7 @@ local CarryController = nil
 local HUDController = nil
 
 local WIDTH, HEIGHT = 760, 560
+local AUTO_FINISH_AT = 0.95 -- progress at which the remaining crust falls off on its own
 local OUTLINE = Color3.fromRGB(12, 18, 32)
 local GREEN = Color3.fromRGB(70, 235, 110)
 local BLUEPRINT = Color3.fromRGB(20, 58, 96)
@@ -439,6 +440,15 @@ local function scrub(from: Vector2, to: Vector2)
 		lastSound = now
 		playSound(SOUND_BRUSH, 0.25, 0.9 + math.random() * 0.4)
 	end
+	-- last specks: from 95% the rest falls off by itself (no hunting tiny bits)
+	if progress() >= AUTO_FINISH_AT then
+		for _, c in chunks do
+			if not c.Cleared then
+				c.HP = 0
+				clearChunk(c)
+			end
+		end
+	end
 	updateProgress()
 
 	-- all crusts gone?
@@ -507,15 +517,13 @@ local function build()
 	local scale = Instance.new("UIScale")
 	scale.Parent = frame
 	local function fit()
-		local cam = workspace.CurrentCamera
-		if not cam then return end
-		local v = cam.ViewportSize
+		-- the ScreenGui's own size (the viewport minus the top bar), not the camera's
+		local v = screen.AbsoluteSize
+		if v.Y <= 0 then return end
 		scale.Scale = math.min(1, (v.X - 16) / WIDTH, (v.Y - 16) / HEIGHT)
 	end
 	fit()
-	if workspace.CurrentCamera then
-		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-	end
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 
 	-- Top: progress bar + percentage
 	local track = Instance.new("Frame")
@@ -715,7 +723,7 @@ local function open(data: any)
 		instruction.TextColor3 = UIKit.Colors.Text
 	end
 	if footer then
-		footer.Text = string.format("%s · Crosta %s (x%.1f) · Pincel: %s · ~%d passadas",
+		footer.Text = string.format("%s · %s crust (x%.1f) · Brush: %s · ~%d strokes",
 			ItemUtils.getDisplayName({ ItemType = "Fossil", ConfigID = data.FossilID, SizeTier = data.SizeTier, SkinTier = data.SkinTier } :: any),
 			data.Rarity, stats.DirtResistance, if brushInfo then brushInfo.Name else data.BrushID,
 			math.ceil(stats.Strokes))

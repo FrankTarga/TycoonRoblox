@@ -102,6 +102,11 @@ return function(CarryingService: any, CageService: any)
 
 				local dataBefore = DataService.getPlayerData(userId)
 				local startXP = if dataBefore then dataBefore.XP else 0
+				-- already discovered, so only the placement XP counts (not the Index reward)
+				if dataBefore then
+					dataBefore.DiscoveredDinosaurs = dataBefore.DiscoveredDinosaurs or {}
+					dataBefore.DiscoveredDinosaurs.TREX = true
+				end
 
 				local success, _ = CageService.placeDinosaur(userId, cageId)
 				expect(success).toBe(true)
