@@ -493,7 +493,9 @@ function Kit.cactus(parent, pos: Vector3, height: number, rng: Random)
 	end
 end
 
---- Big T-Rex skeleton (community model, head towards −Z of cf); false when not available.
+--- Big T-Rex skeleton (MapAssets.TRex: our own generated mesh, asset 71572964707790,
+--- head towards −Z of cf; the old Toolbox skeleton was removed after 4 of its meshes
+--- were moderated); false when not available.
 function Kit.trex(parent, cf: CFrame, height: number, color: Color3?): boolean
 	local m = Kit.asset("TRex", parent, cf.Position, height, nil, 0)
 	if not m then
