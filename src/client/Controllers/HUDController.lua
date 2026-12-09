@@ -5,7 +5,8 @@
 
 	Displays in real-time:
 	  1. Currency balance ($).
-	  2. Player Level and XP progress bar.
+	  2. Player Level and XP progress bar, and under it the next Level Reward
+	     ("🎁 Lv 6: $300 + 1 fossil (Large+)  ·  🔓 …"): there is always a goal in sight.
 	  3. Equipped shovel and brush names.
 	  4. Floating on-screen notification messages for actions, discoveries, and leveling up.
 ]]
@@ -16,6 +17,8 @@ local TweenService = game:GetService("TweenService")
 
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig)
+local RewardConfig = require(ReplicatedStorage.Configurations.RewardConfig)
+local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
 
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
@@ -29,6 +32,7 @@ local moneyLabel: TextLabel? = nil
 local levelLabel: TextLabel? = nil
 local xpFill: Frame? = nil
 local toolLabel: TextLabel? = nil
+local nextRewardLabel: TextLabel? = nil
 local notificationContainer: Frame? = nil
 
 local currentMoney = 100
@@ -126,6 +130,13 @@ local function buildHUD()
 	xpText.TextSize = 14
 	xpText.ZIndex = 2
 
+	-- the next goal, always in sight: what the next level gives and unlocks
+	nextRewardLabel = outlined(statsFrame, "NextReward", "", UIKit.Theme.Font, Color3.fromRGB(255, 220, 120), 1.5)
+	nextRewardLabel.Position = UDim2.fromOffset(42, 52)
+	nextRewardLabel.Size = UDim2.new(1, -42, 0, 16)
+	nextRewardLabel.TextSize = 13
+	nextRewardLabel.TextTruncate = Enum.TextTruncate.AtEnd
+
 	-- money: bill icon + big green number
 	local bills = Instance.new("TextLabel")
 	bills.Name = "MoneyIcon"
@@ -202,6 +213,24 @@ local function updateHUD()
 		if xpText then
 			xpText.Text = string.format("%d / %d XP", currentXP, neededXP)
 		end
+	end
+
+	if nextRewardLabel then
+		local reward = RewardConfig.getLevelReward(nextLevel)
+		local unlocks = {}
+		for _, zone in ZoneConfig.Zones do
+			if zone.RequiredLevel == nextLevel then table.insert(unlocks, zone.Name) end
+		end
+		for _, equipment in EquipmentConfig.Equipment do
+			if equipment.RequiredLevel == nextLevel then table.insert(unlocks, equipment.Name) end
+		end
+		table.sort(unlocks)
+		local text = string.format("%s Lv %d: %s", if RewardConfig.isBigLevelReward(nextLevel) then "🧰" else "🎁",
+			nextLevel, RewardConfig.describe(reward))
+		if #unlocks > 0 then
+			text ..= "  ·  🔓 " .. table.concat(unlocks, ", ")
+		end
+		nextRewardLabel.Text = text
 	end
 
 	if toolLabel then

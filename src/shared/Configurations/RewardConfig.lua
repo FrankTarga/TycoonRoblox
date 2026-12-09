@@ -1,7 +1,8 @@
 --!strict
 --[[
 	RewardConfig
-	Rewards granted by RewardService: the daily reward (7-day streak cycle) and promo codes.
+	Rewards granted by RewardService: the daily reward (7-day streak cycle), promo codes
+	and the Level Rewards (getLevelReward, paid by QuestService on each level up).
 
 	A reward is { Money: number?, Fossil: { Count, MinSize?, Skin? }? }:
 	  Money: dollars, scaled by level for daily rewards (× (1 + (Level − 1) × DailyMoneyPerLevel));
@@ -37,6 +38,32 @@ RewardConfig.Codes = {
 	FOSSIL = { Reward = { Fossil = { Count = 1, MinSize = "Large" } } },
 	LANCAMENTO = { Reward = { Money = 1000, Fossil = { Count = 1, Skin = "Silver" } } },
 } :: { [string]: { Reward: Reward, Expires: number? } }
+
+-- Level Rewards: every level pays something, so there is always a next goal a few
+-- minutes away (the HUD shows "Next: Lv N → …"). Money = Level × LevelMoneyPerLevel
+-- (× 3 every 5 levels, × 5 every 10), plus fossils:
+--   even level      → 1 fossil, Large+
+--   every 5 levels  → 2 fossils, Large+, Gold
+--   every 10 levels → 3 fossils, Giant+, Diamond
+RewardConfig.LevelMoneyPerLevel = 50
+
+--- The reward for reaching `level` (2 and up).
+function RewardConfig.getLevelReward(level: number): Reward
+	local money = level * RewardConfig.LevelMoneyPerLevel
+	if level % 10 == 0 then
+		return { Money = money * 5, Fossil = { Count = 3, MinSize = "Giant", Skin = "Diamond" } }
+	elseif level % 5 == 0 then
+		return { Money = money * 3, Fossil = { Count = 2, MinSize = "Large", Skin = "Gold" } }
+	elseif level % 2 == 0 then
+		return { Money = money, Fossil = { Count = 1, MinSize = "Large" } }
+	end
+	return { Money = money }
+end
+
+--- A level whose reward is a big one (shown with a chest on the HUD).
+function RewardConfig.isBigLevelReward(level: number): boolean
+	return level % 5 == 0
+end
 
 -- Welcome back: shown when the player was away at least this long (seconds)
 RewardConfig.WelcomeBackAfter = 120

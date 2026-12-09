@@ -68,13 +68,14 @@ end
 
 ---------- Leveling ----------
 -- Total XP to reach a level = BaseXPToLevel × (Level−1)^XPCurveExponent:
--- level 2 = 150, 5 ≈ 1 820, 8 ≈ 4 980 (Desert), 18 ≈ 24 590 (Tundra), 25 ≈ 45 780 (Volcanic).
--- Softened from exponent 2 (8 = 7 350, 18 = 43 350, 25 = 86 400): players stayed too long
--- in each area. syncLevel never lowers a level, so old saves only move up.
+-- level 2 = 150, 5 ≈ 1 580, 8 ≈ 4 100 (Desert), 10 ≈ 6 280 (Obsidian/Amber tools),
+-- 18 ≈ 18 500 (Tundra), 25 ≈ 33 300 (Volcanic). Aim: a level about every 3–5 minutes,
+-- each with a Level Reward (RewardConfig.getLevelReward). Was 1.8 (8 ≈ 4 980, 18 ≈ 24 590)
+-- and 2 before that. syncLevel never lowers a level, so old saves only move up.
 EconomyConfig.BaseXPToLevel    = 150
-EconomyConfig.XPCurveExponent  = 1.8
+EconomyConfig.XPCurveExponent  = 1.7
 EconomyConfig.MaxLevel         = 100
-EconomyConfig.LevelUpRewardPerLevel = 50 -- Reaching level N pays N × this ($100 at level 2)
+-- Level-up rewards: RewardConfig.getLevelReward (money + fossils, bigger every 5 / 10 levels)
 
 ---------- Costs ----------
 EconomyConfig.PlotExpansionBaseCost   = 500
@@ -135,6 +136,17 @@ function EconomyConfig.getLevelForXP(xp: number): number
 		level += 1
 	end
 	return level
+end
+
+--- Most XP a one-time bonus (species discovery, Index milestones) may give right now:
+--- enough to finish the current level and go halfway into the next. A big boost at any
+--- level, but never a 2 → 5 jump that skips the early level rewards.
+function EconomyConfig.capBonusXP(data: any, xp: number): number
+	local level = data.Level or 1
+	local nextAt = EconomyConfig.getXPForLevel(level + 1)
+	local afterAt = EconomyConfig.getXPForLevel(level + 2)
+	local cap = math.max(0, nextAt - (data.XP or 0)) + math.floor((afterAt - nextAt) * 0.5)
+	return math.min(xp, cap)
 end
 
 --- Brings `data.Level` up to what its XP reaches (never lowers it: players who levelled

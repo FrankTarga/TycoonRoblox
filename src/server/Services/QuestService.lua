@@ -5,8 +5,8 @@
 	    a second, pays its reward when the goal is reached and moves to the next one.
 	    Progress is sent to the client (QuestUpdated) whenever it changes.
 	  - Level-up rewards: when a player's level goes up (any service can level them up),
-	    pays Level × EconomyConfig.LevelUpRewardPerLevel and tells the client what the new
-	    level unlocked.
+	    grants RewardConfig.getLevelReward(level) (money, plus fossils on even levels and
+	    every 5/10) and tells the client what the new level gave and unlocked.
 	  - ProgressNotice: generic server → client message used for level ups, finished
 	    missions and purchase feedback (also used by UnlockService).
 ]]
@@ -20,6 +20,8 @@ local QuestConfig = require(ReplicatedStorage.Configurations.QuestConfig)
 local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
 local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig)
 local UpgradeConfig = require(ReplicatedStorage.Configurations.UpgradeConfig)
+local RewardConfig = require(ReplicatedStorage.Configurations.RewardConfig)
+local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 
 local QuestService = {}
 
@@ -77,11 +79,16 @@ local function unlocksAt(level: number): { string }
 end
 
 local function rewardLevels(player: Player, data: any, fromLevel: number, toLevel: number)
+	local RewardService = require(ServerScriptService.Services.RewardService)
 	for level = fromLevel + 1, toLevel do
-		local reward = level * EconomyConfig.LevelUpRewardPerLevel
-		data.Money += reward
+		-- the Level Reward: money, and fossils on even levels / every 5 and 10
+		local reward = RewardConfig.getLevelReward(level)
+		local _, fossils = RewardService.grant(player.UserId, reward)
+		local text = "+" .. RewardConfig.describe({ Money = reward.Money })
+		for _, item in fossils do
+			text ..= "  ·  " .. ItemUtils.getDisplayName(item)
+		end
 		local unlocks = unlocksAt(level)
-		local text = string.format("+$%d", reward)
 		if #unlocks > 0 then
 			text ..= "  ·  Unlocked: " .. table.concat(unlocks, ", ")
 		end

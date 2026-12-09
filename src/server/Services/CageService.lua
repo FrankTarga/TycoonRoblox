@@ -85,13 +85,19 @@ local function getOrCreateCageData(userId: number, cageId: string): Types.CageDa
 	return data.CageAssignments[cageId]
 end
 
-local function fireXPUpdate(userId: number, data: Types.PlayerData, amount: number)
-	data.XP += UpgradeConfig.scaleXP(data, amount)
+--- Adds XP (scaled by the XP upgrade) and levels up. `bonus` = a one-time big reward
+--- (discovery, milestone): capped by EconomyConfig.capBonusXP. Returns the XP given.
+local function fireXPUpdate(userId: number, data: Types.PlayerData, amount: number, bonus: boolean?): number
+	local given = UpgradeConfig.scaleXP(data, amount)
+	if bonus then
+		given = EconomyConfig.capBonusXP(data, given)
+	end
+	data.XP += given
 	-- level first: also when the player is not in the server
 	local leveled = EconomyConfig.syncLevel(data)
 
 	local player = Players:GetPlayerByUserId(userId)
-	if not player then return end
+	if not player then return given end
 
 	if xpUpdatedRemote then
 		xpUpdatedRemote:FireClient(player, data.XP)
@@ -103,6 +109,7 @@ local function fireXPUpdate(userId: number, data: Types.PlayerData, amount: numb
 		end
 		print(string.format("[CageService] Player %d reached Level %d!", userId, data.Level))
 	end
+	return given
 end
 
 local function fireMoneyUpdate(userId: number, data: Types.PlayerData)
@@ -150,13 +157,13 @@ function CageService.registerDiscovery(userId: number, dinosaurId: string): (boo
 	end
 
 	local reward = DinosaurConfig.getDiscoveryReward(dinosaurId)
-	local xp = UpgradeConfig.scaleXP(data, DinosaurConfig.getDiscoveryXP(dinosaurId))
 	data.DiscoveredDinosaurs[dinosaurId] = true
 	data.Money += reward
 
 	fireMoneyUpdate(userId, data)
-	-- fireXPUpdate scales by the XP upgrade itself: pass the unscaled amount
-	fireXPUpdate(userId, data, DinosaurConfig.getDiscoveryXP(dinosaurId))
+	-- fireXPUpdate scales by the XP upgrade itself (pass the unscaled amount) and caps
+	-- the bonus at about one level (EconomyConfig.capBonusXP)
+	local xp = fireXPUpdate(userId, data, DinosaurConfig.getDiscoveryXP(dinosaurId), true)
 	fireIndexUpdate(userId, data, dinosaurId, reward)
 	local player = Players:GetPlayerByUserId(userId)
 	if player and QuestService then
@@ -170,10 +177,10 @@ function CageService.registerDiscovery(userId: number, dinosaurId: string): (boo
 	local found = 0
 	for _ in data.DiscoveredDinosaurs do found += 1 end
 	if found % EconomyConfig.IndexMilestoneEvery == 0 then
-		fireXPUpdate(userId, data, EconomyConfig.IndexMilestoneXP)
+		local milestoneXP = fireXPUpdate(userId, data, EconomyConfig.IndexMilestoneXP, true)
 		if player and QuestService then
 			QuestService.notice(player, "Discovery", string.format("%d species discovered!", found),
-				string.format("Index milestone  ·  +%d XP", UpgradeConfig.scaleXP(data, EconomyConfig.IndexMilestoneXP)))
+				string.format("Index milestone  ·  +%d XP", milestoneXP))
 		end
 	end
 	local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
@@ -189,10 +196,10 @@ function CageService.registerDiscovery(userId: number, dinosaurId: string): (boo
 		end
 		-- only when this discovery is the one that completes it (so it pays once)
 		if bonus and inZone and complete then
-			fireXPUpdate(userId, data, bonus)
+			local zoneXP = fireXPUpdate(userId, data, bonus, true)
 			if player and QuestService then
 				QuestService.notice(player, "Discovery", zone.Name .. " complete!",
-					string.format("Every species found  ·  +%d XP", UpgradeConfig.scaleXP(data, bonus)))
+					string.format("Every species found  ·  +%d XP", zoneXP))
 			end
 		end
 	end
