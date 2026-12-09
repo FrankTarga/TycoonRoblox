@@ -390,7 +390,7 @@ function MergeService.startMerge(userId: number, itemUIDs: any, mode: any): (boo
 end
 
 local function awardXP(userId: number, data: Types.PlayerData)
-	data.XP += EconomyConfig.XPPerMerge
+	data.XP += require(ReplicatedStorage.Configurations.UpgradeConfig).scaleXP(data, EconomyConfig.XPPerMerge)
 	local player = Players:GetPlayerByUserId(userId)
 	if player and xpUpdatedRemote then
 		xpUpdatedRemote:FireClient(player, data.XP)

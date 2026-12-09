@@ -59,7 +59,9 @@ function LeaderboardService.getIncomeScore(data: Types.PlayerData): number
 			total += ItemUtils.getDinosaurIncomePerSecond(item)
 		end
 	end
-	return math.floor(total)
+	-- × Park Upgrade "Park Hype" (what the cages really pay)
+	local UpgradeConfig = require(game:GetService("ReplicatedStorage").Configurations.UpgradeConfig)
+	return math.floor(total * UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(data, "INCOME")))
 end
 
 --- Colossal-size items owned (inventory and cages).

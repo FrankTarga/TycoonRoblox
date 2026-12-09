@@ -132,6 +132,7 @@ local EventController = require(Controllers:WaitForChild("EventController"))
 local VisitController = require(Controllers:WaitForChild("VisitController"))
 local TradeController = require(Controllers:WaitForChild("TradeController"))
 local TeleportController = require(Controllers:WaitForChild("TeleportController"))
+local ParkUpgradeController = require(Controllers:WaitForChild("ParkUpgradeController"))
 
 PromptUIController.init()
 PlotController.init()
@@ -161,6 +162,7 @@ EventController.init()
 VisitController.init()
 TradeController.init()
 TeleportController.init()
+ParkUpgradeController.init()
 
 -- Controllers to be hooked in future phases:
 -- local UIController = require(Controllers.UIController)

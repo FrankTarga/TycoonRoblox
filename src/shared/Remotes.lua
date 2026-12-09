@@ -98,6 +98,10 @@ Remotes.Functions = {
 	-- Teleport menu (TravelService): "PLOT" or an unlocked ZoneID → { Success, Message }
 	TeleportTo = "TeleportTo",
 
+	-- Park Upgrades (ParkUpgradeService): → { Success, Message?, Money, Levels }
+	GetParkUpgrades = "GetParkUpgrades",
+	BuyParkUpgrade  = "BuyParkUpgrade",   -- (UpgradeID)
+
 	-- Trading (TradeService); all → { Success, Message }
 	TradeRequest  = "TradeRequest",   -- (targetUserId)
 	TradeRespond  = "TradeRespond",   -- (fromUserId, accept)

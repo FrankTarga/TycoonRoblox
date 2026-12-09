@@ -115,7 +115,7 @@ local function fireStateUpdate(userId: number, completedDino: Types.ItemData?)
 end
 
 local function fireXPUpdate(userId: number, data: Types.PlayerData)
-	data.XP += EconomyConfig.XPPerIncubation
+	data.XP += require(ReplicatedStorage.Configurations.UpgradeConfig).scaleXP(data, EconomyConfig.XPPerIncubation)
 	data.Statistics.TotalDinosaursIncubated += 1
 	-- level first: also when the player is not in the server (offline incubation)
 	local leveled = EconomyConfig.syncLevel(data)

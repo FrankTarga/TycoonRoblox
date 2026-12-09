@@ -30,6 +30,7 @@ local VisualUtils = require(ReplicatedStorage.Modules.VisualUtils)
 local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
+local UpgradeConfig = require(ReplicatedStorage.Configurations.UpgradeConfig)
 
 local CageService = {}
 
@@ -85,7 +86,7 @@ local function getOrCreateCageData(userId: number, cageId: string): Types.CageDa
 end
 
 local function fireXPUpdate(userId: number, data: Types.PlayerData, amount: number)
-	data.XP += amount
+	data.XP += UpgradeConfig.scaleXP(data, amount)
 	-- level first: also when the player is not in the server
 	local leveled = EconomyConfig.syncLevel(data)
 
@@ -391,7 +392,8 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 	label.RichText = true
 	label.TextWrapped = true
 	label.Text = string.format("%s %s — %s\n%s", tags, ItemUtils.getBaseName(dino),
-		ItemUtils.formatIncomePerSecond(ItemUtils.getDinosaurIncomePerSecond(dino)),
+		ItemUtils.formatIncomePerSecond(ItemUtils.getDinosaurIncomePerSecond(dino)
+			* UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(DataService.getPlayerData(userId), "INCOME"))),
 		tag(dino.Rarity, ItemUtils.getRarityColor(dino)))
 	label.Parent = billboard
 	billboard.Parent = part
@@ -479,7 +481,9 @@ local function rawPendingIncome(userId: number, cageId: string): number
 		local dinoInfo = DinosaurConfig.getDinosaur(cage.DinosaurID)
 		item = { ItemType = "Dinosaur", DinosaurID = cage.DinosaurID, Rarity = if dinoInfo then dinoInfo.Rarity else "Common" }
 	end
+	-- × Park Upgrade "Park Hype"
 	local perTick = ItemUtils.getDinosaurIncomePerTick(item)
+		* UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(DataService.getPlayerData(userId), "INCOME"))
 
 	-- Paid in small steps (EconomyConfig.IncomeStepSeconds, 1 s) at the same rate as one
 	-- perTick every IncomeTickInterval, so the money visibly climbs every second.
@@ -491,17 +495,23 @@ local function rawPendingIncome(userId: number, cageId: string): number
 	return cage.AccumulatedIncome + paidSeconds * perTick / EconomyConfig.IncomeTickInterval
 end
 
+--- A cage's income cap: MaxAccumulatedIncome + the "Collection Vault" upgrade.
+local function incomeCap(userId: number): number
+	return EconomyConfig.MaxAccumulatedIncome
+		+ UpgradeConfig.storageBonus(UpgradeConfig.getLevel(DataService.getPlayerData(userId), "STORAGE"))
+end
+
 --- Calculates current pending income for a given cage (whole dollars, capped).
 function CageService.calculatePendingIncome(userId: number, cageId: string): number
 	local raw = rawPendingIncome(userId, cageId)
-	return math.clamp(math.floor(raw), 0, EconomyConfig.MaxAccumulatedIncome)
+	return math.clamp(math.floor(raw), 0, incomeCap(userId))
 end
 
 --- After paying a cage's pending income: restart its clock and keep the fraction of a
 --- dollar that was not paid (nothing is lost between collections; dropped at the cap).
 local function settleCollected(userId: number, cageId: string, cage: Types.CageData)
 	local raw = rawPendingIncome(userId, cageId)
-	cage.AccumulatedIncome = if raw < EconomyConfig.MaxAccumulatedIncome then raw - math.floor(raw) else 0
+	cage.AccumulatedIncome = if raw < incomeCap(userId) then raw - math.floor(raw) else 0
 	cage.LastCollectionTime = os.time()
 end
 
@@ -955,7 +965,8 @@ function CageService.getManagerState(userId: number): any
 				Quality = item.Quality,
 				SizeTier = ItemUtils.getSizeTier(item),
 				SkinTier = ItemUtils.getSkinTier(item),
-				IncomePerSecond = ItemUtils.getDinosaurIncomePerSecond(item),
+				IncomePerSecond = ItemUtils.getDinosaurIncomePerSecond(item)
+					* UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(data, "INCOME")),
 				SellPrice = ItemUtils.getDinosaurSellPrice(item),
 				Pending = CageService.calculatePendingIncome(userId, cageId),
 			})

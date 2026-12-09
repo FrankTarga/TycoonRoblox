@@ -266,7 +266,10 @@ function RewardService.init()
 		-- Offline income: cages keep earning while the player is away, but only for
 		-- EconomyConfig.OfflineIncomeMaxSeconds (2 h). Time beyond that is skipped by
 		-- moving each cage's clock forward.
+		-- + Park Upgrade "Collection Vault" (15 min per level)
+		local UpgradeConfig = require(ReplicatedStorage.Configurations.UpgradeConfig)
 		local excess = away - EconomyConfig.OfflineIncomeMaxSeconds
+			- UpgradeConfig.offlineBonus(UpgradeConfig.getLevel(data, "STORAGE"))
 		if excess > 0 then
 			for _, cage in data.CageAssignments do
 				if typeof(cage) == "table" and typeof(cage.LastCollectionTime) == "number" and cage.LastCollectionTime < lastSeen + excess then

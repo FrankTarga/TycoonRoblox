@@ -113,7 +113,7 @@ local function fireStateUpdate(userId: number)
 end
 
 local function fireXPUpdate(userId: number, data: Types.PlayerData)
-	data.XP += EconomyConfig.XPPerExtraction
+	data.XP += require(ReplicatedStorage.Configurations.UpgradeConfig).scaleXP(data, EconomyConfig.XPPerExtraction)
 	data.Statistics.TotalDNAExtracted += 1
 	-- level first: also when the player is not in the server
 	local leveled = EconomyConfig.syncLevel(data)

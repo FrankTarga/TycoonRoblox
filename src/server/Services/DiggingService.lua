@@ -25,6 +25,7 @@ local RarityConfig = require(ReplicatedStorage.Configurations.RarityConfig)
 local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
+local UpgradeConfig = require(ReplicatedStorage.Configurations.UpgradeConfig)
 
 local DiggingService = {}
 
@@ -73,14 +74,14 @@ local function getLuck(zoneInfo: ZoneConfig.ZoneInfo, shovelInfo: EquipmentConfi
 end
 
 --- Server-authoritative random fossil selection based on zone pool, rarity weights, and luck.
-local function rollFossil(zoneInfo: ZoneConfig.ZoneInfo, shovelInfo: EquipmentConfig.EquipmentInfo): string?
+local function rollFossil(zoneInfo: ZoneConfig.ZoneInfo, shovelInfo: EquipmentConfig.EquipmentInfo, rarityLuck: number?): string?
 	local available = zoneInfo.AvailableFossils
 	if #available == 0 then
 		return nil
 	end
 
-	-- Calculate total effective luck
-	local luckMultiplier = getLuck(zoneInfo, shovelInfo)
+	-- Calculate total effective luck (× the Fossil Radar upgrade)
+	local luckMultiplier = getLuck(zoneInfo, shovelInfo) * (rarityLuck or 1)
 
 	-- Build weighted candidate list
 	local candidates: { { fossilId: string, weight: number } } = {}
@@ -275,7 +276,9 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 	local EventService = require(script.Parent.EventService)
 	local onboarding = playerData.Onboarding
 	local newPlayer = onboarding and not onboarding.Done
-	local effectiveCooldown = getEffectiveCooldown(zoneInfo, shovelInfo) / EventService.getDigSpeed()
+	-- Park Upgrade "Dig Accelerator": × 0.96 per level, never below 1 s (events may go lower)
+	local digUpgrade = UpgradeConfig.digCooldownMultiplier(UpgradeConfig.getLevel(playerData, "DIG_SPEED"))
+	local effectiveCooldown = math.max(1, getEffectiveCooldown(zoneInfo, shovelInfo) * digUpgrade) / EventService.getDigSpeed()
 	if newPlayer then
 		effectiveCooldown *= EconomyConfig.OnboardingDigCooldownFactor
 	end
@@ -298,7 +301,9 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 	lastExcavationTimes[player.UserId] = os.clock()
 
 	-- 7. Roll fossil reward
-	local chosenFossilId = rollFossil(zoneInfo, shovelInfo)
+	-- Park Upgrade "Fossil Radar" lifts the rarity luck only (not size / skin)
+	local chosenFossilId = rollFossil(zoneInfo, shovelInfo,
+		UpgradeConfig.luckMultiplier(UpgradeConfig.getLevel(playerData, "LUCK")))
 	if not chosenFossilId then
 		if excavationResultRemote then
 			excavationResultRemote:FireClient(player, {
@@ -356,7 +361,7 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 
 	-- 9. Award XP & update statistics
 	-- more XP for rarer and bigger fossils
-	local xpGained = EconomyConfig.getExcavationXP(fossilItem)
+	local xpGained = UpgradeConfig.scaleXP(playerData, EconomyConfig.getExcavationXP(fossilItem))
 	playerData.XP += xpGained
 	playerData.Statistics.TotalFossilsExcavated += 1
 	if newPlayer then
