@@ -1,17 +1,17 @@
 --!strict
 --[[
 	BackpackController
-	The inventory window ("🎒 Backpack"), replacing Roblox's own hotbar/backpack, which
-	listed every fossil, DNA and dinosaur mixed together.
+	The inventory window ("🎒 Backpack"): a sorted view next to Roblox's own hotbar/inventory
+	(both stay on; the hotbar lists every fossil, DNA and dinosaur mixed together).
 
-	  - A Backpack button at the bottom centre (with the item count) and the B key open it.
+	  - A Backpack button in the left side column (with the item count) and the B key open it.
 	  - Three tabs: 🦴 Fossils, 🦖 Dinosaurs, 🧬 DNA, each with its count. Cards are sorted
 	    by rarity (best first), then size/skin; dirty fossils show "DIRTY", clean ones "CLEAN".
 	  - Clicking a card holds that item (RequestCarryItem, through CarryController);
 	    clicking the held item again puts it away. The held card has a green outline.
 
-	The items are still Tools in the player's Backpack (BackpackService on the server);
-	only Roblox's hotbar UI is turned off. Holding still goes through CarryingService.
+	The items are Tools in the player's Backpack (BackpackService on the server), so they
+	also show in Roblox's hotbar. Holding goes through CarryingService.
 ]]
 
 local Players = game:GetService("Players")
@@ -299,28 +299,8 @@ local function build()
 	empty.Visible = false
 	emptyLabel = empty
 
-	-- Backpack button, bottom centre (where Roblox's hotbar was)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "BackpackButton"
-	gui.ResetOnSpawn = false
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.DisplayOrder = 3
-	gui.Parent = playerGui
-	local button = UIKit.button(gui, "", BROWN)
-	button.Name = "Open"
-	button.AnchorPoint = Vector2.new(0.5, 1)
-	button.Position = UDim2.new(0.5, 0, 1, -14)
-	button.Size = UDim2.fromOffset(170, 60)
-	local icon = UIKit.label(button, "🎒", 14, UIKit.Colors.Text, Enum.Font.GothamBold)
-	icon.TextScaled = true
-	icon.Position = UDim2.fromOffset(8, 6)
-	icon.Size = UDim2.fromOffset(48, 48)
-	local caption = UIKit.label(button, "Backpack", 22, UIKit.Colors.Text, UIKit.Theme.Font)
-	caption.Position = UDim2.fromOffset(60, 8)
-	caption.Size = UDim2.new(1, -66, 0, 26)
-	local key = UIKit.label(button, "[B]", 12, UIKit.Colors.SubText, Enum.Font.GothamBold)
-	key.Position = UDim2.fromOffset(60, 34)
-	key.Size = UDim2.new(1, -66, 0, 16)
+	-- Backpack button in the left column, under Teleport (Roblox's hotbar stays at the bottom)
+	local button = UIKit.sideButton("BackpackButton", "🎒", "Backpack", BROWN, "Left", 5)
 	local badge = UIKit.label(button, "0", 16, UIKit.Colors.Text, UIKit.Theme.Font)
 	badge.Name = "Count"
 	badge.BackgroundTransparency = 0
@@ -344,11 +324,11 @@ function BackpackController.init()
 	InventoryController = require(script.Parent:WaitForChild("InventoryController"))
 	CarryController = require(script.Parent:WaitForChild("CarryController"))
 
-	-- Roblox's hotbar is replaced by this window (the Tools stay in the Backpack).
+	-- Roblox's own hotbar/inventory stays on too: the window is an extra, sorted view.
 	task.spawn(function()
 		for _ = 1, 10 do
 			local ok = pcall(function()
-				StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+				StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
 			end)
 			if ok then break end
 			task.wait(0.5)

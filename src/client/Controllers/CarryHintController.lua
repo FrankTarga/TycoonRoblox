@@ -58,7 +58,7 @@ local function build()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Sits just above the Backpack button.
+	-- Sits just above Roblox's hotbar.
 	local frame = Instance.new("Frame")
 	frame.Name = "Bar"
 	frame.AnchorPoint = Vector2.new(0.5, 1)
