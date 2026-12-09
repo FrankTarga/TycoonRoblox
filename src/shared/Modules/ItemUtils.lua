@@ -209,6 +209,23 @@ function ItemUtils.getVariantTags(item: Types.ItemData): string
 	return tags
 end
 
+--- A find worth announcing to the whole server: size Titânico+ , skin Diamante+ or
+--- rarity Lendário+ (VariantConfig.Announce*).
+function ItemUtils.isAnnounceWorthy(item: Types.ItemData): boolean
+	local rarity = RarityConfig.getRarity(item.Rarity)
+	return VariantConfig.getSize(item.SizeTier).Order >= VariantConfig.AnnounceMinSizeOrder
+		or VariantConfig.getSkin(item.SkinTier).Order >= VariantConfig.AnnounceMinSkinOrder
+		or (rarity ~= nil and rarity.Order >= VariantConfig.AnnounceMinRarityOrder)
+end
+
+--- How exciting a find is, 0 (plain) … ~10, for the reveal's suspense and effects.
+function ItemUtils.getHypeLevel(item: Types.ItemData): number
+	local rarity = RarityConfig.getRarity(item.Rarity)
+	return (VariantConfig.getSize(item.SizeTier).Order - 1)
+		+ (VariantConfig.getSkin(item.SkinTier).Order - 1) * 1.5
+		+ (if rarity then rarity.Order - 1 else 0)
+end
+
 --- Size × skin multiplier ("×37.5"); 1.25 for an item without variants (Medium).
 function ItemUtils.getVariantMultiplier(item: Types.ItemData): number
 	return VariantConfig.getMultiplier(item)

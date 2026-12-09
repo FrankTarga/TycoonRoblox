@@ -341,6 +341,9 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 		})
 	end
 
+	-- A rare find is announced to the whole server
+	require(script.Parent.AnnounceService).rareFind(player.UserId, fossilItem, "Dig")
+
 	print(string.format("[DiggingService] Player %s excavated %s (%s) from %s",
 		player.Name, fossilItem.ConfigID, fossilItem.Rarity, zoneInfo.Name))
 end

@@ -51,6 +51,7 @@ Remotes.Events = {
 	ProgressNotice       = "ProgressNotice",        -- Server → Client (level up, mission done, purchase messages)
 	IndexUpdated         = "IndexUpdated",          -- Server -> Client (Dinosaur Index: { [DinosaurID] = true }, NewDinosaurID?, Reward?)
 	MergeStateUpdated    = "MergeStateUpdated",     -- Server -> Client (the player's own Merge Station state, see MergeService)
+	RareAnnouncement     = "RareAnnouncement",      -- Server -> All clients (a rare find: AnnounceService)
 
 	-- Player Data
 	PlayerDataLoaded = "PlayerDataLoaded",          -- Server → Client (initial sync)

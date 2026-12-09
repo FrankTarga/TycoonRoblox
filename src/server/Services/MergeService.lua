@@ -432,6 +432,7 @@ function MergeService.collectMerge(userId: number): (boolean, string, Types.Item
 	end
 	awardXP(userId, data)
 	fireState(userId)
+	require(script.Parent.AnnounceService).rareFind(userId, item, "Merge")
 	print(string.format("[MergeService] Player %d collected %s.", userId, ItemUtils.getDisplayName(item)))
 	return true, ItemUtils.getDisplayName(item) .. " coletado!", item
 end

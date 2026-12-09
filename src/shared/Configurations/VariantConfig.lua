@@ -46,6 +46,12 @@ export type SkinInfo = {
 VariantConfig.DefaultSize = "Medium"
 VariantConfig.DefaultSkin = "Normal"
 
+-- Finds at or above these Orders are announced to the whole server (AnnounceService):
+-- Titânico/Colossal, Diamante/Prismático, Lendário/Mítico.
+VariantConfig.AnnounceMinSizeOrder = 5
+VariantConfig.AnnounceMinSkinOrder = 4
+VariantConfig.AnnounceMinRarityOrder = 5
+
 VariantConfig.Sizes = {
 	Small    = { Name = "Small",    DisplayName = "Pequeno",  Order = 1, Weight = 35, IncomeMultiplier = 1.0,  Scale = 0.85, Color = Color3.fromRGB(170, 170, 170) },
 	Medium   = { Name = "Medium",   DisplayName = "Médio",    Order = 2, Weight = 25, IncomeMultiplier = 1.25, Scale = 1.0,  Color = Color3.fromRGB(200, 200, 200) },
