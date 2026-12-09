@@ -164,6 +164,61 @@ BUILDERS.SPINOSAURUS_SPINE = function(model)
 	end
 end
 
+-- Tail club: short handle of fused vertebrae ending in a big two-lobed knob.
+BUILDERS.ANKYLOSAURUS_CLUB = function(model)
+	local base = CFrame.new(0, -1.3, 0)
+	for i = 0, 3 do
+		upCylinder(model, "Vertebra", 0.28, 0.42 - i * 0.03, base * CFrame.new(0, i * 0.32, 0), if i % 2 == 0 then IVORY_DARK else IVORY)
+	end
+	local knob = base * CFrame.new(0, 1.55, 0)
+	newPart(model, "KnobL", Vector3.new(1, 0.95, 0.9), knob * CFrame.new(-0.32, 0, 0), IVORY, nil, Enum.PartType.Ball)
+	newPart(model, "KnobR", Vector3.new(1, 0.95, 0.9), knob * CFrame.new(0.32, 0, 0), IVORY, nil, Enum.PartType.Ball)
+	newPart(model, "KnobTop", Vector3.new(0.7, 0.6, 0.7), knob * CFrame.new(0, 0.42, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+	for i = 1, 5 do
+		local a = math.rad(i * 72)
+		newPart(model, "Osteoderm", Vector3.new(0.18, 0.18, 0.18), knob * CFrame.new(math.cos(a) * 0.62, -0.1, math.sin(a) * 0.4), GROOVE, nil, Enum.PartType.Ball)
+	end
+end
+
+-- Pteranodon crest: a long thin blade sweeping back from a skull piece.
+BUILDERS.PTERANODON_CREST = function(model)
+	local base = CFrame.new(0, -1.2, 0)
+	newPart(model, "Skull", Vector3.new(0.7, 0.5, 0.55), base, ROOT)
+	newPart(model, "Socket", Vector3.new(0.22, 0.22, 0.6), base * CFrame.new(0.15, 0.02, 0), GROOVE)
+	local tip = chain(model, "Crest", base * CFrame.new(0, 0.25, 0), 8, 0.33, 0.28, 0.05, math.rad(-9), IVORY, 0.1)
+	newPart(model, "Tip", Vector3.new(0.1, 0.1, 0.1), tip, IVORY, nil, Enum.PartType.Ball)
+end
+
+-- Neck vertebra: wide spool body with side processes and a forked spine on top.
+BUILDERS.BRACHIOSAURUS_VERTEBRA = function(model)
+	local base = CFrame.new(0, -0.6, 0)
+	newPart(model, "Centrum", Vector3.new(1.6, 0.8, 0.8), base, IVORY, nil, Enum.PartType.Cylinder)
+	newPart(model, "CapA", Vector3.new(0.2, 1, 1), base * CFrame.new(-0.85, 0, 0), IVORY_DARK, nil, Enum.PartType.Cylinder)
+	newPart(model, "CapB", Vector3.new(0.2, 1, 1), base * CFrame.new(0.85, 0, 0), IVORY_DARK, nil, Enum.PartType.Cylinder)
+	newPart(model, "ProcessL", Vector3.new(0.18, 0.7, 0.18), base * CFrame.new(0, 0, -0.6) * CFrame.Angles(math.rad(-50), 0, 0), ROOT)
+	newPart(model, "ProcessR", Vector3.new(0.18, 0.7, 0.18), base * CFrame.new(0, 0, 0.6) * CFrame.Angles(math.rad(50), 0, 0), ROOT)
+	upCylinder(model, "Arch", 0.5, 0.45, base * CFrame.new(0, 0.6, 0), IVORY)
+	local fork = base * CFrame.new(0, 0.85, 0)
+	chain(model, "SpineA", fork * CFrame.new(0, 0, -0.12), 3, 0.3, 0.12, 0.06, math.rad(12), IVORY)
+	chain(model, "SpineB", fork * CFrame.new(0, 0, 0.12), 3, 0.3, 0.12, 0.06, math.rad(-12), IVORY)
+end
+
+-- Mosasaurus jaw: long curved jawbone with a row of conical teeth.
+BUILDERS.MOSASAURUS_JAW = function(model)
+	local base = CFrame.new(0, -1.3, 0)
+	newPart(model, "Hinge", Vector3.new(0.6, 0.6, 0.5), base, ROOT, nil, Enum.PartType.Ball)
+	local jaw = base
+	for i = 1, 7 do
+		jaw = jaw * CFrame.Angles(0, 0, math.rad(-4)) * CFrame.new(0, 0.34, 0)
+		local w = 0.42 - i * 0.03
+		newPart(model, "Jaw", Vector3.new(w, 0.36, 0.3), jaw * CFrame.new(0, -0.17, 0), IVORY)
+		if i > 1 then
+			newPart(model, "Tooth", Vector3.new(0.1, 0.26, 0.1), jaw * CFrame.new(w / 2 + 0.08, -0.17, 0) * CFrame.Angles(0, 0, math.rad(-80)), IVORY_DARK)
+		end
+	end
+	newPart(model, "Tip", Vector3.new(0.2, 0.2, 0.22), jaw, IVORY, nil, Enum.PartType.Ball)
+end
+
 --- A generic bone for fossils without a builder (new FossilConfig entries).
 local function genericBone(model: Model)
 	upCylinder(model, "Shaft", 1.8, 0.4, CFrame.new(), IVORY)

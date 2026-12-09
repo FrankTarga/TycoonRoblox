@@ -44,8 +44,8 @@ ZoneConfig.Zones = {
 		Name = "Desert Canyon",
 		RequiredLevel = 2,
 		UnlockCost = 300,
-		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW" },
-		FossilWeights = { RAPTOR_CLAW = 70, TREX_TOOTH = 30 },
+		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "ANKYLOSAURUS_CLUB" },
+		FossilWeights = { RAPTOR_CLAW = 55, ANKYLOSAURUS_CLUB = 25, TREX_TOOTH = 20 },
 		RarityMultipliers = {
 			Common    = 0.8,
 			Uncommon  = 1.4,
@@ -63,8 +63,8 @@ ZoneConfig.Zones = {
 		Name = "Frozen Tundra",
 		RequiredLevel = 5,
 		UnlockCost = 1500,
-		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "TRICERATOPS_HORN" },
-		FossilWeights = { TRICERATOPS_HORN = 65, RAPTOR_CLAW = 20, TREX_TOOTH = 15 },
+		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "TRICERATOPS_HORN", "ANKYLOSAURUS_CLUB", "PTERANODON_CREST" },
+		FossilWeights = { TRICERATOPS_HORN = 50, PTERANODON_CREST = 22, ANKYLOSAURUS_CLUB = 10, RAPTOR_CLAW = 10, TREX_TOOTH = 8 },
 		RarityMultipliers = {
 			Common    = 0.6,
 			Uncommon  = 1.2,
@@ -82,8 +82,8 @@ ZoneConfig.Zones = {
 		Name = "Volcanic Ridge",
 		RequiredLevel = 10,
 		UnlockCost = 5000,
-		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "TRICERATOPS_HORN", "SPINOSAURUS_SPINE" },
-		FossilWeights = { SPINOSAURUS_SPINE = 60, TRICERATOPS_HORN = 20, RAPTOR_CLAW = 12, TREX_TOOTH = 8 },
+		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "TRICERATOPS_HORN", "SPINOSAURUS_SPINE", "PTERANODON_CREST", "BRACHIOSAURUS_VERTEBRA", "MOSASAURUS_JAW" },
+		FossilWeights = { SPINOSAURUS_SPINE = 52, TRICERATOPS_HORN = 15, PTERANODON_CREST = 10, RAPTOR_CLAW = 8, TREX_TOOTH = 5, BRACHIOSAURUS_VERTEBRA = 7, MOSASAURUS_JAW = 3 },
 		RarityMultipliers = {
 			Common    = 0.4,
 			Uncommon  = 1.0,

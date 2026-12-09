@@ -23,6 +23,10 @@ DinoModels.CageLength = {
 	VELOCIRAPTOR = 5.5,
 	TRICERATOPS = 7,
 	SPINOSAURUS = 8.5,
+	ANKYLOSAURUS = 6.5,
+	PTERANODON = 6,
+	BRACHIOSAURUS = 9.5,
+	MOSASAURUS = 9.5,
 } :: { [string]: number }
 
 --- The source model of a species, or nil.
