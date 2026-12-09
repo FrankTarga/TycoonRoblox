@@ -38,7 +38,8 @@ local function isMine(inst: Instance): boolean
 	return plot:GetAttribute("OwnerUserId") == player.UserId
 end
 
---- True while the cage still has a free spot (it holds EconomyConfig.DinosaursPerCage).
+--- True while the cage still has a free spot (capacity: the CageCapacity attribute
+--- the server sets, which grows with slots bought in the Cage Manager).
 local function isEmptyCage(cage: Instance): boolean
 	local count = 0
 	for _, child in cage:GetChildren() do
@@ -46,7 +47,8 @@ local function isEmptyCage(cage: Instance): boolean
 			count += 1
 		end
 	end
-	return count < EconomyConfig.DinosaursPerCage
+	local capacity = Players.LocalPlayer:GetAttribute("CageCapacity")
+	return count < (if typeof(capacity) == "number" then capacity else EconomyConfig.DinosaursPerCage)
 end
 
 --- Tag of the structure the item goes into next, if any.

@@ -156,6 +156,9 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 	else
 		raw.PlotData.ExpansionLevel = raw.PlotData.ExpansionLevel or default.PlotData.ExpansionLevel
 		raw.PlotData.CageCount = raw.PlotData.CageCount or default.PlotData.CageCount
+		if typeof(raw.PlotData.ExtraCageSlots) ~= "number" then
+			raw.PlotData.ExtraCageSlots = 0
+		end
 	end
 
 	-- Cage Assignments

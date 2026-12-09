@@ -151,6 +151,26 @@ function ItemUtils.getSellPrice(item: Types.ItemData): number
 	return math.max(1, math.floor(base * rarityMultiplier * cleanBonus * EconomyConfig.FossilSellMultiplier))
 end
 
+--- Money per second a caged dinosaur makes (what CageService actually pays:
+--- BaseIncome every EconomyConfig.IncomeTickInterval seconds). 0 for non-dinosaurs.
+function ItemUtils.getDinosaurIncomePerSecond(item: Types.ItemData): number
+	if item.ItemType ~= "Dinosaur" then return 0 end
+	local dinoInfo = DinosaurConfig.getDinosaur(item.DinosaurID)
+	if not dinoInfo then return 0 end
+	return dinoInfo.BaseIncome / EconomyConfig.IncomeTickInterval
+end
+
+--- Price the Cage Manager pays for a dinosaur:
+--- BaseIncome × rarity ValueMultiplier × EconomyConfig.DinosaurSellMultiplier.
+function ItemUtils.getDinosaurSellPrice(item: Types.ItemData): number
+	if item.ItemType ~= "Dinosaur" then return 0 end
+	local dinoInfo = DinosaurConfig.getDinosaur(item.DinosaurID)
+	local rarityInfo = RarityConfig.getRarity(item.Rarity)
+	local base = if dinoInfo then dinoInfo.BaseIncome else 10
+	local rarityMultiplier = if rarityInfo then rarityInfo.ValueMultiplier else 1
+	return math.max(1, math.floor(base * rarityMultiplier * EconomyConfig.DinosaurSellMultiplier))
+end
+
 --- Returns the rarity color for an item.
 function ItemUtils.getRarityColor(item: Types.ItemData): Color3
 	local rarityInfo = RarityConfig.getRarity(item.Rarity)

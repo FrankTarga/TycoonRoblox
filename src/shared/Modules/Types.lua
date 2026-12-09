@@ -52,7 +52,8 @@ export type MachineStateData = {
 ----------------------------------------------------------------------
 export type PlotData = {
 	ExpansionLevel: number,
-	CageCount: number,
+	CageCount: number,       -- legacy, ignored (one cage per plot)
+	ExtraCageSlots: number,  -- Cage Manager: slots bought on top of EconomyConfig.DinosaursPerCage
 }
 
 ----------------------------------------------------------------------
@@ -107,6 +108,7 @@ function Types.getDefaultPlayerData(): PlayerData
 		PlotData = {
 			ExpansionLevel = 1,
 			CageCount = 1,
+			ExtraCageSlots = 0,
 		},
 		CageAssignments = {},
 		MachineStates = {},

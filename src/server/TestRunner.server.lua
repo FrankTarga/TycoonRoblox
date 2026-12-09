@@ -46,6 +46,7 @@ local function runAllSuites()
 	local shopSpec          = require(TestsFolder:WaitForChild("Shop.spec"))
 	local travelSpec        = require(TestsFolder:WaitForChild("Travel.spec"))
 	local indexSpec         = require(TestsFolder:WaitForChild("Index.spec"))
+	local cageManagerSpec   = require(TestsFolder:WaitForChild("CageManager.spec"))
 
 	TestFramework.clear()
 
@@ -63,6 +64,7 @@ local function runAllSuites()
 	shopSpec(ShopService, CarryingService)
 	travelSpec(TravelService) -- teleport pads
 	indexSpec(CarryingService, CageService) -- Dinosaur Index
+	cageManagerSpec(CarryingService, CageService) -- Cage Manager panel
 
 	local results = TestFramework.runAll()
 

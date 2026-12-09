@@ -161,18 +161,30 @@ return function(ProgressionService: any)
 			end
 		end)
 
-		it("should not sell another cage (one 10-dinosaur cage per plot)", function()
-			local data = DataService.getPlayerData(userId)
-			local moneyBefore = if data then data.Money else 0
-			local countBefore = if data then data.PlotData.CageCount else 0
+		it("should sell one extra cage slot, deducting its price", function()
+			local data = DataService.getPlayerData(userId) :: any
+			local cost = EconomyConfig.getCageSlotCost(0)
+			data.Money = cost + 5
 
 			local success, _ = ProgressionService.buyCage(userId)
-			expect(success).toBe(false)
+			expect(success).toBe(true)
+			expect(data.Money).toBe(5)
+			expect(data.PlotData.ExtraCageSlots).toBe(1)
+		end)
 
-			if data then
-				expect(data.Money).toBe(moneyBefore)
-				expect(data.PlotData.CageCount).toBe(countBefore)
-			end
+		it("should reject a cage slot without funds or past the maximum", function()
+			local data = DataService.getPlayerData(userId) :: any
+			data.Money = 0
+			local poor = ProgressionService.buyCage(userId)
+			expect(poor).toBe(false)
+			expect(data.PlotData.ExtraCageSlots).toBe(0)
+
+			data.Money = 10 ^ 9
+			data.PlotData.ExtraCageSlots = EconomyConfig.MaxExtraCageSlots
+			local full, reason = ProgressionService.buyCage(userId)
+			expect(full).toBe(false)
+			expect(reason).toBe("Your cage is at its maximum size")
+			expect(data.Money).toBe(10 ^ 9)
 		end)
 
 		it("should sell a fossil from inventory for cash", function()

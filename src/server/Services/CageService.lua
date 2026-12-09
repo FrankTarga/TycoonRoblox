@@ -163,7 +163,7 @@ local function fireCageUpdate(userId: number, cage: Types.CageData, pendingIncom
 			PendingIncome = pendingIncome,
 			LastCollectionTime = cage.LastCollectionTime,
 			Count = CageService.countDinosaurs(userId),
-			Capacity = EconomyConfig.DinosaursPerCage,
+			Capacity = CageService.getCapacity(userId),
 		})
 	end
 end
@@ -194,8 +194,17 @@ local function slotIndex(cageId: string): number
 	return tonumber(string.match(cageId, "(%d+)$")) or 1
 end
 
---- Where slot `index` stands inside the cage: a 5 × 2 grid over the cage floor.
-local function slotPosition(cageInstance: Instance, index: number): Vector3?
+--- How many dinosaurs the player's cage holds: DinosaursPerCage plus the slots
+--- bought in the Cage Manager (PlotData.ExtraCageSlots, capped).
+function CageService.getCapacity(userId: number): number
+	local data = DataService and DataService.getPlayerData(userId)
+	local extra = if data and data.PlotData then (data.PlotData.ExtraCageSlots or 0) else 0
+	return EconomyConfig.DinosaursPerCage + math.clamp(extra, 0, EconomyConfig.MaxExtraCageSlots)
+end
+
+--- Where slot `index` stands inside the cage: 5 columns, 2+ rows (more rows once
+--- extra slots are bought) over the cage floor.
+local function slotPosition(cageInstance: Instance, index: number, capacity: number?): Vector3?
 	local cf: CFrame, size: Vector3
 	if cageInstance:IsA("Model") then
 		cf, size = cageInstance:GetBoundingBox()
@@ -205,10 +214,11 @@ local function slotPosition(cageInstance: Instance, index: number): Vector3?
 		return nil
 	end
 	local columns = 5
+	local rows = math.max(2, math.ceil((capacity or EconomyConfig.DinosaursPerCage) / columns))
 	local col = (index - 1) % columns
-	local row = math.floor((index - 1) / columns) % 2
+	local row = math.floor((index - 1) / columns) % rows
 	local x = (col - (columns - 1) / 2) * (size.X * 0.8 / columns)
-	local z = (row - 0.5) * (size.Z * 0.45)
+	local z = (row - (rows - 1) / 2) * (size.Z * 0.9 / rows)
 	return (cf * CFrame.new(x, -size.Y / 2, z)).Position
 end
 
@@ -216,7 +226,7 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 	destroyCageVisual(userId, cageId)
 	if not cageInstance then return end
 
-	local base = slotPosition(cageInstance, slotIndex(cageId))
+	local base = slotPosition(cageInstance, slotIndex(cageId), CageService.getCapacity(userId))
 	if not base then return end
 
 	-- The species model (ReplicatedStorage.Assets.Dinosaurs), facing the cage gate;
@@ -318,12 +328,12 @@ function CageService.countDinosaurs(userId: number): number
 	return count
 end
 
---- First empty slot id ("CAGE_1" … "CAGE_<DinosaursPerCage>"), or nil if the cage is full.
+--- First empty slot id ("CAGE_1" … "CAGE_<capacity>"), or nil if the cage is full.
 function CageService.findFreeSlot(userId: number): string?
 	local data = DataService and DataService.getPlayerData(userId)
 	if not data then return nil end
 	local assignments = data.CageAssignments or {}
-	for i = 1, EconomyConfig.DinosaursPerCage do
+	for i = 1, CageService.getCapacity(userId) do
 		local slot = assignments["CAGE_" .. i]
 		if not slot or slot.DinosaurID == nil then
 			return "CAGE_" .. i
@@ -391,7 +401,8 @@ function CageService.placeDinosaur(userId: number, cageId: string, cageInstance:
 		end
 		local freeSlot = CageService.findFreeSlot(userId)
 		if not freeSlot then
-			return false, string.format("Your cage is full (%d/%d)", EconomyConfig.DinosaursPerCage, EconomyConfig.DinosaursPerCage)
+			local capacity = CageService.getCapacity(userId)
+			return false, string.format("Your cage is full (%d/%d)", capacity, capacity)
 		end
 		cageId = freeSlot
 	end
@@ -591,6 +602,230 @@ function CageService.retrieveDinosaur(userId: number, cageId: string, cageInstan
 
 	print(string.format("[CageService] Player %d retrieved dinosaur from cage %s.", userId, cageId))
 	return true, dinoItem
+end
+
+-------------------------------------------------------------------------
+-- CAGE MANAGER (side panel): sell from a slot, equip the best dinosaurs
+-------------------------------------------------------------------------
+
+--- The full item in a slot (rebuilt for saves made before DinosaurItem was stored).
+local function cagedItem(cage: Types.CageData): Types.ItemData?
+	if not cage.DinosaurID then return nil end
+	return cage.DinosaurItem or {
+		ItemUID = cage.DinosaurItemUID or ItemUtils.generateUID(),
+		ItemType = "Dinosaur",
+		ConfigID = cage.DinosaurID,
+		DinosaurID = cage.DinosaurID,
+		Rarity = (DinosaurConfig.getDinosaur(cage.DinosaurID) or { Rarity = "Common" }).Rarity,
+		Quality = 80,
+		IsCleaned = false,
+		ObtainedAt = os.time(),
+	}
+end
+
+local function isSlotId(cageId: any): boolean
+	return typeof(cageId) == "string" and string.match(cageId, "^CAGE_%d+$") ~= nil
+end
+
+--- Pays the income waiting in one slot (so a dinosaur leaving it loses nothing).
+local function payPending(userId: number, data: Types.PlayerData, cageId: string): number
+	local pending = CageService.calculatePendingIncome(userId, cageId)
+	if pending > 0 then
+		data.Money += pending
+		data.Statistics.TotalMoneyEarned += pending
+	end
+	return pending
+end
+
+local function clearSlot(userId: number, cage: Types.CageData)
+	cage.DinosaurID = nil
+	cage.DinosaurItemUID = nil
+	cage.DinosaurItem = nil
+	cage.AccumulatedIncome = 0
+	cage.LastCollectionTime = os.time()
+	destroyCageVisual(userId, cage.CageID)
+end
+
+--- Puts a dinosaur (already taken out of the inventory) into an empty slot:
+--- saves it, shows it in the cage and registers it in the Dinosaur Index.
+local function fillSlot(userId: number, cage: Types.CageData, item: Types.ItemData)
+	cage.DinosaurID = item.DinosaurID
+	cage.DinosaurItemUID = item.ItemUID
+	cage.DinosaurItem = item
+	cage.AccumulatedIncome = 0
+	cage.LastCollectionTime = os.time()
+	CageService.registerDiscovery(userId, item.DinosaurID)
+	spawnCageVisual(userId, cage.CageID, item, PlotService and PlotService.findStructure(userId, "Cage"))
+end
+
+--- Sells the dinosaur in a slot of the player's own cage (the slot data is per
+--- player, so only the owner can reach it). Pays the slot's pending income first,
+--- then the sell price (ItemUtils.getDinosaurSellPrice). Returns ok and the price.
+function CageService.sellCagedDinosaur(userId: number, cageId: any): (boolean, any)
+	if not DataService then return false, "Services unavailable" end
+	if not isSlotId(cageId) then return false, "Invalid cage" end
+	local data = DataService.getPlayerData(userId)
+	if not data then return false, "Player data not loaded" end
+	local cage = data.CageAssignments and data.CageAssignments[cageId]
+	if not cage or not cage.DinosaurID then
+		return false, "No dinosaur in this cage"
+	end
+	local item = cagedItem(cage)
+	if not item then return false, "No dinosaur in this cage" end
+
+	payPending(userId, data, cageId)
+	local price = ItemUtils.getDinosaurSellPrice(item)
+	clearSlot(userId, cage)
+	data.Money += price
+	data.Statistics.TotalMoneyEarned += price
+
+	fireMoneyUpdate(userId, data)
+	fireCageUpdate(userId, cage, 0)
+	print(string.format("[CageService] Player %d sold %s from %s for $%d.", userId, item.DinosaurID, cageId, price))
+	return true, price
+end
+
+--- Order used by "Equipar Melhores": most money per second first; on a tie, a
+--- dinosaur already caged stays (keeps its pending income), then higher quality.
+local function better(a: { Item: Types.ItemData, CageID: string? }, b: { Item: Types.ItemData, CageID: string? }): boolean
+	local ia, ib = ItemUtils.getDinosaurIncomePerSecond(a.Item), ItemUtils.getDinosaurIncomePerSecond(b.Item)
+	if ia ~= ib then return ia > ib end
+	if (a.CageID ~= nil) ~= (b.CageID ~= nil) then return a.CageID ~= nil end
+	if a.Item.Quality ~= b.Item.Quality then return a.Item.Quality > b.Item.Quality end
+	return a.Item.ItemUID < b.Item.ItemUID
+end
+
+--- Fills the cage with the player's best earners among caged + inventory dinosaurs.
+--- Caged dinosaurs that stay keep their pending income; the ones pushed out get
+--- their income paid and go back to the inventory; inventory dinosaurs that make
+--- the cut move into free slots (and count for the Dinosaur Index).
+--- Returns ok and { Added = n, Removed = n }.
+function CageService.equipBestDinosaurs(userId: number): (boolean, any)
+	if not DataService or not InventoryService then return false, "Services unavailable" end
+	local data = DataService.getPlayerData(userId)
+	if not data then return false, "Player data not loaded" end
+	data.CageAssignments = data.CageAssignments or {}
+	local capacity = CageService.getCapacity(userId)
+
+	local candidates: { { Item: Types.ItemData, CageID: string? } } = {}
+	for cageId, cage in data.CageAssignments do
+		local item = cagedItem(cage)
+		if item then
+			table.insert(candidates, { Item = item, CageID = cageId })
+		end
+	end
+	for _, item in data.Inventory do
+		if item.ItemType == "Dinosaur" and DinosaurConfig.getDinosaur(item.DinosaurID) then
+			table.insert(candidates, { Item = item, CageID = nil })
+		end
+	end
+	table.sort(candidates, better)
+
+	local keep: { [string]: boolean } = {}
+	for i = 1, math.min(capacity, #candidates) do
+		keep[candidates[i].Item.ItemUID] = true
+	end
+
+	-- 1. Weaker caged dinosaurs (and any in slots beyond the capacity) go back to the inventory
+	local removed, added = 0, 0
+	for cageId, cage in data.CageAssignments do
+		local item = cagedItem(cage)
+		if item and (not keep[item.ItemUID] or slotIndex(cageId) > capacity) then
+			payPending(userId, data, cageId)
+			clearSlot(userId, cage)
+			keep[item.ItemUID] = nil
+			InventoryService.addItem(userId, item)
+			removed += 1
+			fireCageUpdate(userId, cage, 0)
+		end
+	end
+
+	-- 2. The best inventory dinosaurs move into the free slots
+	for _, entry in candidates do
+		if entry.CageID == nil and keep[entry.Item.ItemUID] then
+			local slot = CageService.findFreeSlot(userId)
+			if not slot then break end
+			if CarryingService and CarryingService.getCarriedUID(userId) == entry.Item.ItemUID then
+				CarryingService.clearCarriedItem(userId)
+			end
+			local item = InventoryService.removeItem(userId, entry.Item.ItemUID)
+			if item then
+				local cage = getOrCreateCageData(userId, slot)
+				if cage then
+					fillSlot(userId, cage, item)
+					added += 1
+					fireCageUpdate(userId, cage, 0)
+				else
+					InventoryService.addItem(userId, item) -- never lose it
+				end
+			end
+		end
+	end
+
+	fireMoneyUpdate(userId, data)
+	print(string.format("[CageService] Player %d equipped best dinosaurs (+%d / -%d).", userId, added, removed))
+	return true, { Added = added, Removed = removed }
+end
+
+--- Called after the cage grows (a slot was bought): re-spread the dinosaurs over the
+--- bigger grid and tell the client the new capacity.
+function CageService.onCapacityChanged(userId: number)
+	local data = DataService and DataService.getPlayerData(userId)
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		player:SetAttribute("CageCapacity", CageService.getCapacity(userId))
+	end
+	if not data or not PlotService then return end
+	local structure = PlotService.findStructure(userId, "Cage")
+	for cageId, cage in data.CageAssignments do
+		local item = cagedItem(cage)
+		if item then
+			spawnCageVisual(userId, cageId, item, structure)
+		end
+	end
+	local any = data.CageAssignments["CAGE_1"] or getOrCreateCageData(userId, "CAGE_1")
+	if any then
+		fireCageUpdate(userId, any, CageService.calculatePendingIncome(userId, any.CageID))
+	end
+end
+
+--- Snapshot the Cage Manager panel draws.
+function CageService.getManagerState(userId: number): any
+	local data = DataService and DataService.getPlayerData(userId)
+	if not data then return nil end
+	local capacity = CageService.getCapacity(userId)
+	local extra = data.PlotData.ExtraCageSlots or 0
+	local cages = {}
+	for cageId, cage in data.CageAssignments or {} do
+		local item = cagedItem(cage)
+		if item then
+			table.insert(cages, {
+				CageID = cageId,
+				Slot = slotIndex(cageId),
+				DinosaurID = item.DinosaurID,
+				Name = ItemUtils.getDisplayName(item),
+				Rarity = item.Rarity,
+				Quality = item.Quality,
+				IncomePerSecond = ItemUtils.getDinosaurIncomePerSecond(item),
+				SellPrice = ItemUtils.getDinosaurSellPrice(item),
+				Pending = CageService.calculatePendingIncome(userId, cageId),
+			})
+		end
+	end
+	table.sort(cages, function(a, b) return a.Slot < b.Slot end)
+	local inventoryDinos = 0
+	for _, item in data.Inventory do
+		if item.ItemType == "Dinosaur" then inventoryDinos += 1 end
+	end
+	return {
+		Count = #cages,
+		Capacity = capacity,
+		CanBuySlot = extra < EconomyConfig.MaxExtraCageSlots,
+		SlotCost = EconomyConfig.getCageSlotCost(extra),
+		Money = data.Money,
+		Cages = cages,
+		InventoryDinosaurs = inventoryDinos,
+	}
 end
 
 -------------------------------------------------------------------------
@@ -863,6 +1098,54 @@ function CageService.init()
 		end
 	end
 
+	-- Cage Manager panel: every call returns { Success, Message, State }.
+	local remoteFunctions = ReplicatedStorage:WaitForChild("RemoteFunctions", 10)
+	if remoteFunctions then
+		local lastCall: { [number]: number } = {}
+		local function bind(name: string, action: (player: Player, arg: any) -> (boolean, string))
+			local remote = remoteFunctions:WaitForChild(name, 5) :: RemoteFunction?
+			if not remote then return end
+			remote.OnServerInvoke = function(player: Player, arg: any)
+				local now = os.clock()
+				if name ~= "GetCageManager" then
+					if now - (lastCall[player.UserId] or 0) < 0.3 then
+						return { Success = false, Message = "Too fast", State = CageService.getManagerState(player.UserId) }
+					end
+					lastCall[player.UserId] = now
+				end
+				local ok, message = action(player, arg)
+				return { Success = ok, Message = message, State = CageService.getManagerState(player.UserId) }
+			end
+		end
+		bind("GetCageManager", function()
+			return true, ""
+		end)
+		bind("SellCagedDinosaur", function(player, cageId)
+			local ok, result = CageService.sellCagedDinosaur(player.UserId, cageId)
+			if ok then
+				return true, string.format("Dinossauro vendido por $%d", result)
+			end
+			return false, tostring(result)
+		end)
+		bind("EquipBestDinosaurs", function(player)
+			local ok, result = CageService.equipBestDinosaurs(player.UserId)
+			if not ok then return false, tostring(result) end
+			if result.Added == 0 and result.Removed == 0 then
+				return true, "Seus melhores dinossauros já estão na jaula"
+			end
+			return true, string.format("%d dinossauro(s) colocados na jaula", result.Added)
+		end)
+		bind("BuyCageSlot", function(player)
+			local ProgressionService = require(ServerScriptService.Services.ProgressionService)
+			local ok, reason = ProgressionService.buyCage(player.UserId)
+			if ok then return true, "+1 vaga na jaula!" end
+			return false, if reason == "Insufficient funds" then "Dinheiro insuficiente" else tostring(reason)
+		end)
+		Players.PlayerRemoving:Connect(function(player)
+			lastCall[player.UserId] = nil
+		end)
+	end
+
 	-- Cages (and the template in ServerStorage) get prompts as they appear
 	CollectionService:GetInstanceAddedSignal(CAGE_TAG):Connect(function(c)
 		attachPromptsToCage(c)
@@ -894,6 +1177,10 @@ function CageService.init()
 		end
 		-- Initial Index sync (the client also reads it from PlayerDataLoaded)
 		fireIndexUpdate(userId, data, nil, nil)
+		local owner = Players:GetPlayerByUserId(userId)
+		if owner then
+			owner:SetAttribute("CageCapacity", CageService.getCapacity(userId))
+		end
 	end)
 
 	-- On leave, only remove visuals. The cage data stays in PlayerData and is saved.

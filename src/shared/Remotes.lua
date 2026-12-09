@@ -65,6 +65,12 @@ Remotes.Functions = {
 	BuyEquipment   = "BuyEquipment",   -- only next to the Tool Shop
 	EquipItem      = "EquipItem",
 	SellFossils    = "SellFossils",    -- { ItemUID }, only next to the Tool Shop
+
+	-- Cage Manager panel (CageService): all return { Success, Message, State }
+	GetCageManager     = "GetCageManager",
+	SellCagedDinosaur  = "SellCagedDinosaur",  -- CageID ("CAGE_n") of the player's own cage
+	EquipBestDinosaurs = "EquipBestDinosaurs",
+	BuyCageSlot        = "BuyCageSlot",        -- same as RequestBuyCage (ProgressionService.buyCage)
 }
 
 return Remotes

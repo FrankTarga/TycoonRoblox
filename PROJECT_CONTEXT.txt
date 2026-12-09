@@ -1084,6 +1084,8 @@ StarterPlayer/
       CageDinoAnimator.lua
       PromptUIController.lua
       ZoneBarrierController.lua
+      IndexController.lua
+      CageManagerController.lua
     UI/
       UIKit.lua
       PlayerState.lua
@@ -1123,7 +1125,7 @@ Workspace/
 7. **IncubatorService:** Authoritative per-player state machine for Dinosaur incubation (Idle/Processing states, DNA validation, item consumption, incubation timer, dinosaur item generation, automatic inventory collection, XP award, auto-provisioned machine).
 8. **CageService:** Authoritative dinosaur cage management and passive income system (placement validation, dinosaur consumption, passive income generation, income capping, authoritative collection into money balance, dinosaur retrieval, auto-provisioned cage).
 9. **ProgressionService:** Authoritative economy store, equipment purchasing and equipping, zone unlocks, plot expansions, cage purchases, and fossil selling.
-10. **Client Controllers:** `ExcavationController`, `CarryController`, `InventoryController`, `CleaningController`, `MachineController`, `CageController`, `HUDController`, `PlotController`, `CarryHintController`, `MachineStatusController`, `ShopController`, `SellController`, `CageDinoAnimator`, `PromptUIController`, `ZoneBarrierController`.
+10. **Client Controllers:** `ExcavationController`, `CarryController`, `InventoryController`, `CleaningController`, `MachineController`, `CageController`, `HUDController`, `PlotController`, `CarryHintController`, `MachineStatusController`, `ShopController`, `SellController`, `CageDinoAnimator`, `PromptUIController`, `ZoneBarrierController`, `IndexController`, `CageManagerController`.
    - `PromptUIController` sets every ProximityPrompt to `Style = Custom` on the client and draws a compact pill instead of the default UI: the key cap fills while held, several prompts on one part stack up, and the pill can also be tapped or clicked.
    - Dig zones (2026-12-08): `DiggingService.getZoneIdOf` reads `ZoneID` from the dug part or any ancestor. The prompt sits on the spot's `DigPit` and the attribute on the spot model; before, every zone rolled as BEGINNER_SITE (T-Rex only) and the unlock check was skipped. `ZoneConfig.FossilWeights` makes each zone favour its new dinosaur (Desert: 70% Raptor; Tundra: 65% Triceratops; Volcanic: 60% Spinosaurus).
 13. **BackpackService:** Mirrors the inventory into default Roblox Backpack tools; equipping a tool carries the item; new items go straight into empty hands.
@@ -1135,6 +1137,9 @@ Workspace/
 
 13. **ShopService:** Public Tool Shop (default build near the spawn), shop-only tool purchases and fossil selling, equip anywhere.
 
+14. **Dinosaur Index:** a species is discovered the first time it is placed in a cage (CageService.registerDiscovery; idempotent per DinosaurID, saved in PlayerData.DiscoveredDinosaurs). Pays BaseIncome × EconomyConfig.DiscoveryRewardMultiplier once and fires IndexUpdated (also on login). IndexController: left "Índice" button with a "!" badge, window with zone tabs, rarity cards (silhouette when locked), detail panel and overall progress. Spec: Index.spec.
+
+15. **Cage Manager (side panel, quality of life):** CageManagerController, paw button on the right edge, panel slides in from the right. It shows "X/Y Ativos" (caged / capacity) and "+1 JAULA" (ProgressionService.buyCage: buys one more slot in the same cage; capacity = DinosaursPerCage + PlotData.ExtraCageSlots, max MaxExtraCageSlots, price getCageSlotCost). "Equipar Melhores" calls CageService.equipBestDinosaurs: best money per second among caged + inventory; dinosaurs that stay keep their pending income; the ones pushed out get their income paid and go back to the inventory. Each row has "Vender" (two presses), CageService.sellCagedDinosaur: pays pending income + ItemUtils.getDinosaurSellPrice. RemoteFunctions: GetCageManager, SellCagedDinosaur, EquipBestDinosaurs and BuyCageSlot, each returning { Success, Message, State }. The E prompts at the cage and the collect pad are unchanged. Income per second = BaseIncome / IncomeTickInterval (rarity does not change income). Spec: CageManager.spec.
 **Game Status:** The full single-player loop is playable in Studio through the UI (inventory, carrying bar, Tool Shop). Fossil selling and the rotated plots are written but not yet run. Next: run the specs and play the sell counter, save/restore test with Studio API access on, a 2-player test.
 
 ---

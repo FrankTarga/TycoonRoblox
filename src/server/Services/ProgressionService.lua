@@ -199,10 +199,34 @@ function ProgressionService.expandPlot(userId: number): (boolean, string?)
 	return true, "Plot expanded"
 end
 
---- Legacy (the RequestBuyCage remote still calls it): every plot has exactly one cage,
---- holding EconomyConfig.DinosaursPerCage dinosaurs, so another cage is never sold.
-function ProgressionService.buyCage(_userId: number): (boolean, string?)
-	return false, string.format("Your plot has one cage for %d dinosaurs", EconomyConfig.DinosaursPerCage)
+--- Buys one more slot in the plot's cage ("+1 JAULA" in the Cage Manager; also the
+--- RequestBuyCage remote). The plot keeps one physical cage; its capacity grows from
+--- EconomyConfig.DinosaursPerCage by one per purchase, up to MaxExtraCageSlots.
+function ProgressionService.buyCage(userId: number): (boolean, string?)
+	if not DataService then return false, "Services unavailable" end
+	local data = DataService.getPlayerData(userId)
+	if not data then return false, "Player data not found" end
+
+	local owned = data.PlotData.ExtraCageSlots or 0
+	if owned >= EconomyConfig.MaxExtraCageSlots then
+		return false, "Your cage is at its maximum size"
+	end
+	local cost = EconomyConfig.getCageSlotCost(owned)
+	if data.Money < cost then
+		return false, "Insufficient funds"
+	end
+
+	data.Money -= cost
+	data.PlotData.ExtraCageSlots = owned + 1
+
+	notifyMoney(userId, data)
+	notifyPlot(userId, data)
+	-- Required here (not at the top): CageService also requires this module.
+	local CageService = require(ServerScriptService.Services.CageService)
+	CageService.onCapacityChanged(userId)
+
+	print(string.format("[ProgressionService] Player %d bought cage slot #%d for $%d.", userId, owned + 1, cost))
+	return true, "Cage slot purchased"
 end
 
 -------------------------------------------------------------------------
