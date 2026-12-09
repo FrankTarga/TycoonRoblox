@@ -117,6 +117,7 @@ local function updateTool(tool: Tool, item: Types.ItemData)
 	tool.TextureId = iconOf(item)
 	tool:SetAttribute("ItemType", item.ItemType)
 	tool:SetAttribute("Rarity", item.Rarity)
+	tool:SetAttribute("IsCleaned", item.IsCleaned == true)
 end
 
 -------------------------------------------------------------------------

@@ -39,6 +39,7 @@ Remotes.Events = {
 	RequestUnlockZone    = "RequestUnlockZone",     -- Client → Server
 	RequestExpandPlot    = "RequestExpandPlot",     -- Client → Server
 	RequestBuyCage       = "RequestBuyCage",        -- Client → Server
+	RequestMachineUpgrade = "RequestMachineUpgrade", -- Client -> Server (UpgradeButton model; clicks while holding a tool)
 	MoneyUpdated         = "MoneyUpdated",          -- Server → Client
 	XPUpdated            = "XPUpdated",             -- Server → Client
 	LevelUpdated         = "LevelUpdated",          -- Server → Client

@@ -879,7 +879,8 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 - Every interaction is validated server-side with `PlotService.validateInteraction` (structure kind, plot owner, distance). Remotes require the structure instance; the cage's `CageID` is read from the cage, never from the client.
 - Cage purchases are capped by how many cages fit side by side on the plot floor (`PlotService.getCageCapacity()`, currently 2); a purchase builds the new cage immediately.
 - Public structures: the excavation zones (`Workspace.DigZones`) and the Tool Shop. Everything else is per plot.
-- Client `PlotController` hides prompts on other players' plots (presentation only).
+- Client `PlotController` hides prompts on other players' plots and, on the player's own plot, shows each action prompt only when it can be used: Clean with a dirty fossil in hand, Extractor insert with a clean fossil and the extractor idle, Collect DNA only when ready, Incubator insert with DNA and the incubator idle, Place Dinosaur with a dinosaur in hand, cage Collect Income only when income is waiting (presentation only; tools carry `ItemType` and `IsCleaned` attributes). It also draws the hover outline on upgrade buttons.
+- Player plots are painted `LeafyGrass` (`Terrain.lua`) so the tall Grass decoration no longer hides machine bases.
 
 **Tool Shop, Inventory and Carrying UI (2026-12-08):**
 - `ShopService` uses any Workspace instance tagged `ToolShop`; if the place has none, it builds the default shop (counter, wall displays, sign, path) east of the spawn at (24, 0, 14), facing the central path. To customise it, build a model in Studio, tag it `ToolShop` and give it a `ShopPrompt` ProximityPrompt.
@@ -907,10 +908,10 @@ Do not claim that a feature has been tested in-game unless an actual test was pe
 - Missions: `QuestConfig.Quests` (14 in order, each with Title, Reward, Target and a Progress function reading PlayerData). `QuestService` checks every loaded player once a second, pays and advances `PlayerData.QuestIndex`, sends `QuestUpdated` on change. Client `QuestController` shows a mission card under the HUD stats and a banner on completion. New stat `Statistics.TotalFossilsCleaned` (CleaningService).
 - Level-up reward: `QuestService` notices level increases (whatever service caused them) and pays Level × `EconomyConfig.LevelUpRewardPerLevel` ($50), with a banner listing zones/equipment unlocked at that level.
 - `ProgressNotice` remote {Kind = "LevelUp" | "Quest" | "Info" | "Error", Title, Text}: banners for the first two, HUD toasts for the others.
-- `UnlockService`, prompts on key R (there was no UI for these before):
-  - machine speed upgrades on each plot's DNA Extractor and Incubator: `PlayerData.MachineUpgrades[MachineID]`, `MachineConfig.Upgrades` (time ×1 / 0.8 / 0.6 / 0.45; costs $150 / $400 / $900), applied when processing starts;
-  - "Unlock $X" on every locked dig zone (`ProgressionService.unlockZone`).
-  Prompt texts refresh every second for the plot owner. (The "Buy Cage" prompt was removed: see "One big cage".)
+- `UnlockService` (there was no UI for these before):
+  - machine speed upgrades (2026-12-08: a physical console, model `UpgradeButton` tagged `UpgradeButton`, stands at the front-right of each plot's DNA Extractor and Incubator; its round button is clicked or tapped (`ClickDetector`, 14 studs) and the front shows price / level / time saved, green when affordable, red when not, grey at max. ClickDetectors do not fire while a Tool is held, so client `PlotController` raycasts the click and fires `RequestMachineUpgrade(buttonModel)`; the server validates both the same way): `PlayerData.MachineUpgrades[MachineID]`, `MachineConfig.Upgrades` (time ×1 / 0.8 / 0.6 / 0.45; costs $150 / $400 / $900), applied when processing starts;
+  - "Unlock $X" prompt (R) on every locked dig zone (`ProgressionService.unlockZone`).
+  Labels refresh every second for the plot owner. (The "Buy Cage" prompt was removed: see "One big cage".)
 
 **One big cage + new map (2026-12-08, not playtested):**
 - Each plot has ONE cage holding `EconomyConfig.DinosaursPerCage` (10) dinosaurs. The save format is unchanged: the cage's slots are the `CageAssignments` keys `CAGE_1` … `CAGE_10`, so old saves with dinosaurs in CAGE_2/CAGE_3 keep them (shown in the one cage). `CageService.placeDinosaur` (from the world) uses `CageService.findFreeSlot`; "Your cage is full (10/10)" when full. The cage's collect prompt collects all slots (`collectAllIncome`). Visuals stand on a 5 × 2 grid over the cage floor. `PlotService.syncCages` always builds one cage; `PlotData.CageCount`, `EconomyConfig.CageBaseCost`, `ProgressionService.buyCage` and the `RequestBuyCage` remote are legacy (kept, unused by the UI).

@@ -353,6 +353,10 @@ function Terrain.build()
 	for _, lot in Kit.Lots do
 		paintRect(lot.X, lot.Z, 50, 48, 0, M.Mud)
 	end
+	-- Player plots: short grass, so the tall Grass decoration does not hide the machines.
+	for _, x in { -90, -30, 30, 90 } do
+		paintRect(x, -50, 54, 52, 0, M.LeafyGrass)
+	end
 	task.wait()
 
 	local a1 = Kit.Zones.BeginnerExcavationSpot

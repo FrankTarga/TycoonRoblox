@@ -49,7 +49,7 @@ MachineConfig.States = {
 	Completed   = "Completed",   -- Used by Incubator (auto-collect)
 }
 
--- Speed upgrades, bought at the machine (R). Level 0 = not upgraded.
+-- Speed upgrades, bought with the round button on the console beside the machine (UnlockService). Level 0 = not upgraded.
 -- TimeMultipliers[level + 1] scales the processing time; Costs[level + 1] is the price of the next level.
 MachineConfig.Upgrades = {
 	TimeMultipliers = { 1, 0.8, 0.6, 0.45 },
