@@ -157,5 +157,51 @@ return function()
 		end)
 	end)
 
+	-- =========================================================
+	-- SUITE 4: Desert Canyon species
+	-- =========================================================
+	describe("Expansion - Desert Canyon species", function()
+		local new = {
+			{ Fossil = "PROTOCERATOPS_FRILL", Dino = "PROTOCERATOPS", Rarity = "Common" },
+			{ Fossil = "OVIRAPTOR_BEAK", Dino = "OVIRAPTOR", Rarity = "Uncommon" },
+			{ Fossil = "CARNOTAURUS_HORN", Dino = "CARNOTAURUS", Rarity = "Rare" },
+		}
+
+		it("should map each new fossil to exactly one new dinosaur of the same rarity", function()
+			for _, e in new do
+				local fossil = FossilConfig.getFossil(e.Fossil)
+				local dino = DinosaurConfig.getDinosaur(e.Dino)
+				expect(fossil).toNotBeNil()
+				expect(dino).toNotBeNil()
+				if fossil and dino then
+					expect(fossil.DinosaurID).toBe(e.Dino)
+					expect(fossil.Rarity).toBe(e.Rarity)
+					expect(dino.Rarity).toBe(e.Rarity)
+					expect(#FossilConfig.getFossilsByDinosaur(e.Dino)).toBe(1)
+				end
+			end
+		end)
+
+		it("should put every new fossil in the Desert Canyon pool, rarer ones less often", function()
+			local zone = ZoneConfig.getZone("DESERT_CANYON") :: any
+			local w = zone.FossilWeights
+			for _, e in new do
+				expect(table.find(zone.AvailableFossils, e.Fossil)).toNotBeNil()
+				expect(w[e.Fossil] or 0).toBeGreaterThan(0)
+			end
+			expect(w.PROTOCERATOPS_FRILL).toBeGreaterThan(w.OVIRAPTOR_BEAK)
+			expect(w.OVIRAPTOR_BEAK).toBeGreaterThan(w.CARNOTAURUS_HORN)
+		end)
+
+		it("should out-earn the Beginner Site species of the same rarity", function()
+			local function base(id: string): number
+				return (DinosaurConfig.getDinosaur(id) :: any).BaseIncome
+			end
+			expect(base("PROTOCERATOPS")).toBeGreaterThan(base("PARASAUROLOPHUS"))
+			expect(base("OVIRAPTOR")).toBeGreaterThan(base("DILOPHOSAURUS"))
+			expect(base("CARNOTAURUS")).toBeGreaterThan(base("PACHYCEPHALOSAURUS"))
+		end)
+	end)
+
 end
 

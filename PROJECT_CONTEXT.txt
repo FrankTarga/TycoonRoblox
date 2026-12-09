@@ -1236,6 +1236,9 @@ Workspace/
 
 - **Beginner Excavation Site species:** Stegosaurus (Common, STEGOSAURUS_PLATE), Parasaurolophus (Common, PARASAUROLOPHUS_CREST), Dilophosaurus (Uncommon, DILOPHOSAURUS_CREST) and Pachycephalosaurus (Rare, PACHYCEPHALOSAURUS_DOME). They join TREX_TOOTH in the zone pool; the weights give T-Rex 32%, Stegosaurus 27%, Parasaurolophus 24%, Dilophosaurus 12% and Pachycephalosaurus 5%. The meshes were generated with generate_mesh and are in Assets.Dinosaurs. The clean fossils use builders in FossilAssets; the dirty versions with 8 crusts are made from them by FossilAssets.publish.
 
+- **Desert Canyon species:** Protoceratops (Common, PROTOCERATOPS_FRILL), Oviraptor (Uncommon, OVIRAPTOR_BEAK) and Carnotaurus (Rare, CARNOTAURUS_HORN). The zone's weights are Raptor 33, Protoceratops 22, Ankylosaurus 17, Oviraptor 12, T-Rex 10 and Carnotaurus 6. Each one earns a little more than the Beginner Site species of the same rarity.
+- **Merge Station and hub board in the place:** Workspace.MergeStation (tag MergeMachine) and Workspace.Leaderboards (Panel_Server / Income / Colossal / Index) are saved in the place and can be edited in Studio. The services use them, and build the default only if they are missing.
+
 - **Trading** (TradeService, TradeController): invite → both offer up to 8 items → both PRONTO → 5 s countdown → atomic swap, re-validated on the server. Any change clears PRONTO on both sides and warns the other player.
 ---
 

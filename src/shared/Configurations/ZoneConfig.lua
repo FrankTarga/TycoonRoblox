@@ -45,8 +45,8 @@ ZoneConfig.Zones = {
 		Name = "Desert Canyon",
 		RequiredLevel = 2,
 		UnlockCost = 300,
-		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "ANKYLOSAURUS_CLUB" },
-		FossilWeights = { RAPTOR_CLAW = 55, ANKYLOSAURUS_CLUB = 25, TREX_TOOTH = 20 },
+		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "ANKYLOSAURUS_CLUB", "PROTOCERATOPS_FRILL", "OVIRAPTOR_BEAK", "CARNOTAURUS_HORN" },
+		FossilWeights = { RAPTOR_CLAW = 33, PROTOCERATOPS_FRILL = 22, ANKYLOSAURUS_CLUB = 17, OVIRAPTOR_BEAK = 12, TREX_TOOTH = 10, CARNOTAURUS_HORN = 6 },
 		RarityMultipliers = {
 			Common    = 0.8,
 			Uncommon  = 1.4,

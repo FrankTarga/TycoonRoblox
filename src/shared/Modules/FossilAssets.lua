@@ -225,6 +225,59 @@ BUILDERS.PACHYCEPHALOSAURUS_DOME = function(model)
 	end
 end
 
+-- Protoceratops frill: a fan of thin bone rays rising from a neck piece, with a
+-- scalloped rim of knobs.
+BUILDERS.PROTOCERATOPS_FRILL = function(model)
+	local base = CFrame.new(0, -1.2, 0)
+	newPart(model, "Neck", Vector3.new(0.9, 0.45, 0.5), base, ROOT)
+	for i = -3, 3 do
+		local a = math.rad(i * 17)
+		local len = 2.2 - math.abs(i) * 0.12
+		local ray = base * CFrame.Angles(0, 0, a) * CFrame.new(0, 0.2 + len / 2, 0)
+		newPart(model, "Ray", Vector3.new(0.42, len, 0.12), ray, if i % 2 == 0 then IVORY else IVORY_DARK:Lerp(IVORY, 0.5))
+		newPart(model, "Rim", Vector3.new(0.3, 0.3, 0.2), ray * CFrame.new(0, len / 2, 0), GROOVE, nil, Enum.PartType.Ball)
+	end
+	-- the two holes (fenestrae) of the frill
+	for _, x in { -0.45, 0.45 } do
+		newPart(model, "Hole", Vector3.new(0.4, 0.55, 0.16), base * CFrame.new(x, 1.3, 0), ROOT, nil, Enum.PartType.Ball)
+	end
+end
+
+-- Oviraptor beak: a short, deep hooked beak under a rounded crest.
+BUILDERS.OVIRAPTOR_BEAK = function(model)
+	local base = CFrame.new(0, -0.9, 0)
+	newPart(model, "Skull", Vector3.new(1.1, 0.8, 0.8), base, ROOT)
+	newPart(model, "Orbit", Vector3.new(0.3, 0.3, 0.84), base * CFrame.new(-0.2, 0.1, 0), GROOVE)
+	-- the beak: a hook of tapering blocks curving down at the front
+	local beak = base * CFrame.new(0.55, -0.05, 0)
+	for i = 1, 4 do
+		beak = beak * CFrame.Angles(0, 0, math.rad(-18)) * CFrame.new(0.28, 0, 0)
+		local h = 0.62 - i * 0.12
+		newPart(model, "Beak", Vector3.new(0.34, h, 0.6 - i * 0.08), beak, IVORY)
+	end
+	-- rounded crest on top
+	newPart(model, "Crest", Vector3.new(0.9, 1.3, 0.22), base * CFrame.new(0.1, 0.95, 0), IVORY, nil, Enum.PartType.Cylinder)
+	newPart(model, "CrestRim", Vector3.new(1, 0.16, 0.26), base * CFrame.new(0.1, 1.55, 0), IVORY_DARK)
+	newPart(model, "Jaw", Vector3.new(0.9, 0.25, 0.6), base * CFrame.new(0.2, -0.5, 0), IVORY_DARK)
+end
+
+-- Carnotaurus horn: a thick, stubby horn on a slab of brow bone.
+BUILDERS.CARNOTAURUS_HORN = function(model)
+	local base = CFrame.new(0, -1.1, 0)
+	newPart(model, "Brow", Vector3.new(1.6, 0.5, 1), base, ROOT)
+	for i = 1, 5 do
+		local a = math.rad(i * 72)
+		newPart(model, "BrowKnob", Vector3.new(0.28, 0.28, 0.28), base * CFrame.new(math.cos(a) * 0.6, 0.18, math.sin(a) * 0.35), IVORY_DARK, nil, Enum.PartType.Ball)
+	end
+	local tip = chain(model, "Horn", base * CFrame.new(0, 0.25, 0), 5, 0.36, 0.52, 0.18, math.rad(12), IVORY)
+	newPart(model, "Tip", Vector3.new(0.3, 0.3, 0.3), tip, IVORY, nil, Enum.PartType.Ball)
+	local ring = base * CFrame.new(0, 0.25, 0)
+	for i = 1, 3 do
+		ring = ring * CFrame.Angles(0, 0, math.rad(12)) * CFrame.new(0, 0.36, 0)
+		upCylinder(model, "Ring", 0.05, (0.52 + (0.18 - 0.52) * (i / 5)) * 2 + 0.04, ring, GROOVE)
+	end
+end
+
 -- Tail club: short handle of fused vertebrae ending in a big two-lobed knob.
 BUILDERS.ANKYLOSAURUS_CLUB = function(model)
 	local base = CFrame.new(0, -1.3, 0)
