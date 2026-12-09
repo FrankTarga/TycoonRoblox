@@ -124,7 +124,7 @@ local function sinkMound(mound: Model)
 	if sunk[mound] then return end
 	sunk[mound] = true
 	puff(mound)
-	local down = TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	local down = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	for _, p in mound:GetDescendants() do
 		if p:IsA("BasePart") then
 			TweenService:Create(p, down, { CFrame = p.CFrame - Vector3.new(0, 2.2, 0) }):Play()
@@ -190,7 +190,7 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 
 	isRequestPending = true
 	lastSpot = spot
-	stopDigging(1.6) -- keep digging a moment after the hold completes
+	stopDigging(0.8) -- keep digging a moment after the hold completes
 
 	if requestExcavationRemote then
 		requestExcavationRemote:FireServer(spot)

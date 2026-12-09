@@ -362,6 +362,11 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 		MoundService.consume(spot)
 	end
 
+	-- First time this player digs this fossil type: the client plays the big reveal
+	playerData.DiscoveredFossils = playerData.DiscoveredFossils or {}
+	local firstDiscovery = not playerData.DiscoveredFossils[fossilItem.ConfigID]
+	playerData.DiscoveredFossils[fossilItem.ConfigID] = true
+
 	-- 9. Award XP & update statistics
 	-- more XP for rarer and bigger fossils, and in later zones (ZoneConfig XPMultiplier)
 	local xpGained = UpgradeConfig.scaleXP(playerData, EconomyConfig.getExcavationXP(fossilItem) * ItemUtils.getZoneXPMultiplier(fossilItem))
@@ -393,11 +398,16 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 			FossilItem = fossilItem,
 			Cooldown = effectiveCooldown,
 			XP = xpGained,
+			FirstDiscovery = firstDiscovery,
 		})
 	end
 
-	-- A rare find is announced to the whole server
-	require(script.Parent.AnnounceService).rareFind(player.UserId, fossilItem, "Dig")
+	-- A first discovery of a Rare+ fossil, or a rare size/skin, is announced to the
+	-- whole server (one banner, not two)
+	local AnnounceService = require(script.Parent.AnnounceService)
+	if not (firstDiscovery and AnnounceService.firstDiscovery(player.UserId, fossilItem)) then
+		AnnounceService.rareFind(player.UserId, fossilItem, "Dig")
+	end
 
 	print(string.format("[DiggingService] Player %s excavated %s (%s) from %s",
 		player.Name, fossilItem.ConfigID, fossilItem.Rarity, zoneInfo.Name))
@@ -540,7 +550,7 @@ local function onHoldBegan(prompt: ProximityPrompt, player: Player)
 	giveShovel(player)
 end
 
---- Put the shovel away a moment after the dig (the client keeps digging ~1.6 s).
+--- Put the shovel away a moment after the dig (the client keeps digging ~0.8 s).
 local function putAway(player: Player, after: number)
 	local token = (shovelTokens[player] or 0) + 1
 	shovelTokens[player] = token
@@ -583,10 +593,10 @@ function DiggingService.init()
 	local ProximityPromptService = game:GetService("ProximityPromptService")
 	ProximityPromptService.PromptButtonHoldBegan:Connect(onHoldBegan)
 	ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt, player)
-		if prompt.Name == "ExcavatePrompt" then putAway(player, 1.8) end
+		if prompt.Name == "ExcavatePrompt" then putAway(player, 1.0) end
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
-		if prompt.Name == "ExcavatePrompt" then putAway(player, 1.8) end
+		if prompt.Name == "ExcavatePrompt" then putAway(player, 1.0) end
 	end)
 
 	-- Clean up cooldowns when players leave

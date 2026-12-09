@@ -7,9 +7,17 @@
 	     crust, shaking — longer and harder the rarer it is (ItemUtils.getHypeLevel) —
 	     then a flash and the fossil's name, rarity, size, skin and multiplier, with stars
 	     flying out and a sound. Reveals queue up if several arrive.
+	     Fast: ~1-1.5 s in all.
+	  1b. First discovery (ExcavationResult.FirstDiscovery: the player's first dig of that
+	     fossil type): full-screen moment — dimmed screen, the fossil trembles harder and
+	     harder (longer for rarer), pings speeding up, then a white flash, boom + orchestral
+	     sting, sun rays and a beam of light from the player in the rarity colour, and the
+	     rarity in huge letters ("MYTHIC!", rainbow for Mythic).
 	  2. Rare find announcement (RareAnnouncement, sent to everyone by AnnounceService):
-	     a banner at the top of the screen ("🌈 Fulano encontrou um … COLOSSAL PRISMÁTICO!"),
-	     a sound, and a pillar of light over the finder visible across the map.
+	     a banner at the top of the screen ("🌈 Fulano found a … COLOSSAL PRISMATIC!", or
+	     "🦴 Fulano found a MYTHIC fossil for the first time: …"), a sound, and a pillar of
+	     light over the finder visible across the map. The finder's own first-discovery
+	     banner waits until their reveal is over.
 
 	Client-only visuals: nothing here changes the game state.
 ]]
@@ -31,6 +39,8 @@ local RevealController = {}
 
 local PING = "rbxasset://sounds/electronicpingshort.wav"
 local WHOOSH = "rbxasset://sounds/swoosh.wav"
+local BOOM = "rbxasset://sounds/impact_explosion_03.mp3"
+local STING = "rbxassetid://1846884089" -- "Ransom 17" (APM Music, free): orchestral sting, first discovery
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
@@ -129,7 +139,7 @@ local function reveal(item: any)
 	if not gui then return end
 	local hype = ItemUtils.getHypeLevel(item)
 	local color = mainColor(item)
-	local suspense = math.clamp(0.3 + hype * 0.07, 0.3, 1.1)
+	local suspense = math.clamp(0.15 + hype * 0.04, 0.15, 0.6)
 
 	local card = Instance.new("Frame")
 	card.Name = "RevealCard"
@@ -172,8 +182,8 @@ local function reveal(item: any)
 	question.Position = UDim2.fromOffset(0, 230)
 	question.Size = UDim2.new(1, 0, 0, 60)
 
-	play(WHOOSH, 0.5, 1)
-	tween(scale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+	play(WHOOSH, 0.5, 1.2)
+	tween(scale, 0.15, { Scale = 1 }, Enum.EasingStyle.Back)
 
 	-- suspense: shake harder and harder, the border warming up to the find's colour
 	local started = os.clock()
@@ -184,7 +194,7 @@ local function reveal(item: any)
 		stroke.Color = Color3.fromRGB(120, 120, 130):Lerp(color, math.clamp(t, 0, 1))
 		question.TextSize = 54 + math.sin(os.clock() * 20) * 4 * t
 	end)
-	local ticks = math.max(1, math.floor(suspense / 0.15))
+	local ticks = math.max(1, math.floor(suspense / 0.1))
 	for i = 1, ticks do
 		play(PING, 0.25, 0.7 + i * 0.08)
 		task.wait(suspense / ticks)
@@ -219,7 +229,7 @@ local function reveal(item: any)
 	tags.Position = UDim2.fromOffset(10, 280)
 	tags.Size = UDim2.new(1, -20, 0, 24)
 	local bonus = VariantConfig.getMultiplier(item)
-	local multi = label(card, string.format("Valor %s", "×" .. (string.gsub(string.format("%.2f", bonus), "%.?0+$", ""))), 14, Color3.fromRGB(120, 235, 140), Enum.Font.GothamBold)
+	local multi = label(card, string.format("Value %s", "×" .. (string.gsub(string.format("%.2f", bonus), "%.?0+$", ""))), 14, Color3.fromRGB(120, 235, 140), Enum.Font.GothamBold)
 	multi.Position = UDim2.fromOffset(10, 310)
 	multi.Size = UDim2.new(1, -20, 0, 22)
 
@@ -228,11 +238,228 @@ local function reveal(item: any)
 	local turn = RunService.RenderStepped:Connect(function()
 		cam.CFrame = CFrame.new(cf.Position) * CFrame.Angles(0, (os.clock() - turnStart) * 0.8, 0) * (CFrame.new(cf.Position):Inverse() * baseCam)
 	end)
-	task.wait(1.1 + math.min(hype, 8) * 0.08)
-	tween(scale, 0.18, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-	task.wait(0.2)
+	task.wait(0.6 + math.min(hype, 8) * 0.05)
+	tween(scale, 0.12, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+	task.wait(0.13)
 	turn:Disconnect()
 	card:Destroy()
+end
+
+-------------------------------------------------------------------------
+-- 1b. FIRST DISCOVERY (first dig of a fossil type): the big, recordable moment
+-------------------------------------------------------------------------
+
+local lightPillar: (number, Color3, boolean) -> () -- defined below (rare-find section)
+
+--- Sun rays behind the card, in the rarity colour, slowly turning.
+local function sunburst(parent: Instance, color: Color3, count: number): () -> ()
+	local rays = {}
+	for i = 1, count do
+		local ray = Instance.new("Frame")
+		ray.Name = "Ray"
+		ray.AnchorPoint = Vector2.new(0.5, 0.5)
+		ray.Position = UDim2.fromScale(0.5, 0.5)
+		ray.Size = UDim2.fromOffset(46, 1400)
+		ray.BackgroundColor3 = color
+		ray.BorderSizePixel = 0
+		ray.ZIndex = 2
+		ray.BackgroundTransparency = 1
+		ray.Parent = parent
+		local fade = Instance.new("UIGradient")
+		fade.Rotation = 90
+		fade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.15),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		fade.Parent = ray
+		tween(ray, 0.35, { BackgroundTransparency = 0.25 })
+		table.insert(rays, { Frame = ray, Base = (i / count) * 180 })
+	end
+	local started = os.clock()
+	local spin = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - started
+		for _, r in rays do
+			r.Frame.Rotation = r.Base + t * 18
+		end
+	end)
+	return function()
+		spin:Disconnect()
+		for _, r in rays do r.Frame:Destroy() end
+	end
+end
+
+local function firstReveal(item: any)
+	if not gui then return end
+	local rarity = RarityConfig.getRarity(item.Rarity)
+	local order = if rarity then rarity.Order else 1
+	local rarityColor = if rarity then rarity.Color else Color3.new(1, 1, 1)
+	local rainbow = item.Rarity == "Mythic" or VariantConfig.getSkin(item.SkinTier).Animated == true
+	local suspense = 1.4 + order * 0.25 -- Common 1.65 s … Mythic 2.9 s
+
+	-- everything sits on a dimmed screen
+	local layer = Instance.new("Frame")
+	layer.Name = "FirstDiscovery"
+	layer.Size = UDim2.fromScale(1, 1)
+	layer.BackgroundColor3 = Color3.new(0, 0, 0)
+	layer.BackgroundTransparency = 1
+	layer.ZIndex = 1
+	layer.Parent = gui
+	tween(layer, 0.3, { BackgroundTransparency = 0.35 })
+
+	local headline = label(layer, "NEW DISCOVERY!", 30, Color3.fromRGB(255, 225, 120), Enum.Font.FredokaOne)
+	headline.AnchorPoint = Vector2.new(0.5, 0.5)
+	headline.Position = UDim2.fromScale(0.5, 0.14)
+	headline.Size = UDim2.fromOffset(600, 50)
+	headline.ZIndex = 4
+	headline.TextTransparency = 1
+	tween(headline, 0.4, { TextTransparency = 0 })
+
+	local card = Instance.new("Frame")
+	card.Name = "Card"
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.52)
+	card.Size = UDim2.fromOffset(380, 420)
+	card.BackgroundColor3 = Color3.fromRGB(22, 26, 34)
+	card.ZIndex = 3
+	card.Parent = layer
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 18)
+	corner.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 4
+	stroke.Color = Color3.fromRGB(120, 120, 130)
+	stroke.Parent = card
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0
+	scale.Parent = card
+	-- never bigger than the screen
+	local screenFit = math.min(1, (gui.AbsoluteSize.Y - 40) / 520)
+
+	local view = Instance.new("ViewportFrame")
+	view.BackgroundTransparency = 1
+	view.Position = UDim2.fromOffset(20, 20)
+	view.Size = UDim2.new(1, -40, 0, 250)
+	view.ZIndex = 3
+	view.Parent = card
+	local model = FossilAssets.getDirtyFossil(item.ConfigID, item.Rarity)
+	model:PivotTo(CFrame.new())
+	model.Parent = view
+	local cf, size = model:GetBoundingBox()
+	local reach = math.max(size.X, size.Y, size.Z)
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 40
+	cam.Parent = view
+	view.CurrentCamera = cam
+	local baseCam = CFrame.lookAt(cf.Position + Vector3.new(0.6, 0.4, -1).Unit * reach * 1.7, cf.Position)
+	cam.CFrame = baseCam
+
+	local question = label(card, "?", 64, Color3.new(1, 1, 1), Enum.Font.FredokaOne)
+	question.Position = UDim2.fromOffset(0, 280)
+	question.Size = UDim2.new(1, 0, 0, 70)
+	question.ZIndex = 4
+
+	play(WHOOSH, 0.6, 0.8)
+	tween(scale, 0.3, { Scale = screenFit }, Enum.EasingStyle.Back)
+
+	-- suspense: the fossil trembles harder and harder, the border heats up to the
+	-- rarity colour, the pings speed up and climb
+	local started = os.clock()
+	local shake = RunService.RenderStepped:Connect(function()
+		local t = math.clamp((os.clock() - started) / suspense, 0, 1)
+		local amp = 0.02 + t * t * (0.12 + order * 0.03)
+		cam.CFrame = baseCam * CFrame.Angles((math.random() - 0.5) * amp, (math.random() - 0.5) * amp, (math.random() - 0.5) * amp * 2)
+		cam.FieldOfView = 40 - t * 8
+		stroke.Color = Color3.fromRGB(120, 120, 130):Lerp(rarityColor, t)
+		stroke.Thickness = 4 + t * 4 * (0.5 + 0.5 * math.sin(os.clock() * 30))
+		question.TextSize = 64 + math.sin(os.clock() * 26) * 8 * t
+		card.Position = UDim2.new(0.5, (math.random() - 0.5) * 10 * t * t, 0.52, (math.random() - 0.5) * 10 * t * t)
+	end)
+	local elapsed = 0
+	local i = 0
+	while elapsed < suspense do
+		i += 1
+		local gap = math.max(0.06, 0.28 * (1 - elapsed / suspense))
+		play(PING, 0.3 + 0.3 * (elapsed / suspense), 0.6 + i * 0.07)
+		task.wait(gap)
+		elapsed = os.clock() - started
+	end
+	shake:Disconnect()
+	cam.CFrame = baseCam
+	cam.FieldOfView = 36
+	card.Position = UDim2.fromScale(0.5, 0.52)
+
+	-- THE moment: full-screen flash, boom + sting, sun rays, a beam of light from
+	-- the player into the sky, the rarity in huge letters
+	local flash = Instance.new("Frame")
+	flash.BackgroundColor3 = Color3.new(1, 1, 1)
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.ZIndex = 10
+	flash.Parent = layer
+	tween(flash, 0.7, { BackgroundTransparency = 1 })
+	task.delay(0.75, function() flash:Destroy() end)
+	play(BOOM, 0.5, 0.75)
+	play(STING, 0.7, 1)
+	local stopRays = sunburst(layer, rarityColor, 6 + order * 2)
+	lightPillar(player.UserId, rarityColor, rainbow)
+
+	VisualUtils.applySkin(model, item.SkinTier)
+	question:Destroy()
+	scale.Scale = screenFit * 1.18
+	tween(scale, 0.35, { Scale = screenFit }, Enum.EasingStyle.Back)
+	burstStars(card, rarityColor, 14 + order * 5)
+	stroke.Color = rarityColor
+	stroke.Thickness = 6
+
+	local big = label(layer, string.upper(tostring(item.Rarity)) .. "!", 64, rarityColor, Enum.Font.FredokaOne)
+	big.AnchorPoint = Vector2.new(0.5, 0.5)
+	big.Position = UDim2.fromScale(0.5, 0.14)
+	big.Size = UDim2.fromOffset(700, 80)
+	big.ZIndex = 5
+	headline.Text = "FIRST DISCOVERY"
+	headline.TextSize = 22
+	headline.Position = UDim2.new(0.5, 0, 0.14, -48)
+	local bigScale = Instance.new("UIScale")
+	bigScale.Scale = 2.2
+	bigScale.Parent = big
+	tween(bigScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+
+	local name = label(card, ItemUtils.getDisplayName(item), 24, Color3.new(1, 1, 1), Enum.Font.FredokaOne)
+	name.Position = UDim2.fromOffset(10, 276)
+	name.Size = UDim2.new(1, -20, 0, 56)
+	name.ZIndex = 4
+	local tags = label(card, tagsText(item), 16, Color3.new(1, 1, 1), Enum.Font.GothamBold)
+	tags.Position = UDim2.fromOffset(10, 334)
+	tags.Size = UDim2.new(1, -20, 0, 24)
+	tags.ZIndex = 4
+	local bonus = VariantConfig.getMultiplier(item)
+	local multi = label(card, string.format("Value ×%s", (string.gsub(string.format("%.2f", bonus), "%.?0+$", ""))), 15, Color3.fromRGB(120, 235, 140), Enum.Font.GothamBold)
+	multi.Position = UDim2.fromOffset(10, 364)
+	multi.Size = UDim2.new(1, -20, 0, 22)
+	multi.ZIndex = 4
+
+	-- the bone turns, the big word pulses (rainbow for Mythic / animated skins)
+	local turnStart = os.clock()
+	local turn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - turnStart
+		cam.CFrame = CFrame.new(cf.Position) * CFrame.Angles(0, t * 0.9, 0) * (CFrame.new(cf.Position):Inverse() * baseCam)
+		if rainbow then
+			local c = Color3.fromHSV((os.clock() * 0.5) % 1, 0.65, 1)
+			big.TextColor3 = c
+			stroke.Color = c
+		end
+		big.Rotation = math.sin(t * 3) * 3
+	end)
+	task.wait(2.4 + order * 0.15)
+
+	tween(scale, 0.18, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+	tween(layer, 0.25, { BackgroundTransparency = 1 })
+	tween(big, 0.2, { TextTransparency = 1 })
+	tween(headline, 0.2, { TextTransparency = 1 })
+	task.wait(0.25)
+	turn:Disconnect()
+	stopRays()
+	layer:Destroy()
 end
 
 local function pumpReveals()
@@ -240,8 +467,8 @@ local function pumpReveals()
 	revealing = true
 	task.spawn(function()
 		while #revealQueue > 0 do
-			local item = table.remove(revealQueue, 1)
-			local ok, err = pcall(reveal, item)
+			local entry = table.remove(revealQueue, 1)
+			local ok, err = pcall(if entry.First then firstReveal else reveal, entry.Item)
 			if not ok then warn("[RevealController] reveal failed:", err) end
 		end
 		revealing = false
@@ -253,7 +480,7 @@ end
 -------------------------------------------------------------------------
 
 --- A pillar of light over the finder, visible across the map.
-local function lightPillar(userId: number, color: Color3, rainbow: boolean)
+lightPillar = function(userId: number, color: Color3, rainbow: boolean)
 	local finder = Players:GetPlayerByUserId(userId)
 	local character = finder and finder.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -301,9 +528,12 @@ end
 local function banner(data: any)
 	if not gui then return end
 	local item = { SizeTier = data.SizeTier, SkinTier = data.SkinTier, Rarity = data.Rarity }
-	local color = mainColor(item)
-	local rainbow = VariantConfig.getSkin(data.SkinTier).Animated
-	local icon = if rainbow then "🌈" elseif data.Source == "Merge" then "🧬" else "🦖"
+	local first = data.Source == "FirstDiscovery"
+	local rarityInfo = RarityConfig.getRarity(data.Rarity)
+	-- a first discovery is about the rarity: its colour, rainbow for Mythic
+	local color = if first and rarityInfo then rarityInfo.Color else mainColor(item)
+	local rainbow = VariantConfig.getSkin(data.SkinTier).Animated or (first and data.Rarity == "Mythic")
+	local icon = if first then "🦴" elseif rainbow then "🌈" elseif data.Source == "Merge" then "🧬" else "🦖"
 	local verb = if data.Source == "Merge" then "created" else "found"
 	local mine = data.UserId == player.UserId
 
@@ -327,15 +557,21 @@ local function banner(data: any)
 	sizeConstraint.Parent = frame
 	frame.Size = UDim2.new(0.9, 0, 0, 64)
 
-	local text = label(frame, string.format('%s <b>%s</b> %s <font color="#%s"><b>%s</b></font>!',
-		icon, if mine then "You" else tostring(data.PlayerName), verb, color:ToHex(), string.upper(tostring(data.ItemName))),
-		18, Color3.new(1, 1, 1), Enum.Font.GothamBold)
+	local message = if first
+		then string.format('%s <b>%s</b> found a <font color="#%s"><b>%s</b></font> fossil for the first time: <b>%s</b>!',
+			icon, if mine then "You" else tostring(data.PlayerName), color:ToHex(), string.upper(tostring(data.Rarity)), tostring(data.ItemName))
+		else string.format('%s <b>%s</b> %s <font color="#%s"><b>%s</b></font>!',
+			icon, if mine then "You" else tostring(data.PlayerName), verb, color:ToHex(), string.upper(tostring(data.ItemName)))
+	local text = label(frame, message, 18, Color3.new(1, 1, 1), Enum.Font.GothamBold)
 	text.Size = UDim2.new(1, -24, 1, 0)
 	text.Position = UDim2.fromOffset(12, 0)
 
 	play(PING, 0.7, 1.8)
 	task.delay(0.12, play, PING, 0.6, 2.2)
-	lightPillar(data.UserId, color, rainbow)
+	-- the finder's own first-discovery reveal already lit the pillar
+	if not (first and mine) then
+		lightPillar(data.UserId, color, rainbow)
+	end
 
 	tween(frame, 0.45, { Position = UDim2.new(0.5, 0, 0, 132) }, Enum.EasingStyle.Back) -- under the mission line
 	local started = os.clock()
@@ -359,6 +595,11 @@ local function pumpBanners()
 	task.spawn(function()
 		while #bannerQueue > 0 do
 			local data = table.remove(bannerQueue, 1)
+			-- my own first discovery: don't spoil the reveal, show the banner after it
+			if data.Source == "FirstDiscovery" and data.UserId == player.UserId then
+				task.wait(0.2)
+				while revealing do task.wait(0.1) end
+			end
 			local ok, err = pcall(banner, data)
 			if not ok then warn("[RevealController] banner failed:", err) end
 		end
@@ -385,7 +626,7 @@ function RevealController.init()
 	if digRemote then
 		digRemote.OnClientEvent:Connect(function(result)
 			if typeof(result) == "table" and result.Success and typeof(result.FossilItem) == "table" then
-				table.insert(revealQueue, result.FossilItem)
+				table.insert(revealQueue, { Item = result.FossilItem, First = result.FirstDiscovery == true })
 				pumpReveals()
 			end
 		end)

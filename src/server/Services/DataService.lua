@@ -27,6 +27,7 @@ local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
+local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
 
 local DataService = {}
 
@@ -238,6 +239,38 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 			end
 		end
 		raw.DiscoveredDinosaurs = clean
+	end
+
+	-- Fossils already dug (first-discovery reveal). Older profiles have none: seed them
+	-- from what the player clearly found before (species in the Index, items they own),
+	-- so veterans don't get a "first discovery" for a fossil they dug long ago.
+	if typeof(raw.DiscoveredFossils) ~= "table" then
+		local found = {}
+		local knownDinos: { [string]: boolean } = {}
+		for dinoId in raw.DiscoveredDinosaurs do knownDinos[dinoId] = true end
+		for _, item in raw.Inventory or {} do
+			if typeof(item) == "table" then
+				if item.ItemType == "Fossil" and typeof(item.ConfigID) == "string" then
+					found[item.ConfigID] = true
+				elseif item.ItemType == "DNA" and typeof(item.DinosaurID) == "string" then
+					knownDinos[item.DinosaurID] = true
+				elseif item.ItemType == "Dinosaur" and typeof(item.ConfigID) == "string" then
+					knownDinos[item.ConfigID] = true
+				end
+			end
+		end
+		for fossilId, info in FossilConfig.Fossils do
+			if knownDinos[info.DinosaurID] then found[fossilId] = true end
+		end
+		raw.DiscoveredFossils = found
+	else
+		local clean = {}
+		for fossilId, isFound in raw.DiscoveredFossils do
+			if typeof(fossilId) == "string" and isFound == true then
+				clean[fossilId] = true
+			end
+		end
+		raw.DiscoveredFossils = clean
 	end
 
 	-- Daily reward streak

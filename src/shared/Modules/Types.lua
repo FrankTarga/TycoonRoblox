@@ -95,6 +95,7 @@ export type PlayerData = {
 	ParkUpgrades: { [string]: number },            -- Park Upgrades console: UpgradeID → level (UpgradeConfig)
 	QuestIndex: number,                            -- Current mission (index into QuestConfig.Quests)
 	DiscoveredDinosaurs: { [string]: boolean },    -- Dinosaur Index: DinosaurID → true once first placed in a cage (reward paid)
+	DiscoveredFossils: { [string]: boolean },      -- FossilID → true once dug (the first dig of each gets the big reveal)
 	Daily: { LastClaimDay: number, Streak: number }, -- daily reward: UTC day index of the last claim, days in a row
 	LastSeen: number,                              -- os.time() of the last save (0 = never)
 	RedeemedCodes: { [string]: boolean },          -- promo codes already used
@@ -128,6 +129,7 @@ function Types.getDefaultPlayerData(): PlayerData
 		ParkUpgrades = {},
 		QuestIndex = 1,
 		DiscoveredDinosaurs = {},
+		DiscoveredFossils = {},
 		Daily = { LastClaimDay = 0, Streak = 0 },
 		LastSeen = 0,
 		RedeemedCodes = {},
