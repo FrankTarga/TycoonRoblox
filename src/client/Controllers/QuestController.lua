@@ -35,52 +35,58 @@ local function build()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Mission card, right under the HUD stats panel (16, 16, 240 × 110)
+	-- Mission line (top centre): small gold "MISSÃO 1/15", the mission in big
+	-- outlined text, and a chunky progress bar with the count and the reward.
 	local frame = Instance.new("Frame")
 	frame.Name = "MissionCard"
-	frame.Position = UDim2.fromOffset(16, 134)
-	frame.Size = UDim2.fromOffset(240, 74)
-	frame.BackgroundColor3 = UIKit.Colors.Panel
-	frame.BackgroundTransparency = 0.15
-	frame.BorderSizePixel = 0
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Position = UDim2.new(0.5, 0, 0, 8)
+	frame.Size = UDim2.fromOffset(720, 118)
+	frame.BackgroundTransparency = 1
 	frame.Visible = false
 	frame.Parent = gui
-	UIKit.corner(frame, 10)
-	UIKit.stroke(frame)
 
-	local h = UIKit.label(frame, "MISSION", 11, UIKit.Colors.Gold, Enum.Font.GothamBold)
-	h.Position = UDim2.fromOffset(10, 6)
-	h.Size = UDim2.new(1, -20, 0, 14)
+	local h = UIKit.label(frame, "MISSÃO", 18, UIKit.Colors.Gold, UIKit.Theme.Font)
+	h.TextXAlignment = Enum.TextXAlignment.Center
+	h.Position = UDim2.fromOffset(0, 0)
+	h.Size = UDim2.new(1, 0, 0, 22)
 
-	local t = UIKit.label(frame, "", 13, UIKit.Colors.Text, Enum.Font.GothamBold)
-	t.Position = UDim2.fromOffset(10, 21)
-	t.Size = UDim2.new(1, -20, 0, 18)
+	local t = UIKit.label(frame, "", 38, UIKit.Colors.Text, UIKit.Theme.Font)
+	t.TextXAlignment = Enum.TextXAlignment.Center
+	t.Position = UDim2.fromOffset(0, 22)
+	t.Size = UDim2.new(1, 0, 0, 46)
+	local tStroke = t:FindFirstChildOfClass("UIStroke")
+	if tStroke then tStroke.Thickness = 3.5 end
 
 	local track = Instance.new("Frame")
-	track.Position = UDim2.fromOffset(10, 45)
-	track.Size = UDim2.new(1, -20, 0, 8)
-	track.BackgroundColor3 = UIKit.Colors.Card
+	track.AnchorPoint = Vector2.new(0.5, 0)
+	track.Position = UDim2.new(0.5, 0, 0, 76)
+	track.Size = UDim2.fromOffset(300, 24)
+	track.BackgroundColor3 = Color3.fromRGB(30, 36, 60)
 	track.BorderSizePixel = 0
 	track.Parent = frame
-	UIKit.corner(track, 4)
+	UIKit.corner(track, 12)
+	UIKit.stroke(track, UIKit.Theme.Outline, 3)
 
 	local f = Instance.new("Frame")
 	f.Size = UDim2.fromScale(0, 1)
 	f.BackgroundColor3 = UIKit.Colors.Gold
 	f.BorderSizePixel = 0
 	f.Parent = track
-	UIKit.corner(f, 4)
+	UIKit.corner(f, 12)
+	UIKit.gradient(f, 0.3)
 
-	local p = UIKit.label(frame, "", 11, UIKit.Colors.SubText, Enum.Font.GothamMedium)
-	p.Position = UDim2.fromOffset(10, 56)
-	p.Size = UDim2.new(1, -20, 0, 14)
+	local p = UIKit.label(track, "", 16, UIKit.Colors.Text, UIKit.Theme.Font)
+	p.TextXAlignment = Enum.TextXAlignment.Center
+	p.Size = UDim2.fromScale(1, 1)
+	p.ZIndex = 2
 
-	-- Banner area (top centre)
+	-- Banner area (top centre, under the mission line)
 	local holder = Instance.new("Frame")
 	holder.Name = "Banners"
 	holder.AnchorPoint = Vector2.new(0.5, 0)
-	holder.Position = UDim2.new(0.5, 0, 0, 90)
-	holder.Size = UDim2.fromOffset(460, 90)
+	holder.Position = UDim2.new(0.5, 0, 0, 214)
+	holder.Size = UDim2.fromOffset(480, 100)
 	holder.BackgroundTransparency = 1
 	holder.Parent = gui
 
@@ -92,16 +98,16 @@ local function updateCard(payload: any)
 	if typeof(payload) ~= "table" then return end
 	card.Visible = true
 	if payload.Done then
-		header.Text = "MISSIONS"
-		titleLabel.Text = "All missions complete!"
-		progressLabel.Text = "Keep growing your park"
+		header.Text = "MISSÕES"
+		titleLabel.Text = "Todas as missões completas!"
+		progressLabel.Text = "Continue crescendo seu parque"
 		fill.Size = UDim2.fromScale(1, 1)
 		return
 	end
-	header.Text = string.format("MISSION %d/%d", payload.Index or 0, payload.Total or 0)
+	header.Text = string.format("MISSÃO %d/%d", payload.Index or 0, payload.Total or 0)
 	titleLabel.Text = tostring(payload.Title or "")
 	local current, target = tonumber(payload.Current) or 0, math.max(1, tonumber(payload.Target) or 1)
-	progressLabel.Text = string.format("%d / %d   ·   Reward $%d", current, target, tonumber(payload.Reward) or 0)
+	progressLabel.Text = string.format("%d / %d   ·   💵 $%d", current, target, tonumber(payload.Reward) or 0)
 	TweenService:Create(fill, TweenInfo.new(0.3), { Size = UDim2.fromScale(math.clamp(current / target, 0, 1), 1) }):Play()
 end
 
@@ -117,31 +123,41 @@ local function showBanner(titleText: string, subText: string, color: Color3)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
 	frame.Size = UDim2.fromScale(0.8, 0.8)
 	frame.BackgroundColor3 = UIKit.Colors.Panel
-	frame.BackgroundTransparency = 0.1
 	frame.BorderSizePixel = 0
 	frame.Parent = holder
 	UIKit.corner(frame, 14)
-	UIKit.stroke(frame, color, 2)
+	UIKit.stroke(frame, UIKit.Theme.Outline, 4)
+	-- coloured top half, like a title bar
+	local band = Instance.new("Frame")
+	band.Size = UDim2.fromScale(1, 0.56)
+	band.BackgroundColor3 = color
+	band.BorderSizePixel = 0
+	band.Parent = frame
+	UIKit.corner(band, 14)
+	UIKit.gradient(band, 0.35)
 
 	local big = Instance.new("TextLabel")
 	big.BackgroundTransparency = 1
-	big.Position = UDim2.fromScale(0, 0.06)
-	big.Size = UDim2.fromScale(1, 0.5)
-	big.Font = Enum.Font.FredokaOne
+	big.Position = UDim2.fromScale(0.04, 0.06)
+	big.Size = UDim2.fromScale(0.92, 0.46)
+	big.Font = UIKit.Theme.Font
 	big.TextScaled = true
-	big.TextColor3 = color
+	big.TextColor3 = Color3.new(1, 1, 1)
 	big.Text = titleText
+	big.ZIndex = 2
 	big.Parent = frame
+	UIKit.textStroke(big, 3)
 
 	local small = Instance.new("TextLabel")
 	small.BackgroundTransparency = 1
-	small.Position = UDim2.new(0, 12, 0.58, 0)
-	small.Size = UDim2.new(1, -24, 0.32, 0)
-	small.Font = Enum.Font.GothamBold
+	small.Position = UDim2.new(0, 12, 0.6, 0)
+	small.Size = UDim2.new(1, -24, 0.3, 0)
+	small.Font = UIKit.Theme.Font
 	small.TextScaled = true
 	small.TextColor3 = UIKit.Colors.Text
 	small.Text = subText
 	small.Parent = frame
+	UIKit.textStroke(small, 1.5)
 
 	-- Pop in, hold, fade out
 	TweenService:Create(frame, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
@@ -149,13 +165,14 @@ local function showBanner(titleText: string, subText: string, color: Color3)
 	}):Play()
 	task.delay(3, function()
 		if not frame.Parent then return end
-		local info = TweenInfo.new(0.5)
-		TweenService:Create(frame, info, { BackgroundTransparency = 1 }):Play()
-		TweenService:Create(big, info, { TextTransparency = 1 }):Play()
-		TweenService:Create(small, info, { TextTransparency = 1 }):Play()
-		task.delay(0.6, function()
+		-- shrink away (strokes and the colour band go with it)
+		local out = TweenService:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+			Size = UDim2.fromScale(0, 0),
+		})
+		out.Completed:Connect(function()
 			frame:Destroy()
 		end)
+		out:Play()
 	end)
 end
 

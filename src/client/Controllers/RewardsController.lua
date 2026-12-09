@@ -65,46 +65,6 @@ local function notify(text: string, ok: boolean)
 	end
 end
 
-local function sideButton(name: string, emoji: string, caption: string, color: Color3, position: UDim2): TextButton
-	local button = Instance.new("TextButton")
-	button.Name = name
-	button.AutoButtonColor = true
-	button.Text = ""
-	button.Position = position
-	button.Size = UDim2.fromOffset(74, 74)
-	button.BackgroundColor3 = color
-	button.BorderSizePixel = 0
-	button.Parent = sideGui
-	UIKit.corner(button, 14)
-	UIKit.stroke(button, OUTLINE, 3)
-	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 200, 210))
-	gradient.Rotation = 90
-	gradient.Parent = button
-	local icon = Instance.new("TextLabel")
-	icon.BackgroundTransparency = 1
-	icon.Position = UDim2.fromScale(0, 0.04)
-	icon.Size = UDim2.fromScale(1, 0.56)
-	icon.Font = Enum.Font.GothamBold
-	icon.TextScaled = true
-	icon.Text = emoji
-	icon.Parent = button
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Position = UDim2.fromScale(0.05, 0.62)
-	label.Size = UDim2.fromScale(0.9, 0.32)
-	label.Font = Enum.Font.FredokaOne
-	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.Text = caption
-	label.Parent = button
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2
-	stroke.Color = OUTLINE
-	stroke.Parent = label
-	return button
-end
-
 local function formatDuration(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
 	local d = math.floor(seconds / 86400)
@@ -350,8 +310,8 @@ function RewardsController.init()
 	gui.Parent = playerGui
 	sideGui = gui
 
-	-- second column next to Índice (16, 218) and Convidar (16, 300)
-	local daily = sideButton("DailyButton", "🎁", "Diário", ORANGE, UDim2.fromOffset(98, 218))
+	-- left column, under Índice
+	local daily = UIKit.sideButton("DailyButton", "🎁", "Diário", Color3.fromRGB(90, 215, 40), "Left", 2)
 	daily.Activated:Connect(RewardsController.openDaily)
 	local badge = UIKit.label(daily, "!", 20, Color3.new(1, 1, 1), Enum.Font.FredokaOne)
 	badge.TextXAlignment = Enum.TextXAlignment.Center
@@ -361,10 +321,12 @@ function RewardsController.init()
 	badge.Position = UDim2.new(1, -4, 0, 4)
 	badge.Size = UDim2.fromOffset(26, 26)
 	badge.Visible = false
+	badge.ZIndex = 3
 	UIKit.corner(badge, 13)
+	UIKit.stroke(badge, UIKit.Theme.Outline, 2.5)
 	dailyBadge = badge
 
-	local codes = sideButton("CodesButton", "🎟️", "Códigos", PURPLE, UDim2.fromOffset(98, 300))
+	local codes = UIKit.sideButton("CodesButton", "🎟️", "Códigos", PURPLE, "Left", 3)
 	codes.Activated:Connect(function()
 		if codeWindow then
 			codeWindow.Gui.Enabled = not codeWindow.Gui.Enabled

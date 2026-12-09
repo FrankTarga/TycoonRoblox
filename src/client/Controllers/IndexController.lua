@@ -223,42 +223,8 @@ end
 
 local refresh: () -> ()
 
-local function buildSideButton(parent: ScreenGui)
-	local button = Instance.new("TextButton")
-	button.Name = "IndexButton"
-	button.AutoButtonColor = true
-	button.Text = ""
-	button.Position = UDim2.fromOffset(16, 218)
-	button.Size = UDim2.fromOffset(74, 74)
-	button.BackgroundColor3 = BLUE
-	button.BorderSizePixel = 0
-	button.Parent = parent
-	UIKit.corner(button, 14)
-	UIKit.stroke(button, OUTLINE, 3)
-	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 190, 230))
-	gradient.Rotation = 90
-	gradient.Parent = button
-
-	local icon = Instance.new("TextLabel")
-	icon.BackgroundTransparency = 1
-	icon.Position = UDim2.fromScale(0, 0.04)
-	icon.Size = UDim2.fromScale(1, 0.58)
-	icon.Font = Enum.Font.GothamBold
-	icon.TextScaled = true
-	icon.Text = "📖"
-	icon.Parent = button
-
-	local caption = Instance.new("TextLabel")
-	caption.BackgroundTransparency = 1
-	caption.Position = UDim2.fromScale(0.05, 0.62)
-	caption.Size = UDim2.fromScale(0.9, 0.32)
-	caption.Font = Enum.Font.FredokaOne
-	caption.TextScaled = true
-	caption.TextColor3 = Color3.new(1, 1, 1)
-	caption.Text = "Índice"
-	caption.Parent = button
-	textStroke(caption, 2)
+local function buildSideButton()
+	local button = UIKit.sideButton("IndexButton", "📖", "Índice", Color3.fromRGB(30, 190, 245), "Left", 1)
 
 	local b = Instance.new("Frame")
 	b.Name = "Badge"
@@ -740,12 +706,7 @@ end
 function IndexController.init()
 	local playerGui = player:WaitForChild("PlayerGui")
 
-	local sideGui = Instance.new("ScreenGui")
-	sideGui.Name = "IndexButtonGui"
-	sideGui.ResetOnSpawn = false
-	sideGui.DisplayOrder = 2
-	sideGui.Parent = playerGui
-	buildSideButton(sideGui)
+	buildSideButton()
 
 	gui = buildWindow(playerGui)
 

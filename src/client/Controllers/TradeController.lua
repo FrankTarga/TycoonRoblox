@@ -347,37 +347,8 @@ function TradeController.init()
 	gui.Parent = playerGui
 	sideGui = gui
 
-	local button = Instance.new("TextButton")
-	button.Name = "TradeButton"
-	button.Text = ""
-	button.Position = UDim2.fromOffset(98, 382)
-	button.Size = UDim2.fromOffset(74, 74)
-	button.BackgroundColor3 = PINK
-	button.BorderSizePixel = 0
-	button.Parent = gui
-	UIKit.corner(button, 14)
-	UIKit.stroke(button, OUTLINE, 3)
-	local icon = Instance.new("TextLabel")
-	icon.BackgroundTransparency = 1
-	icon.Position = UDim2.fromScale(0, 0.04)
-	icon.Size = UDim2.fromScale(1, 0.56)
-	icon.Font = Enum.Font.GothamBold
-	icon.TextScaled = true
-	icon.Text = "🤝"
-	icon.Parent = button
-	local caption = Instance.new("TextLabel")
-	caption.BackgroundTransparency = 1
-	caption.Position = UDim2.fromScale(0.05, 0.62)
-	caption.Size = UDim2.fromScale(0.9, 0.32)
-	caption.Font = Enum.Font.FredokaOne
-	caption.TextScaled = true
-	caption.TextColor3 = Color3.new(1, 1, 1)
-	caption.Text = "Trocar"
-	caption.Parent = button
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2
-	stroke.Color = OUTLINE
-	stroke.Parent = caption
+	-- side button (right column)
+	local button = UIKit.sideButton("TradeButton", "🤝", "Trocar", PINK, "Right", 4)
 
 	local w = UIKit.window(playerGui, "TradePickGui", "🤝 TROCAR COM…", 420, 380)
 	pickWindow = w

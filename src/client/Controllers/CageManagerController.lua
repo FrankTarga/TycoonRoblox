@@ -341,7 +341,9 @@ function CageManagerController.open()
 	isOpen = true
 	panel.Visible = true
 	TweenService:Create(panel, SLIDE, { Position = UDim2.new(1, -12, 0.5, 0) }):Play()
-	if pawButton then pawButton.Visible = false end
+	-- the panel slides over the right column: hide the whole column meanwhile
+	local column = pawButton and pawButton.Parent
+	if column and column:IsA("GuiObject") then column.Visible = false end
 	call("GetCageManager")
 end
 
@@ -353,7 +355,8 @@ function CageManagerController.close()
 	tween.Completed:Once(function()
 		if not isOpen and panel then panel.Visible = false end
 	end)
-	if pawButton then pawButton.Visible = true end
+	local column = pawButton and pawButton.Parent
+	if column and column:IsA("GuiObject") then column.Visible = true end
 end
 
 function CageManagerController.toggle()
@@ -373,28 +376,8 @@ local function build()
 	gui.Parent = player:WaitForChild("PlayerGui")
 	screen = gui
 
-	-- Paw button (right edge)
-	local paw = Instance.new("TextButton")
-	paw.Name = "CageManagerButton"
-	paw.AnchorPoint = Vector2.new(1, 0.5)
-	paw.Position = UDim2.new(1, -12, 0.5, 0)
-	paw.Size = UDim2.fromOffset(68, 68)
-	paw.BackgroundColor3 = ORANGE
-	paw.BorderSizePixel = 0
-	paw.AutoButtonColor = true
-	paw.Font = Enum.Font.GothamBold
-	paw.TextScaled = true
-	paw.Text = "🐾"
-	paw.Parent = gui
-	UIKit.corner(paw, 10)
-	UIKit.stroke(paw, OUTLINE, 3)
-	gradient(paw, Color3.fromRGB(200, 120, 60))
-	local pawPad = Instance.new("UIPadding")
-	pawPad.PaddingTop = UDim.new(0, 10)
-	pawPad.PaddingBottom = UDim.new(0, 10)
-	pawPad.PaddingLeft = UDim.new(0, 10)
-	pawPad.PaddingRight = UDim.new(0, 10)
-	pawPad.Parent = paw
+	-- Paw button (top of the right column)
+	local paw = UIKit.sideButton("CageManagerButton", "🐾", "Jaulas", ORANGE, "Right", 1)
 	paw.Activated:Connect(CageManagerController.toggle)
 	pawButton = paw
 

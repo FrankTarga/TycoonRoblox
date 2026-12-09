@@ -58,12 +58,14 @@ local function render()
 	if #lines == 0 then
 		local nextShower = ReplicatedStorage:GetAttribute("NextMeteorShower")
 		if typeof(nextShower) == "number" then
-			table.insert(lines, string.format('☄️ Chuva de Meteoros em <b>%s</b>', clock(nextShower - now)))
+			table.insert(lines, string.format('☄️ Meteoros em %s', clock(nextShower - now)))
 		end
 	end
+	label.TextSize = if color then 20 else 24
 	label.Text = table.concat(lines, "\n")
 	label.Visible = #lines > 0
-	label.Size = UDim2.fromOffset(380, 30 * math.max(1, #lines))
+	-- the countdown alone fits a short pill; running events need room for their text
+	label.Size = UDim2.fromOffset(if color then 540 else 360, 44 * math.max(1, #lines))
 	if stroke then
 		stroke.Color = color or Color3.fromRGB(90, 100, 130)
 	end
@@ -150,28 +152,36 @@ function EventController.init()
 	gui.DisplayOrder = 5
 	gui.Parent = playerGui
 
+	-- bottom-right: dark translucent pill with chunky outlined text
 	local label = Instance.new("TextLabel")
 	label.Name = "EventPill"
-	label.AnchorPoint = Vector2.new(1, 0)
-	label.Position = UDim2.new(1, -16, 0, 16)
-	label.Size = UDim2.fromOffset(380, 30)
-	label.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
-	label.BackgroundTransparency = 0.15
+	label.AnchorPoint = Vector2.new(1, 1)
+	label.Position = UDim2.new(1, -16, 1, -16)
+	label.Size = UDim2.fromOffset(360, 44)
+	label.BackgroundColor3 = Color3.fromRGB(14, 16, 26)
+	label.BackgroundTransparency = 0.35
 	label.TextColor3 = Color3.new(1, 1, 1)
-	label.Font = Enum.Font.GothamMedium
-	label.TextSize = 14
+	label.Font = Enum.Font.FredokaOne
+	label.TextSize = 24
 	label.RichText = true
 	label.TextWrapped = true
 	label.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
+	corner.CornerRadius = UDim.new(0, 12)
 	corner.Parent = label
 	local s = Instance.new("UIStroke")
-	s.Thickness = 2
+	s.Thickness = 2.5
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Transparency = 0.2
 	s.Parent = label
 	pill = label
 	stroke = s
+	-- text outline (Contextual strokes the text, the Border one above the pill)
+	local textOutline = Instance.new("UIStroke")
+	textOutline.Thickness = 2
+	textOutline.Color = Color3.fromRGB(10, 10, 16)
+	textOutline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	textOutline.Parent = label
 
 	task.spawn(function()
 		while true do

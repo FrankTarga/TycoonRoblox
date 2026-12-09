@@ -17,6 +17,8 @@ local TweenService = game:GetService("TweenService")
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig)
 
+local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
+
 local HUDController = {}
 
 local player = Players.LocalPlayer
@@ -39,6 +41,21 @@ local activeBrush = "BASIC_BRUSH"
 -- UI BUILDER (Procedural Roblox GUI)
 -------------------------------------------------------------------------
 
+local MONEY_SIZE = 46
+
+local function outlined(parent: Instance, name: string, text: string, font: Enum.Font, color: Color3, thickness: number): TextLabel
+	local l = Instance.new("TextLabel")
+	l.Name = name
+	l.BackgroundTransparency = 1
+	l.Font = font
+	l.Text = text
+	l.TextColor3 = color
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.Parent = parent
+	UIKit.textStroke(l, thickness)
+	return l
+end
+
 local function buildHUD()
 	screenGui = Instance.new("ScreenGui")
 	screenGui.Name = "TycoonHUD"
@@ -46,102 +63,105 @@ local function buildHUD()
 	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screenGui.Parent = playerGui
 
-	-- Main stats panel (top-left)
+	-- Stats block (bottom-left): tools, level + XP bar, and the big money counter
 	local statsFrame = Instance.new("Frame")
 	statsFrame.Name = "StatsFrame"
-	statsFrame.Size = UDim2.new(0, 240, 0, 110)
-	statsFrame.Position = UDim2.new(0, 16, 0, 16)
-	statsFrame.BackgroundColor3 = Color3.fromRGB(25, 28, 35)
-	statsFrame.BackgroundTransparency = 0.15
-	statsFrame.BorderSizePixel = 0
+	statsFrame.AnchorPoint = Vector2.new(0, 1)
+	statsFrame.Position = UDim2.new(0, 16, 1, -14)
+	statsFrame.Size = UDim2.fromOffset(330, 124)
+	statsFrame.BackgroundTransparency = 1
 	statsFrame.Parent = screenGui
 
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = statsFrame
+	toolLabel = outlined(statsFrame, "ToolLabel", "", UIKit.Theme.Font, Color3.fromRGB(225, 232, 245), 1.5)
+	toolLabel.Position = UDim2.fromOffset(4, 0)
+	toolLabel.Size = UDim2.new(1, -4, 0, 20)
+	toolLabel.TextSize = 16
 
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(50, 60, 80)
-	stroke.Thickness = 1.5
-	stroke.Parent = statsFrame
+	-- level: star badge + "Nível N" + XP bar
+	local star = Instance.new("TextLabel")
+	star.Name = "LevelStar"
+	star.BackgroundTransparency = 1
+	star.Position = UDim2.fromOffset(0, 22)
+	star.Size = UDim2.fromOffset(36, 36)
+	star.Font = Enum.Font.GothamBold
+	star.TextScaled = true
+	star.Text = "⭐"
+	star.Parent = statsFrame
 
-	-- Money display
-	moneyLabel = Instance.new("TextLabel")
-	moneyLabel.Name = "MoneyLabel"
-	moneyLabel.Size = UDim2.new(1, -20, 0, 30)
-	moneyLabel.Position = UDim2.new(0, 10, 0, 8)
-	moneyLabel.BackgroundTransparency = 1
-	moneyLabel.TextColor3 = Color3.fromRGB(85, 230, 110)
-	moneyLabel.TextSize = 20
-	moneyLabel.Font = Enum.Font.GothamBold
-	moneyLabel.TextXAlignment = Enum.TextXAlignment.Left
-	moneyLabel.Text = "$100"
-	moneyLabel.Parent = statsFrame
+	levelLabel = outlined(statsFrame, "LevelLabel", "Nível 1", UIKit.Theme.MoneyFont, Color3.new(1, 1, 1), 2.5)
+	levelLabel.Position = UDim2.fromOffset(40, 24)
+	levelLabel.Size = UDim2.fromOffset(110, 32)
+	levelLabel.TextSize = 28
 
-	-- Level display
-	levelLabel = Instance.new("TextLabel")
-	levelLabel.Name = "LevelLabel"
-	levelLabel.Size = UDim2.new(1, -20, 0, 20)
-	levelLabel.Position = UDim2.new(0, 10, 0, 38)
-	levelLabel.BackgroundTransparency = 1
-	levelLabel.TextColor3 = Color3.fromRGB(240, 240, 240)
-	levelLabel.TextSize = 13
-	levelLabel.Font = Enum.Font.GothamMedium
-	levelLabel.TextXAlignment = Enum.TextXAlignment.Left
-	levelLabel.Text = "Level 1"
-	levelLabel.Parent = statsFrame
-
-	-- XP bar background
 	local xpBg = Instance.new("Frame")
 	xpBg.Name = "XPBarBg"
-	xpBg.Size = UDim2.new(1, -20, 0, 8)
-	xpBg.Position = UDim2.new(0, 10, 0, 62)
-	xpBg.BackgroundColor3 = Color3.fromRGB(40, 45, 55)
+	xpBg.Position = UDim2.fromOffset(150, 30)
+	xpBg.Size = UDim2.fromOffset(170, 20)
+	xpBg.BackgroundColor3 = Color3.fromRGB(30, 36, 60)
 	xpBg.BorderSizePixel = 0
 	xpBg.Parent = statsFrame
+	UIKit.corner(xpBg, 10)
+	UIKit.stroke(xpBg, UIKit.Theme.Outline, 3)
 
-	local xpCorner = Instance.new("UICorner")
-	xpCorner.CornerRadius = UDim.new(1, 0)
-	xpCorner.Parent = xpBg
-
-	-- XP bar fill
 	xpFill = Instance.new("Frame")
 	xpFill.Name = "XPFill"
 	xpFill.Size = UDim2.new(0, 0, 1, 0)
-	xpFill.BackgroundColor3 = Color3.fromRGB(70, 170, 255)
+	xpFill.BackgroundColor3 = Color3.fromRGB(60, 190, 255)
 	xpFill.BorderSizePixel = 0
 	xpFill.Parent = xpBg
+	UIKit.corner(xpFill, 10)
+	UIKit.gradient(xpFill, 0.35)
 
-	local xpFillCorner = Instance.new("UICorner")
-	xpFillCorner.CornerRadius = UDim.new(1, 0)
-	xpFillCorner.Parent = xpFill
+	local xpText = outlined(xpBg, "XPText", "", UIKit.Theme.Font, Color3.new(1, 1, 1), 1.5)
+	xpText.Size = UDim2.fromScale(1, 1)
+	xpText.TextXAlignment = Enum.TextXAlignment.Center
+	xpText.TextSize = 14
+	xpText.ZIndex = 2
 
-	-- Tools display
-	toolLabel = Instance.new("TextLabel")
-	toolLabel.Name = "ToolLabel"
-	toolLabel.Size = UDim2.new(1, -20, 0, 20)
-	toolLabel.Position = UDim2.new(0, 10, 0, 78)
-	toolLabel.BackgroundTransparency = 1
-	toolLabel.TextColor3 = Color3.fromRGB(160, 175, 195)
-	toolLabel.TextSize = 11
-	toolLabel.Font = Enum.Font.Gotham
-	toolLabel.TextXAlignment = Enum.TextXAlignment.Left
-	toolLabel.Text = "Shovel: Basic | Brush: Basic"
-	toolLabel.Parent = statsFrame
+	-- money: bill icon + big green number
+	local bills = Instance.new("TextLabel")
+	bills.Name = "MoneyIcon"
+	bills.BackgroundTransparency = 1
+	bills.Position = UDim2.fromOffset(0, 66)
+	bills.Size = UDim2.fromOffset(54, 54)
+	bills.Font = Enum.Font.GothamBold
+	bills.TextScaled = true
+	bills.Text = "💵"
+	bills.Parent = statsFrame
 
-	-- Notification container (top-center)
+	moneyLabel = outlined(statsFrame, "MoneyLabel", "$100", UIKit.Theme.MoneyFont, UIKit.Colors.Money, 3.5)
+	moneyLabel.Position = UDim2.fromOffset(60, 66)
+	moneyLabel.Size = UDim2.new(1, -60, 0, 56)
+	moneyLabel.TextSize = MONEY_SIZE
+
+	-- Notification container (top-center, under the mission line)
 	notificationContainer = Instance.new("Frame")
 	notificationContainer.Name = "Notifications"
-	notificationContainer.Size = UDim2.new(0, 320, 0, 120)
-	notificationContainer.Position = UDim2.new(0.5, -160, 0, 20)
+	notificationContainer.AnchorPoint = Vector2.new(0.5, 0)
+	notificationContainer.Size = UDim2.new(0, 560, 0, 140)
+	notificationContainer.Position = UDim2.new(0.5, 0, 0, 132)
 	notificationContainer.BackgroundTransparency = 1
 	notificationContainer.Parent = screenGui
 
 	-- Stack toasts instead of drawing them on top of each other
 	local toastLayout = Instance.new("UIListLayout")
-	toastLayout.Padding = UDim.new(0, 4)
+	toastLayout.Padding = UDim.new(0, 2)
 	toastLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	toastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	toastLayout.Parent = notificationContainer
+end
+
+--- Short money format for the big counter: $950, $12.5K, $3.2M, $8.7B, $1.1T.
+local function shortMoney(n: number): string
+	local units = { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
+	for _, u in units do
+		if n >= u[1] * 10 or (n >= u[1] and u[2] ~= "K") then
+			local v = n / u[1]
+			local s = if v >= 100 then string.format("%d", math.floor(v)) else string.format("%.1f", math.floor(v * 10) / 10)
+			return "$" .. s:gsub("%.0$", "") .. u[2]
+		end
+	end
+	return string.format("$%d", math.floor(n))
 end
 
 -------------------------------------------------------------------------
@@ -150,7 +170,7 @@ end
 
 local function updateHUD()
 	if moneyLabel then
-		moneyLabel.Text = string.format("$%d", currentMoney)
+		moneyLabel.Text = shortMoney(currentMoney)
 	end
 
 	local nextLevel = currentLevel + 1
@@ -163,11 +183,15 @@ local function updateHUD()
 	end
 
 	if levelLabel then
-		levelLabel.Text = string.format("Level %d (%d / %d XP)", currentLevel, currentXP, neededXP)
+		levelLabel.Text = string.format("Nível %d", currentLevel)
 	end
 
 	if xpFill then
 		xpFill.Size = UDim2.new(progress, 0, 1, 0)
+		local xpText = xpFill.Parent and xpFill.Parent:FindFirstChild("XPText") :: TextLabel?
+		if xpText then
+			xpText.Text = string.format("%d / %d XP", currentXP, neededXP)
+		end
 	end
 
 	if toolLabel then
@@ -175,7 +199,7 @@ local function updateHUD()
 		local brushInfo = EquipmentConfig.getEquipment(activeBrush)
 		local sName = if shovelInfo then shovelInfo.Name else activeShovel
 		local bName = if brushInfo then brushInfo.Name else activeBrush
-		toolLabel.Text = string.format("%s | %s", sName, bName)
+		toolLabel.Text = string.format("⛏️ %s   🖌️ %s", sName, bName)
 	end
 end
 
@@ -186,9 +210,9 @@ local function showMoneyGain(amount: number)
 	if not label or not gui then return end
 
 	-- Pulse the balance
-	label.TextSize = 26
+	label.TextSize = MONEY_SIZE + 8
 	TweenService:Create(label, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		TextSize = 20,
+		TextSize = MONEY_SIZE,
 	}):Play()
 
 	-- Floating gain, placed just right of the balance text (in the HUD ScreenGui's space)
@@ -196,15 +220,15 @@ local function showMoneyGain(amount: number)
 	local popup = Instance.new("TextLabel")
 	popup.Name = "MoneyGain"
 	popup.BackgroundTransparency = 1
-	popup.Size = UDim2.fromOffset(140, 28)
-	popup.Position = UDim2.fromOffset(start.X + label.TextBounds.X + 12, start.Y)
-	popup.Font = Enum.Font.FredokaOne
-	popup.TextSize = 24
+	popup.Size = UDim2.fromOffset(200, 34)
+	popup.Position = UDim2.fromOffset(start.X + label.TextBounds.X + 14, start.Y + 8)
+	popup.Font = UIKit.Theme.MoneyFont
+	popup.TextSize = 30
 	popup.TextXAlignment = Enum.TextXAlignment.Left
-	popup.TextColor3 = Color3.fromRGB(110, 240, 120)
-	popup.TextStrokeColor3 = Color3.fromRGB(10, 40, 15)
-	popup.TextStrokeTransparency = 0.2
-	popup.Text = string.format("+$%d", amount)
+	popup.TextColor3 = Color3.fromRGB(150, 255, 110)
+	popup.TextStrokeColor3 = UIKit.Theme.Outline
+	popup.TextStrokeTransparency = 0
+	popup.Text = "+" .. shortMoney(amount)
 	popup.ZIndex = 10
 	popup.Parent = gui
 
@@ -223,24 +247,26 @@ end
 function HUDController.notify(text: string, color: Color3?)
 	if not notificationContainer then return end
 
+	-- chunky outlined text, no box (like the mission line)
 	local toast = Instance.new("TextLabel")
-	toast.Size = UDim2.new(1, 0, 0, 28)
-	toast.BackgroundColor3 = Color3.fromRGB(20, 24, 30)
-	toast.BackgroundTransparency = 0.2
+	toast.Size = UDim2.new(1, 0, 0, 30)
+	toast.BackgroundTransparency = 1
 	toast.TextColor3 = color or Color3.fromRGB(255, 255, 255)
-	toast.TextSize = 13
-	toast.Font = Enum.Font.GothamBold
+	toast.TextSize = 24
+	toast.Font = UIKit.Theme.Font
 	toast.Text = text
+	toast.TextTruncate = Enum.TextTruncate.AtEnd
 	toast.Parent = notificationContainer
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
-	corner.Parent = toast
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = UIKit.Theme.Outline
+	stroke.Thickness = 2.5
+	stroke.Parent = toast
 
 	task.delay(3.0, function()
-		local fade = TweenService:Create(toast, TweenInfo.new(0.5), {
+		local info = TweenInfo.new(0.5)
+		TweenService:Create(stroke, info, { Transparency = 1 }):Play()
+		local fade = TweenService:Create(toast, info, {
 			TextTransparency = 1,
-			BackgroundTransparency = 1,
 		})
 		fade:Play()
 		fade.Completed:Connect(function()

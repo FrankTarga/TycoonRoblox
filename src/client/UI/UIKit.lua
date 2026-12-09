@@ -1,26 +1,44 @@
 --!strict
 --[[
 	UIKit
-	Small helpers so every window (Tool Shop, Inventory) shares one look:
-	colors, rounded panels, labels, buttons, and a scale that keeps windows
-	inside small (mobile) screens.
+	The game's one look: chunky simulator style — saturated fills, thick dark
+	outlines, a light-to-dark gradient on buttons, and bold rounded text with a
+	black outline. Every window, button and side button is made here, so the
+	style can be changed in one place.
+
+	  UIKit.Colors / UIKit.Theme   palette and fonts
+	  UIKit.corner / stroke / textStroke / gradient
+	  UIKit.label / button / setButton / window
+	  UIKit.sideButton(...)       the big buttons on the screen edges:
+	                               "Left"  = wide (icon + name), left column
+	                               "Right" = square (icon + small name), right column
 ]]
+
+local Players = game:GetService("Players")
 
 local UIKit = {}
 
 UIKit.Colors = {
-	Panel = Color3.fromRGB(25, 28, 35),
-	Card = Color3.fromRGB(38, 43, 54),
-	CardHighlight = Color3.fromRGB(46, 70, 58),
-	Stroke = Color3.fromRGB(58, 68, 90),
-	Text = Color3.fromRGB(240, 240, 240),
-	SubText = Color3.fromRGB(160, 175, 195),
-	Money = Color3.fromRGB(85, 230, 110),
-	Buy = Color3.fromRGB(46, 160, 80),
-	Equip = Color3.fromRGB(50, 115, 210),
-	Disabled = Color3.fromRGB(62, 66, 78),
-	Danger = Color3.fromRGB(230, 90, 90),
-	Gold = Color3.fromRGB(255, 210, 90),
+	Panel = Color3.fromRGB(30, 40, 72),        -- window body (deep navy)
+	Card = Color3.fromRGB(46, 60, 104),        -- cards inside windows
+	CardHighlight = Color3.fromRGB(40, 110, 70),
+	Stroke = Color3.fromRGB(16, 18, 30),       -- the dark outline everything uses
+	Text = Color3.fromRGB(255, 255, 255),
+	SubText = Color3.fromRGB(190, 205, 235),
+	Money = Color3.fromRGB(110, 235, 80),
+	Buy = Color3.fromRGB(60, 200, 70),
+	Equip = Color3.fromRGB(40, 170, 245),
+	Disabled = Color3.fromRGB(88, 96, 120),
+	Danger = Color3.fromRGB(235, 60, 60),
+	Gold = Color3.fromRGB(255, 215, 60),
+	Header = Color3.fromRGB(45, 140, 245),     -- window title bar
+}
+
+UIKit.Theme = {
+	Outline = UIKit.Colors.Stroke,
+	Font = Enum.Font.FredokaOne,               -- titles, buttons, big text
+	BodyFont = Enum.Font.GothamBold,           -- small text
+	MoneyFont = Enum.Font.LuckiestGuy,         -- the money counter
 }
 
 function UIKit.corner(parent: Instance, radius: number?)
@@ -29,12 +47,37 @@ function UIKit.corner(parent: Instance, radius: number?)
 	c.Parent = parent
 end
 
+--- Outline around a frame or button.
 function UIKit.stroke(parent: Instance, color: Color3?, thickness: number?)
 	local s = Instance.new("UIStroke")
 	s.Color = color or UIKit.Colors.Stroke
-	s.Thickness = thickness or 1.5
+	s.Thickness = thickness or 2
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.LineJoinMode = Enum.LineJoinMode.Round
 	s.Parent = parent
+end
+
+--- Black outline around a label's text (the chunky text look).
+function UIKit.textStroke(label: TextLabel, thickness: number?)
+	local s = Instance.new("UIStroke")
+	s.Color = UIKit.Theme.Outline
+	s.Thickness = thickness or 2
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	s.LineJoinMode = Enum.LineJoinMode.Round
+	s.Parent = label
+end
+
+--- Top-lit gradient: the fill colour at the top, darker at the bottom.
+function UIKit.gradient(parent: Instance, darken: number?)
+	local d = 1 - (darken or 0.28)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(1, Color3.new(d, d, d)),
+	})
+	g.Rotation = 90
+	g.Parent = parent
 end
 
 function UIKit.label(parent: Instance, text: string, size: number, color: Color3?, font: Enum.Font?): TextLabel
@@ -43,11 +86,15 @@ function UIKit.label(parent: Instance, text: string, size: number, color: Color3
 	l.Text = text
 	l.TextSize = size
 	l.TextColor3 = color or UIKit.Colors.Text
-	l.Font = font or Enum.Font.Gotham
+	l.Font = font or UIKit.Theme.BodyFont
 	l.TextXAlignment = Enum.TextXAlignment.Left
 	l.TextYAlignment = Enum.TextYAlignment.Center
 	l.TextTruncate = Enum.TextTruncate.AtEnd
 	l.Parent = parent
+	-- big text gets the black outline
+	if size >= 16 then
+		UIKit.textStroke(l, if size >= 24 then 2.5 else 1.5)
+	end
 	return l
 end
 
@@ -57,18 +104,22 @@ function UIKit.button(parent: Instance, text: string, color: Color3): TextButton
 	b.BackgroundColor3 = color
 	b.BorderSizePixel = 0
 	b.Text = text
-	b.TextSize = 13
+	b.TextSize = 16
 	b.TextColor3 = UIKit.Colors.Text
-	b.Font = Enum.Font.GothamBold
+	b.Font = UIKit.Theme.Font
+	b.TextStrokeColor3 = UIKit.Theme.Outline
+	b.TextStrokeTransparency = 0.2
 	b.Parent = parent
-	UIKit.corner(b, 6)
+	UIKit.corner(b, 8)
+	UIKit.stroke(b, UIKit.Theme.Outline, 2.5)
+	UIKit.gradient(b)
 	return b
 end
 
 --- Sets a button's look for an enabled or disabled action.
 function UIKit.setButton(b: TextButton, text: string, color: Color3, enabled: boolean)
 	b.Text = text
-	b.BackgroundColor3 = color
+	b.BackgroundColor3 = if enabled then color else UIKit.Colors.Disabled
 	b.Active = enabled
 	b.AutoButtonColor = enabled
 	b.TextColor3 = if enabled then UIKit.Colors.Text else UIKit.Colors.SubText
@@ -83,7 +134,8 @@ export type Window = {
 	Close: TextButton,
 }
 
---- Builds a centered window with a title, a right-aligned header text and a close button.
+--- Builds a centered window: navy body with a thick outline, a blue title bar with
+--- the title and a right-aligned header text, and a red close button.
 -- The window scales down to fit the screen (phones).
 function UIKit.window(parentGui: Instance, name: string, title: string, width: number, height: number): Window
 	local gui = Instance.new("ScreenGui")
@@ -100,11 +152,10 @@ function UIKit.window(parentGui: Instance, name: string, title: string, width: n
 	frame.Position = UDim2.fromScale(0.5, 0.5)
 	frame.Size = UDim2.fromOffset(width, height)
 	frame.BackgroundColor3 = UIKit.Colors.Panel
-	frame.BackgroundTransparency = 0.05
 	frame.BorderSizePixel = 0
 	frame.Parent = gui
-	UIKit.corner(frame, 12)
-	UIKit.stroke(frame)
+	UIKit.corner(frame, 14)
+	UIKit.stroke(frame, UIKit.Theme.Outline, 4)
 
 	local scale = Instance.new("UIScale")
 	scale.Parent = frame
@@ -120,28 +171,61 @@ function UIKit.window(parentGui: Instance, name: string, title: string, width: n
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	end
 
-	local titleLabel = UIKit.label(frame, title, 22, UIKit.Colors.Gold, Enum.Font.FredokaOne)
-	titleLabel.Name = "Title"
-	titleLabel.Position = UDim2.fromOffset(18, 10)
-	titleLabel.Size = UDim2.new(0.5, 0, 0, 32)
+	-- title bar
+	local bar = Instance.new("Frame")
+	bar.Name = "TitleBar"
+	bar.Size = UDim2.new(1, 0, 0, 50)
+	bar.BackgroundColor3 = UIKit.Colors.Header
+	bar.BorderSizePixel = 0
+	bar.Parent = frame
+	UIKit.corner(bar, 14)
+	UIKit.gradient(bar, 0.35)
+	-- square off the bar's bottom corners
+	local fill = Instance.new("Frame")
+	fill.Name = "BarBottom"
+	fill.AnchorPoint = Vector2.new(0, 1)
+	fill.Position = UDim2.fromScale(0, 1)
+	fill.Size = UDim2.new(1, 0, 0, 14)
+	fill.BackgroundColor3 = UIKit.Colors.Header
+	fill.BorderSizePixel = 0
+	fill.Parent = bar
+	local fillShade = Instance.new("UIGradient")
+	fillShade.Color = ColorSequence.new(Color3.new(0.65, 0.65, 0.65))
+	fillShade.Parent = fill
+	local line = Instance.new("Frame")
+	line.Name = "BarLine"
+	line.AnchorPoint = Vector2.new(0, 1)
+	line.Position = UDim2.new(0, 0, 1, 2)
+	line.Size = UDim2.new(1, 0, 0, 4)
+	line.BackgroundColor3 = UIKit.Theme.Outline
+	line.BorderSizePixel = 0
+	line.Parent = bar
 
-	local headerRight = UIKit.label(frame, "", 18, UIKit.Colors.Money, Enum.Font.GothamBold)
+	local titleLabel = UIKit.label(frame, title, 26, UIKit.Colors.Text, UIKit.Theme.Font)
+	titleLabel.Name = "Title"
+	titleLabel.Position = UDim2.fromOffset(18, 7)
+	titleLabel.Size = UDim2.new(0.55, 0, 0, 36)
+	titleLabel.ZIndex = 2
+
+	local headerRight = UIKit.label(frame, "", 22, UIKit.Colors.Money, UIKit.Theme.Font)
 	headerRight.Name = "HeaderRight"
 	headerRight.TextXAlignment = Enum.TextXAlignment.Right
-	headerRight.Position = UDim2.new(0.5, 0, 0, 10)
-	headerRight.Size = UDim2.new(0.5, -62, 0, 32)
+	headerRight.Position = UDim2.new(0.5, 0, 0, 7)
+	headerRight.Size = UDim2.new(0.5, -64, 0, 36)
+	headerRight.ZIndex = 2
 
 	local close = UIKit.button(frame, "X", UIKit.Colors.Danger)
 	close.Name = "Close"
-	close.Position = UDim2.new(1, -46, 0, 10)
-	close.Size = UDim2.fromOffset(32, 32)
-	close.TextSize = 16
+	close.Position = UDim2.new(1, -48, 0, 7)
+	close.Size = UDim2.fromOffset(38, 36)
+	close.TextSize = 22
+	close.ZIndex = 2
 
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
-	body.Position = UDim2.fromOffset(14, 52)
-	body.Size = UDim2.new(1, -28, 1, -64)
+	body.Position = UDim2.fromOffset(14, 62)
+	body.Size = UDim2.new(1, -28, 1, -74)
 	body.Parent = frame
 
 	return {
@@ -152,6 +236,102 @@ function UIKit.window(parentGui: Instance, name: string, title: string, width: n
 		Body = body,
 		Close = close,
 	}
+end
+
+-------------------------------------------------------------------------
+-- SIDE BUTTONS (screen edges)
+-------------------------------------------------------------------------
+
+local sideColumns: { [string]: Frame } = {}
+
+local function column(side: string): Frame
+	local existing = sideColumns[side]
+	if existing and existing.Parent then
+		return existing
+	end
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local gui = playerGui:FindFirstChild("SideButtons") :: ScreenGui?
+	if not gui then
+		local g = Instance.new("ScreenGui")
+		g.Name = "SideButtons"
+		g.ResetOnSpawn = false
+		g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		g.DisplayOrder = 3
+		g.Parent = playerGui
+		gui = g
+	end
+	local f = Instance.new("Frame")
+	f.Name = side .. "Column"
+	f.BackgroundTransparency = 1
+	f.AutomaticSize = Enum.AutomaticSize.Y
+	if side == "Left" then
+		f.AnchorPoint = Vector2.new(0, 0.5)
+		f.Position = UDim2.new(0, 16, 0.5, -30)
+		f.Size = UDim2.fromOffset(206, 0)
+	else
+		f.AnchorPoint = Vector2.new(1, 0.5)
+		f.Position = UDim2.new(1, -14, 0.5, 0)
+		f.Size = UDim2.fromOffset(84, 0)
+	end
+	f.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 12)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.HorizontalAlignment = if side == "Left" then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Right
+	layout.Parent = f
+	sideColumns[side] = f
+	return f
+end
+
+--- A big side button. side "Left": wide, icon on the left and the name in big
+--- text; "Right": square with the icon and a small name. `order` sorts the column.
+--- Badges can be parented to the returned button (top-right corner = (1, 0)).
+function UIKit.sideButton(name: string, icon: string, caption: string, color: Color3, side: string, order: number): TextButton
+	local wide = side == "Left"
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.AutoButtonColor = true
+	b.Text = ""
+	b.LayoutOrder = order
+	b.Size = if wide then UDim2.fromOffset(200, 64) else UDim2.fromOffset(78, 78)
+	b.BackgroundColor3 = color
+	b.BorderSizePixel = 0
+	b.Parent = column(side)
+	UIKit.corner(b, 10)
+	UIKit.stroke(b, UIKit.Theme.Outline, 3.5)
+	UIKit.gradient(b, 0.3)
+
+	local iconLabel = Instance.new("TextLabel")
+	iconLabel.Name = "Icon"
+	iconLabel.BackgroundTransparency = 1
+	iconLabel.Font = Enum.Font.GothamBold
+	iconLabel.TextScaled = true
+	iconLabel.Text = icon
+	iconLabel.Parent = b
+
+	local text = Instance.new("TextLabel")
+	text.Name = "Caption"
+	text.BackgroundTransparency = 1
+	text.Font = UIKit.Theme.Font
+	text.TextScaled = true
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.Text = caption
+	text.Parent = b
+	UIKit.textStroke(text, if wide then 3 else 2)
+
+	if wide then
+		iconLabel.Position = UDim2.fromOffset(8, 7)
+		iconLabel.Size = UDim2.fromOffset(50, 50)
+		text.TextXAlignment = Enum.TextXAlignment.Left
+		text.Position = UDim2.fromOffset(64, 10)
+		text.Size = UDim2.new(1, -72, 1, -20)
+	else
+		iconLabel.Position = UDim2.fromScale(0.1, 0.05)
+		iconLabel.Size = UDim2.fromScale(0.8, 0.58)
+		text.Position = UDim2.fromScale(0.04, 0.63)
+		text.Size = UDim2.fromScale(0.92, 0.32)
+	end
+	return b
 end
 
 return UIKit

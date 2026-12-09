@@ -337,7 +337,7 @@ local function banner(data: any)
 	task.delay(0.12, play, PING, 0.6, 2.2)
 	lightPillar(data.UserId, color, rainbow)
 
-	tween(frame, 0.45, { Position = UDim2.new(0.5, 0, 0, 70) }, Enum.EasingStyle.Back)
+	tween(frame, 0.45, { Position = UDim2.new(0.5, 0, 0, 132) }, Enum.EasingStyle.Back) -- under the mission line
 	local started = os.clock()
 	local glow = RunService.RenderStepped:Connect(function()
 		if rainbow then
