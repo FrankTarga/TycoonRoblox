@@ -1319,3 +1319,4 @@ Prioritize:
 - MapBuild/IncubatorModel.lua: the Incubator in the same steampunk style (uses DNAExtractorModel.Kit): glass chamber with a white, green-spotted dinosaur egg on a straw nest, heat lamp, amber tubs, console with IncubatorInsertPrompt. IncubatorCore ring turns amber + EggWarmth sparkles while incubating (IncubatorService.fireStateUpdate).
 - PlotService.ANCHOR_LAYOUT moves DNAExtractorAnchor (19.5, -16.6) and IncubatorAnchor (19.5, -4.3) to the +X side of every plot, facing the middle (-X); the Incubator is next to the cages. Upgrade consoles of code-built machines sit in front of their own span (UnlockService.consoleFrame).
 - TravelService no longer builds the DigPortal / PlotPortal step-on pads; travel is the Teleport menu only.
+- The Dual DNA Extractor keeps the normal extractor's footprint: two slimmer, taller tanks (Chamber A/B) joined by a brass BridgePipe.

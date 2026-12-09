@@ -185,27 +185,34 @@ local function roof(b: Builder, px: number, zf: number, zb: number, title: strin
 	signText(board, Enum.NormalId.Back, title, sub)
 end
 
---- A tank for slot `i` centred at (x, z).
-local function tank(b: Builder, i: number, x: number, z: number)
+--- A tank for slot `i` centred at (x, z): glass `g` wide and `h` tall (the Dual uses two
+--- slimmer, taller tanks so it keeps the normal extractor's size).
+local function tank(b: Builder, i: number, x: number, z: number, g: number?, h: number?)
 	local y0 = BASE_H
-	disc(b, "TankBase", 0.8, 4.2, Vector3.new(x, y0 + 0.4, z), COPPER, Enum.Material.Metal)
-	disc(b, "TankRing", 0.25, 4.5, Vector3.new(x, y0 + 0.75, z), BRASS, Enum.Material.Metal, { CanCollide = false })
+	local gw = g or 3.4
+	local gh = h or 4.6
+	local slim = gw < 3
+	disc(b, "TankBase", 0.8, gw + 0.8, Vector3.new(x, y0 + 0.4, z), COPPER, Enum.Material.Metal)
+	disc(b, "TankRing", 0.25, gw + 1.1, Vector3.new(x, y0 + 0.75, z), BRASS, Enum.Material.Metal, { CanCollide = false })
 	for k = 0, 7 do
 		local a = k / 8 * math.pi * 2
-		part(b, "Rivet", Vector3.new(0.25, 0.25, 0.25), CFrame.new(x + math.cos(a) * 2.1, y0 + 0.4, z + math.sin(a) * 2.1), BRASS, Enum.Material.Metal, { Shape = Enum.PartType.Ball, CanCollide = false })
+		local r = (gw + 0.8) / 2
+		part(b, "Rivet", Vector3.new(0.25, 0.25, 0.25), CFrame.new(x + math.cos(a) * r, y0 + 0.4, z + math.sin(a) * r), BRASS, Enum.Material.Metal, { Shape = Enum.PartType.Ball, CanCollide = false })
 	end
-	local glassBottom, glassTop = y0 + 0.8, y0 + 5.4
+	local glassBottom, glassTop = y0 + 0.8, y0 + 0.8 + gh
 	-- not Enum.Material.Glass: it hides transparent parts behind it (the helix)
-	disc(b, "Tank" .. i, glassTop - glassBottom, 3.4, Vector3.new(x, (glassBottom + glassTop) / 2, z),
+	disc(b, "Tank" .. i, glassTop - glassBottom, gw, Vector3.new(x, (glassBottom + glassTop) / 2, z),
 		Color3.fromRGB(90, 220, 235), Enum.Material.SmoothPlastic, { Transparency = 0.7, Reflectance = 0.1, CastShadow = false })
-	for _, y in { glassBottom + 1.5, glassBottom + 3.1 } do
-		disc(b, "TankBand", 0.18, 3.6, Vector3.new(x, y, z), BRASS, Enum.Material.Metal, { CanCollide = false })
+	for _, f in { 0.33, 0.67 } do
+		disc(b, "TankBand", 0.18, gw + 0.2, Vector3.new(x, glassBottom + gh * f, z), BRASS, Enum.Material.Metal, { CanCollide = false })
 	end
-	disc(b, "TankTop", 0.7, 4, Vector3.new(x, glassTop + 0.35, z), COPPER, Enum.Material.Metal)
-	disc(b, "TankTopRing", 0.2, 4.3, Vector3.new(x, glassTop + 0.05, z), BRASS, Enum.Material.Metal, { CanCollide = false })
-	disc(b, "TankDome", 0.45, 2.4, Vector3.new(x, glassTop + 0.9, z), BRASS, Enum.Material.Metal)
-	disc(b, "TankVent", 0.8, 0.5, Vector3.new(x, glassTop + 1.4, z), COPPER, Enum.Material.Metal)
-
+	disc(b, "TankTop", 0.7, gw + 0.6, Vector3.new(x, glassTop + 0.35, z), COPPER, Enum.Material.Metal)
+	disc(b, "TankTopRing", 0.2, gw + 0.9, Vector3.new(x, glassTop + 0.05, z), BRASS, Enum.Material.Metal, { CanCollide = false })
+	disc(b, "TankDome", 0.45, gw * 0.7, Vector3.new(x, glassTop + 0.9, z), BRASS, Enum.Material.Metal)
+	if not slim then
+		disc(b, "TankVent", 0.8, 0.5, Vector3.new(x, glassTop + 1.4, z), COPPER, Enum.Material.Metal)
+	end
+	local helixR = gw * 0.26
 	-- DNA double helix inside the glass
 	local turns, beads = 2, 16
 	for strand = 0, 1 do
@@ -213,7 +220,7 @@ local function tank(b: Builder, i: number, x: number, z: number)
 			local t = k / (beads - 1)
 			local a = t * turns * math.pi * 2 + strand * math.pi
 			local y = glassBottom + 0.5 + t * (glassTop - glassBottom - 1.2)
-			part(b, "Helix", Vector3.new(0.28, 0.28, 0.28), CFrame.new(x + math.cos(a) * 0.9, y, z + math.sin(a) * 0.9),
+			part(b, "Helix", Vector3.new(0.28, 0.28, 0.28), CFrame.new(x + math.cos(a) * helixR, y, z + math.sin(a) * helixR),
 				if strand == 0 then GLOW else Color3.fromRGB(255, 120, 200), Enum.Material.Neon,
 				{ Shape = Enum.PartType.Ball, CanCollide = false, CanQuery = false, CastShadow = false })
 		end
@@ -297,24 +304,30 @@ function DNAExtractorModel.build(slots: number): Model
 	model.Name = "DNAExtractorMachine"
 	local b: Builder = { model = model }
 
-	local w, d = if dual then 13.6 else 9.5, 8.5
+	-- Same footprint for both: the Dual has two slimmer, taller tanks side by side.
+	local w, d = 9.5, 8.5
 	local platform = base(b, w, d)
-	local px = if dual then 5.9 else 3.9
+	local px = 3.9
 	roof(b, px, -2.9, 3.0, if dual then "DUAL DNA EXTRACTOR" else "DNA EXTRACTOR",
 		if dual then "2 Fossils at Once" else "Clean Fossil → DNA")
 
 	local tankZ = 1.3
 	if dual then
-		tank(b, 1, -2.5, tankZ)
-		tank(b, 2, 2.5, tankZ)
-		tub(b, -5.0, -1.2, -2.5, tankZ)
-		tub(b, 5.0, -1.2, 2.5, tankZ)
+		-- Chamber A and Chamber B, joined at the top by a brass pipe with a steam vent
+		local g, h = 2.5, 5.1
+		tank(b, 1, -1.8, tankZ, g, h)
+		tank(b, 2, 1.8, tankZ, g, h)
+		local lidY = BASE_H + 0.8 + h + 0.55
+		pipe(b, "BridgePipe", Vector3.new(-1.8, lidY, tankZ), Vector3.new(1.8, lidY, tankZ), 0.45, BRASS, Enum.Material.Metal)
+		disc(b, "BridgeVent", 0.7, 0.5, Vector3.new(0, lidY + 0.45, tankZ), COPPER, Enum.Material.Metal)
+		tub(b, -3.0, -1.6, -1.8, tankZ)
+		tub(b, 3.0, -1.6, 1.8, tankZ)
 	else
 		tank(b, 1, 0, tankZ)
 		tub(b, -3.0, -1.2, 0, tankZ)
 		tub(b, 3.0, -1.2, 0, tankZ)
 	end
-	console(b, -2.3, if dual then 4.4 else 3.4)
+	console(b, -2.3, 3.4)
 
 	model.PrimaryPart = platform
 	model.WorldPivot = CFrame.new()
