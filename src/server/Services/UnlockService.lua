@@ -80,6 +80,31 @@ function UnlockService.upgradeMachine(userId: number, machineId: string): (boole
 	return true, nil
 end
 
+--- Buys the second DNA Extractor slot (only once the extractor's speed is maxed) and
+--- rebuilds the machine with two tanks.
+function UnlockService.buyDualExtractor(userId: number): (boolean, string?)
+	local data = DataService.getPlayerData(userId) :: any
+	if not data then return false, "Player data not found" end
+	data.MachineUpgrades = data.MachineUpgrades or {}
+	if MachineConfig.getExtractorSlots(data) >= 2 then return false, "Already owned" end
+	if MachineConfig.getUpgradeCost(data.MachineUpgrades.DNA_EXTRACTOR or 0) then
+		return false, "Max the DNA Extractor's speed first"
+	end
+	local cost = MachineConfig.DualExtractorCost
+	if data.Money < cost then return false, "Insufficient funds" end
+
+	data.Money -= cost
+	data.MachineUpgrades[MachineConfig.DualExtractorKey] = 2
+
+	local player = Players:GetPlayerByUserId(userId)
+	local remote = getMoneyRemote()
+	if player and remote then
+		remote:FireClient(player, data.Money)
+	end
+	require(ServerScriptService.Services.DNAExtractorService).onSlotsChanged(userId)
+	return true, nil
+end
+
 -- Physical upgrade button: a small console next to each machine with a big round button
 -- the player clicks (or taps). The price and level are painted on the console's front.
 local BUTTON_GREEN = Color3.fromRGB(70, 215, 100)
@@ -91,6 +116,7 @@ local TRIM_COLOR = Color3.fromRGB(255, 196, 60)
 type ButtonParts = {
 	Model: Model,
 	Button: BasePart,
+	Title: TextLabel,
 	Price: TextLabel,
 	Detail: TextLabel,
 	Rest: CFrame,
@@ -206,7 +232,7 @@ local function buildButton(machine: Model): ButtonParts
 	CollectionService:AddTag(model, "UpgradeButton")
 	model.Parent = machine
 
-	return { Model = model, Button = button, Price = price, Detail = detail, Rest = rest }
+	return { Model = model, Button = button, Title = title, Price = price, Detail = detail, Rest = rest }
 end
 
 local function refreshMachineButton(machine: Instance, ui: ButtonParts)
@@ -216,6 +242,27 @@ local function refreshMachineButton(machine: Instance, ui: ButtonParts)
 	local data = if owner then DataService.getPlayerData(owner) :: any else nil
 	local level = if data and data.MachineUpgrades then (data.MachineUpgrades[info.MachineID] or 0) else 0
 	local cost = MachineConfig.getUpgradeCost(level)
+	ui.Title.Text = "SPEED UP"
+	-- DNA Extractor at max speed: the console sells the second fossil slot
+	if not cost and info.MachineID == "DNA_EXTRACTOR" then
+		if MachineConfig.getExtractorSlots(data) < 2 then
+			local canPay = data ~= nil and data.Money >= MachineConfig.DualExtractorCost
+			local color = if canPay then BUTTON_GREEN else BUTTON_RED
+			ui.Title.Text = "2 SLOTS"
+			ui.Price.Text = "$" .. MachineConfig.DualExtractorCost
+			ui.Price.TextColor3 = color
+			ui.Button.Color = color
+			ui.Detail.Text = "Dual Extractor · 2 fossils"
+		else
+			ui.Title.Text = "DUAL"
+			ui.Price.Text = "MAX"
+			ui.Price.TextColor3 = BUTTON_GREY
+			ui.Button.Color = BUTTON_GREY
+			ui.Detail.Text = string.format("Lv %d · %ds · 2 slots", level, MachineConfig.Upgrades.FastestTime)
+		end
+		ui.Model:SetAttribute("Level", level)
+		return
+	end
 	if cost then
 		local machineInfo = MachineConfig.getMachine(info.MachineID)
 		local base = if machineInfo then machineInfo.BaseProcessingTime else 15
@@ -262,6 +309,16 @@ local function pressButton(player: Player, machine: Instance)
 		return
 	end
 	pressAnimation(ui)
+	-- Max speed DNA Extractor: the press buys the Dual DNA Extractor instead
+	local data = DataService.getPlayerData(player.UserId) :: any
+	local level = if data and data.MachineUpgrades then (data.MachineUpgrades[info.MachineID] or 0) else 0
+	if info.MachineID == "DNA_EXTRACTOR" and not MachineConfig.getUpgradeCost(level) then
+		local ok, why = UnlockService.buyDualExtractor(player.UserId)
+		feedback(player, ok, if ok then "Dual DNA Extractor unlocked!" else "Can't buy", why)
+		if ok then return end -- the machine (and this console) is rebuilt
+		refreshMachineButton(machine, ui)
+		return
+	end
 	local ok, why = UnlockService.upgradeMachine(player.UserId, info.MachineID)
 	feedback(player, ok, if ok then info.Name .. " upgraded!" else "Can't upgrade", why)
 	refreshMachineButton(machine, ui)

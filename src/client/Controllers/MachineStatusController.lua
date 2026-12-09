@@ -190,6 +190,20 @@ local function update()
 		local state = machine:GetAttribute("MachineState")
 		local endsAt = machine:GetAttribute("EndsAt")
 		local duration = machine:GetAttribute("Duration")
+		-- Dual DNA Extractor: slot 2 (MachineState2 / EndsAt2 / Duration2). Ready wins;
+		-- otherwise the bar follows the slot that finishes first.
+		local busy = 0
+		if machine:GetAttribute("Slots") == 2 then
+			local state2 = machine:GetAttribute("MachineState2")
+			local endsAt2 = machine:GetAttribute("EndsAt2")
+			busy = (if state == "Processing" then 1 else 0) + (if state2 == "Processing" then 1 else 0)
+			if state2 == "OutputReady" then
+				state = "OutputReady"
+			elseif state ~= "OutputReady" and state2 == "Processing" and typeof(endsAt2) == "number"
+				and (state ~= "Processing" or typeof(endsAt) ~= "number" or endsAt2 < endsAt) then
+				state, endsAt, duration = state2, endsAt2, machine:GetAttribute("Duration2")
+			end
+		end
 
 		if state == "Processing" and typeof(endsAt) == "number" and endsAt > 0 then
 			local total = if typeof(duration) == "number" and duration > 0 then duration else 1
@@ -197,9 +211,10 @@ local function update()
 			display.Panel.Visible = true
 			display.Ready.Visible = false
 			display.Fill.Size = UDim2.fromScale(math.clamp(1 - remaining / total, 0, 1), 1)
+			local label = if busy == 2 then display.Info.Label .. " ×2" else display.Info.Label
 			display.Text.Text = if remaining > 0
-				then string.format("%s  %ds", display.Info.Label, math.ceil(remaining))
-				else display.Info.Label .. "  …"
+				then string.format("%s  %ds", label, math.ceil(remaining))
+				else label .. "  …"
 		elseif state == "OutputReady" and display.Info.ShowReady then
 			display.Panel.Visible = false
 			display.Ready.Visible = true

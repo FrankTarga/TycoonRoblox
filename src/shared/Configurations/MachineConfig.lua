@@ -60,6 +60,20 @@ MachineConfig.Upgrades = {
 	CostGrowth = 1.75,
 }
 
+-- Dual DNA Extractor: once the DNA Extractor's speed is maxed (MaxLevel), the same console
+-- sells a second fossil slot for this price; the machine is rebuilt with two tanks.
+-- Owned = PlayerData.MachineUpgrades[DualExtractorKey] == 2. Slot 2's state is saved in
+-- PlayerData.MachineStates[SecondSlotStateKey].
+MachineConfig.DualExtractorCost = 35000
+MachineConfig.DualExtractorKey = "DNA_EXTRACTOR_SLOTS"
+MachineConfig.SecondSlotStateKey = "DNA_EXTRACTOR_2"
+
+--- How many fossil slots a player's DNA Extractor has (1, or 2 once bought).
+function MachineConfig.getExtractorSlots(data: any): number
+	local upgrades = if typeof(data) == "table" then data.MachineUpgrades else nil
+	return if typeof(upgrades) == "table" and upgrades[MachineConfig.DualExtractorKey] == 2 then 2 else 1
+end
+
 --- Highest upgrade level a machine can reach.
 function MachineConfig.getMaxUpgradeLevel(): number
 	return MachineConfig.Upgrades.MaxLevel

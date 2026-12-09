@@ -58,6 +58,17 @@ local function machineState(prompt: ProximityPrompt): string?
 	return nil
 end
 
+--- The nearest ancestor's value of attribute `name` (nil if none has it).
+local function machineAttribute(prompt: ProximityPrompt, name: string): any
+	local node: Instance? = prompt.Parent
+	while node and node ~= workspace do
+		local value = node:GetAttribute(name)
+		if value ~= nil then return value end
+		node = node.Parent
+	end
+	return nil
+end
+
 local function incomeWaiting(plot: Instance): boolean
 	local pad = plot:FindFirstChild("SpawnPad")
 	local board = if pad then pad:FindFirstChild("IncomeDisplay") else nil
@@ -72,12 +83,16 @@ local RULES: { [string]: (prompt: ProximityPrompt, plot: Instance) -> boolean } 
 		local itemType, cleaned = heldItem()
 		return itemType == "Fossil" and not cleaned
 	end,
+	-- The extractor may have 2 slots: CanInsert / HasOutput cover both (MachineState = slot 1)
 	ExtractorInsertPrompt = function(prompt)
 		local itemType, cleaned = heldItem()
-		return itemType == "Fossil" and cleaned and machineState(prompt) == "Idle"
+		local canInsert = machineAttribute(prompt, "CanInsert")
+		local free = if canInsert ~= nil then canInsert == true else machineState(prompt) == "Idle"
+		return itemType == "Fossil" and cleaned and free
 	end,
 	ExtractorCollectPrompt = function(prompt)
-		return machineState(prompt) == "OutputReady"
+		local hasOutput = machineAttribute(prompt, "HasOutput")
+		return if hasOutput ~= nil then hasOutput == true else machineState(prompt) == "OutputReady"
 	end,
 	IncubatorInsertPrompt = function(prompt)
 		local itemType = heldItem()

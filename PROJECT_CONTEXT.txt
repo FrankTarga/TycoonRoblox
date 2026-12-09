@@ -1309,3 +1309,8 @@ Prioritize:
 8. Gradual expansion and polish.
 
 **Important:** Always preserve the established gameplay rules and project architecture. If a new request conflicts with this document, identify the conflict and ask for clarification before changing the core design.
+[DNA Extractor redesign + Dual DNA Extractor]
+- MapBuild/DNAExtractorModel.lua builds the extractor in the Merge Station steampunk style (cobblestone base, wood pillars, canvas roof, lanterns, sign, brass/copper glass tank with DNA helix, copper tubs, brass console). build(1) = normal, build(2) = Dual (two tanks). PlotService.loadTemplates replaces the old DNAExtractorMachine template with these at runtime.
+- Prompts live on the Console part. TankCore<i> shows each slot's state (colour, bubbles while extracting).
+- After the DNA Extractor speed reaches MaxLevel, its upgrade console sells "2 SLOTS" for MachineConfig.DualExtractorCost ($35,000) -> UnlockService.buyDualExtractor; owned = MachineUpgrades.DNA_EXTRACTOR_SLOTS == 2. PlotService.syncExtractor swaps the plot model.
+- DNAExtractorService: slot 1 state = MachineStates.DNA_EXTRACTOR, slot 2 = MachineStates.DNA_EXTRACTOR_2. Insert fills the first Idle slot; Collect takes every ready slot. Machine attributes: MachineState/EndsAt/Duration (+ "2" suffix for slot 2), CanInsert, HasOutput, Slots.

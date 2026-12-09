@@ -92,6 +92,7 @@ for _, spec in STRUCTURES do
 end
 
 local templates: { [string]: Instance } = {}   -- Kind → template
+local dualExtractorTemplate: Instance? = nil      -- DNA Extractor with 2 tanks
 local plotsByOwner: { [number]: Model } = {}    -- UserId → plot
 local spawnConnections: { [number]: RBXScriptConnection } = {}
 
@@ -205,6 +206,34 @@ local function loadTemplates()
 		CollectionService:AddTag(template, spec.Tag)
 		templates[spec.Kind] = template
 	end
+
+	-- The DNA Extractor is built in code (MapBuild.DNAExtractorModel, Merge Station style):
+	-- one template with 1 tank, one with 2 (Dual DNA Extractor).
+	local ok, builder = pcall(function()
+		return require(script.Parent.Parent:WaitForChild("MapBuild"):WaitForChild("DNAExtractorModel")) :: any
+	end)
+	if ok and builder then
+		local old = folder:FindFirstChild("DNAExtractorMachine")
+		if old then old:Destroy() end
+		local dualOld = folder:FindFirstChild("DNAExtractorMachineDual")
+		if dualOld then dualOld:Destroy() end
+		for _, slots in { 1, 2 } do
+			local model = builder.build(slots)
+			if slots == 2 then model.Name = "DNAExtractorMachineDual" end
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			CollectionService:AddTag(model, "DNAExtractor")
+			model.Parent = folder
+			if slots == 1 then templates.DNAExtractor = model else dualExtractorTemplate = model end
+		end
+	else
+		warn("[PlotService] DNAExtractorModel failed; keeping the old extractor template.", builder)
+	end
+end
+
+--- Fossil slots of the owner's DNA Extractor (1 until the Dual DNA Extractor is bought).
+local function extractorSlots(userId: number?): number
+	local data = if userId and DataService then DataService.getPlayerData(userId) else nil
+	return require(game:GetService("ReplicatedStorage").Configurations.MachineConfig).getExtractorSlots(data)
 end
 
 --- Shows the owner on the plot sign. `owner` is a Player or a { UserId, Name, DisplayName? } stand-in.
@@ -247,6 +276,12 @@ end
 local function spawnStructure(plot: Model, kind: StructureKind): Instance?
 	local spec = specsByKind[kind]
 	local template = templates[kind]
+	if kind == "DNAExtractor" and dualExtractorTemplate then
+		local owner = plot:GetAttribute(OWNER_ATTRIBUTE)
+		if typeof(owner) == "number" and extractorSlots(owner) >= 2 then
+			template = dualExtractorTemplate
+		end
+	end
 	local anchor = plot:FindFirstChild(spec.Anchor) :: BasePart?
 	if not template or not anchor then
 		warn(string.format("[PlotService] %s is missing %s; cannot place %s.", plot.Name, spec.Anchor, kind))
@@ -263,6 +298,24 @@ local function spawnStructure(plot: Model, kind: StructureKind): Instance?
 	-- Parent last: services attach prompts when the tagged instance enters Workspace.
 	clone.Parent = getStructuresFolder(plot)
 	return clone
+end
+
+--- Rebuilds the player's DNA Extractor when its model does not match the slots they own
+--- (after buying the Dual DNA Extractor, or once their data has loaded). Returns the
+--- machine in the plot (new or unchanged).
+function PlotService.syncExtractor(userId: number): Instance?
+	local plot = plotsByOwner[userId]
+	if not plot then return nil end
+	local current = PlotService.findStructure(userId, "DNAExtractor")
+	local wanted = extractorSlots(userId)
+	if current and (current:GetAttribute("Slots") or 1) == wanted then
+		return current
+	end
+	if wanted >= 2 and not dualExtractorTemplate then
+		return current
+	end
+	if current then current:Destroy() end
+	return spawnStructure(plot, "DNAExtractor")
 end
 
 --- Width of one cage plus the gap, along X.
@@ -415,14 +468,17 @@ end
 --- MachineStatusController turns into a timer bar or a "!" (ready to collect):
 ---   MachineState ("Idle" | "Processing" | "OutputReady"), EndsAt (os.time when
 ---   processing ends, 0 if not processing), Duration (seconds).
-function PlotService.setMachineStatus(userId: number, kind: StructureKind, state: any)
+--- `suffix` ("" or "2") picks the slot of a Dual DNA Extractor: slot 2 uses
+--- MachineState2 / EndsAt2 / Duration2.
+function PlotService.setMachineStatus(userId: number, kind: StructureKind, state: any, suffix: string?)
 	local machine = PlotService.findStructure(userId, kind)
 	if not machine or typeof(state) ~= "table" then return end
+	local s = suffix or ""
 	local processing = state.State == "Processing" and typeof(state.StartTime) == "number"
 	local duration = if typeof(state.ProcessingTime) == "number" then state.ProcessingTime else 0
-	machine:SetAttribute("MachineState", state.State)
-	machine:SetAttribute("Duration", duration)
-	machine:SetAttribute("EndsAt", if processing then state.StartTime + duration else 0)
+	machine:SetAttribute("MachineState" .. s, state.State)
+	machine:SetAttribute("Duration" .. s, duration)
+	machine:SetAttribute("EndsAt" .. s, if processing then state.StartTime + duration else 0)
 end
 
 --- How many cages fit side by side on a plot floor.
