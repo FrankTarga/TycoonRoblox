@@ -68,7 +68,7 @@ local function buildHUD()
 	statsFrame.Name = "StatsFrame"
 	statsFrame.AnchorPoint = Vector2.new(0, 1)
 	statsFrame.Position = UDim2.new(0, 16, 1, -14)
-	statsFrame.Size = UDim2.fromOffset(330, 124)
+	statsFrame.Size = UDim2.fromOffset(420, 124)
 	statsFrame.BackgroundTransparency = 1
 	statsFrame.Parent = screenGui
 
@@ -90,18 +90,26 @@ local function buildHUD()
 
 	levelLabel = outlined(statsFrame, "LevelLabel", "Level 1", UIKit.Theme.MoneyFont, Color3.new(1, 1, 1), 2.5)
 	levelLabel.Position = UDim2.fromOffset(40, 24)
-	levelLabel.Size = UDim2.fromOffset(110, 32)
+	levelLabel.Size = UDim2.fromOffset(170, 32)
 	levelLabel.TextSize = 28
 
+	-- the XP bar starts 14 px after the end of the "Level N" text, so it never covers it
 	local xpBg = Instance.new("Frame")
 	xpBg.Name = "XPBarBg"
-	xpBg.Position = UDim2.fromOffset(150, 30)
-	xpBg.Size = UDim2.fromOffset(170, 20)
+	xpBg.Position = UDim2.fromOffset(160, 30)
+	xpBg.Size = UDim2.fromOffset(180, 20)
 	xpBg.BackgroundColor3 = Color3.fromRGB(30, 36, 60)
 	xpBg.BorderSizePixel = 0
 	xpBg.Parent = statsFrame
 	UIKit.corner(xpBg, 10)
 	UIKit.stroke(xpBg, UIKit.Theme.Outline, 3)
+	local label = levelLabel :: TextLabel
+	local function placeXPBar()
+		local textEnd = 40 + math.max(label.TextBounds.X, 90)
+		xpBg.Position = UDim2.fromOffset(math.ceil(textEnd) + 14, 30)
+	end
+	label:GetPropertyChangedSignal("TextBounds"):Connect(placeXPBar)
+	placeXPBar()
 
 	xpFill = Instance.new("Frame")
 	xpFill.Name = "XPFill"
