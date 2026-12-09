@@ -184,7 +184,8 @@ return function(CarryingService: any, CageService: any)
 				CageService.simulateElapsedTime(userId, cageId, EconomyConfig.IncomeTickInterval * 2)
 
 				local pending = CageService.calculatePendingIncome(userId, cageId)
-				expect(pending).toBe(baseIncome * 2)
+				-- BaseIncome × 2 (global buff) × rarity × size × skin, per tick
+				expect(pending).toBe(math.floor(2 * ItemUtils.getDinosaurIncomePerTick(dino)))
 			end
 		end)
 
@@ -221,7 +222,7 @@ return function(CarryingService: any, CageService: any)
 
 				-- Simulate 3 intervals
 				CageService.simulateElapsedTime(userId, cageId, EconomyConfig.IncomeTickInterval * 3)
-				local expectedGain = baseIncome * 3
+				local expectedGain = math.floor(3 * ItemUtils.getDinosaurIncomePerTick(dino))
 
 				local data = DataService.getPlayerData(userId)
 				local startMoney = if data then data.Money else 0

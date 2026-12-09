@@ -36,6 +36,7 @@ local SoundService = game:GetService("SoundService")
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local FossilAssets = require(ReplicatedStorage.Modules.FossilAssets)
+local VisualUtils = require(ReplicatedStorage.Modules.VisualUtils)
 local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig)
 local RarityConfig = require(ReplicatedStorage.Configurations.RarityConfig)
 
@@ -676,6 +677,9 @@ local function open(data: any)
 
 	-- Fossil, lying along X in the middle of the mat
 	local model = FossilAssets.getDirtyFossil(data.FossilID, data.Rarity)
+	-- the skin's finish on the bone (the camera fits the model, so no size scale here;
+	-- particles do not render in a ViewportFrame)
+	VisualUtils.applySkin(model, data.SkinTier)
 	model:PivotTo(CFrame.Angles(0, 0, math.rad(-90)))
 	local cf = model:GetBoundingBox()
 	model:PivotTo(CFrame.new(-cf.Position) * CFrame.Angles(0, 0, math.rad(-90)))
@@ -712,7 +716,7 @@ local function open(data: any)
 	end
 	if footer then
 		footer.Text = string.format("%s · Crosta %s (x%.1f) · Pincel: %s · ~%d passadas",
-			ItemUtils.getDisplayName({ ItemType = "Fossil", ConfigID = data.FossilID } :: any),
+			ItemUtils.getDisplayName({ ItemType = "Fossil", ConfigID = data.FossilID, SizeTier = data.SizeTier, SkinTier = data.SkinTier } :: any),
 			data.Rarity, stats.DirtResistance, if brushInfo then brushInfo.Name else data.BrushID,
 			math.ceil(stats.Strokes))
 	end

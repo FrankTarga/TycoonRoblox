@@ -26,6 +26,8 @@ local CollectionService = game:GetService("CollectionService")
 local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local DinoModels = require(ReplicatedStorage.Modules.DinoModels)
+local VisualUtils = require(ReplicatedStorage.Modules.VisualUtils)
+local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 
@@ -265,15 +267,20 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 	-- a coloured block if there is none. Clients animate models tagged CageDinosaur.
 	local index = slotIndex(cageId)
 	local facing = cageInstance:GetPivot().Rotation * CFrame.Angles(0, math.rad((index * 47) % 120 - 60), 0)
-	local length = DinoModels.CageLength[dino.DinosaurID] or 6
-	local model = DinoModels.clone(dino.DinosaurID, length)
-	local part: BasePart
 	local cageCf, cageSize = (cageInstance :: any):GetBoundingBox()
 	if cageInstance:IsA("BasePart") then
 		cageCf, cageSize = cageInstance.CFrame, cageInstance.Size
 	end
+	-- Species length × the size tier's scale, but never more than 45% of the cage's
+	-- shorter side, so a Colossal still fits inside the fence.
+	local sizeScale = ItemUtils.getVariantScale(dino)
+	local maxLength = math.max(4, math.min(cageSize.X, cageSize.Z) * 0.45)
+	local length = math.min((DinoModels.CageLength[dino.DinosaurID] or 6) * sizeScale, maxLength)
+	local model = DinoModels.clone(dino.DinosaurID, length)
+	local part: BasePart
 	local floorY = floorBelow(cageInstance, base, cageCf.Y + cageSize.Y / 2)
 	if model and model.PrimaryPart then
+		VisualUtils.applyItemVariants(model, dino, { scale = false })
 		-- Stand the model on the floor: lift it so its lowest point touches floorY
 		-- (whatever its pivot), then remember that lift for the client animation.
 		model:PivotTo(CFrame.new(base.X, floorY, base.Z) * facing)
@@ -310,7 +317,7 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "DinoTag"
-	billboard.Size = UDim2.new(0, 140, 0, 40)
+	billboard.Size = UDim2.new(0, 230, 0, 44)
 	billboard.StudsOffset = Vector3.new(0, top - part.Position.Y + 1.5, 0)
 	billboard.MaxDistance = 45 -- up to 10 of these per cage: only show them up close
 	billboard.Adornee = part
@@ -322,7 +329,21 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextSize = 13
 	label.Font = Enum.Font.GothamBold
-	label.Text = string.format("%s\n[%s]", ItemUtils.getDisplayName(dino), dino.Rarity)
+	-- "[Colossal] [Prismático] Tyrannosaurus Rex — $25/s" / "[Common]"
+	local size = VariantConfig.getSize(dino.SizeTier)
+	local skin = VariantConfig.getSkin(dino.SkinTier)
+	local function tag(text: string, color: Color3): string
+		return string.format('<font color="#%s">[%s]</font>', color:ToHex(), text)
+	end
+	local tags = tag(size.DisplayName, size.Color)
+	if skin.Name ~= VariantConfig.DefaultSkin then
+		tags ..= " " .. tag(skin.DisplayName, skin.Color)
+	end
+	label.RichText = true
+	label.TextWrapped = true
+	label.Text = string.format("%s %s — %s\n%s", tags, ItemUtils.getBaseName(dino),
+		ItemUtils.formatIncomePerSecond(ItemUtils.getDinosaurIncomePerSecond(dino)),
+		tag(dino.Rarity, ItemUtils.getRarityColor(dino)))
 	label.Parent = billboard
 	billboard.Parent = part
 
@@ -397,14 +418,19 @@ function CageService.calculatePendingIncome(userId: number, cageId: string): num
 		return 0
 	end
 
-	local dinoInfo = DinosaurConfig.getDinosaur(cage.DinosaurID)
-	local baseIncome = if dinoInfo then dinoInfo.BaseIncome else 10
+	-- BaseIncome × Global (2×) × rarity × size × skin, per tick
+	local item: any = cage.DinosaurItem
+	if not item then
+		local dinoInfo = DinosaurConfig.getDinosaur(cage.DinosaurID)
+		item = { ItemType = "Dinosaur", DinosaurID = cage.DinosaurID, Rarity = if dinoInfo then dinoInfo.Rarity else "Common" }
+	end
+	local perTick = ItemUtils.getDinosaurIncomePerTick(item)
 
 	local now = os.time()
 	local elapsed = math.max(0, now - cage.LastCollectionTime)
 	local intervals = math.floor(elapsed / EconomyConfig.IncomeTickInterval)
 
-	local calculated = cage.AccumulatedIncome + (intervals * baseIncome)
+	local calculated = cage.AccumulatedIncome + math.floor(intervals * perTick)
 	return math.clamp(calculated, 0, EconomyConfig.MaxAccumulatedIncome)
 end
 
@@ -854,6 +880,8 @@ function CageService.getManagerState(userId: number): any
 				Name = ItemUtils.getDisplayName(item),
 				Rarity = item.Rarity,
 				Quality = item.Quality,
+				SizeTier = ItemUtils.getSizeTier(item),
+				SkinTier = ItemUtils.getSkinTier(item),
 				IncomePerSecond = ItemUtils.getDinosaurIncomePerSecond(item),
 				SellPrice = ItemUtils.getDinosaurSellPrice(item),
 				Pending = CageService.calculatePendingIncome(userId, cageId),

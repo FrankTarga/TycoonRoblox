@@ -19,6 +19,8 @@ export type ItemData = {
 	Quality: number,       -- 0–100, improved by cleaning
 	IsCleaned: boolean,    -- Whether the fossil has been cleaned
 	ObtainedAt: number,    -- os.time() timestamp
+	SizeTier: string?,     -- VariantConfig.Sizes key (nil in old saves = "Medium")
+	SkinTier: string?,     -- VariantConfig.Skins key (nil in old saves = "Normal")
 }
 
 ----------------------------------------------------------------------
@@ -42,6 +44,8 @@ export type MachineStateData = {
 	InputDinosaurID: string?,
 	InputRarity: string?,
 	InputQuality: number?,
+	InputSizeTier: string?,
+	InputSkinTier: string?,
 	StartTime: number?,         -- os.time() when processing started (survives rejoin)
 	ProcessingTime: number?,    -- seconds, captured at insertion
 	PendingOutputItem: ItemData?, -- output waiting for manual collection

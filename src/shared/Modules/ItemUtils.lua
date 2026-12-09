@@ -14,6 +14,7 @@ local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
 local MachineConfig = require(ReplicatedStorage.Configurations.MachineConfig)
 local RarityConfig  = require(ReplicatedStorage.Configurations.RarityConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
+local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 
 local ItemUtils = {}
 
@@ -26,8 +27,34 @@ end
 -- Item creation
 ----------------------------------------------------------------------
 
---- Creates a new Fossil item from a FossilID.
-function ItemUtils.createFossilItem(fossilID: string): Types.ItemData?
+--- Size tier name of an item (Medium for items saved before variants existed).
+function ItemUtils.getSizeTier(item: Types.ItemData): string
+	return VariantConfig.getSize(item.SizeTier).Name
+end
+
+--- Skin tier name of an item (Normal for items saved before variants existed).
+function ItemUtils.getSkinTier(item: Types.ItemData): string
+	return VariantConfig.getSkin(item.SkinTier).Name
+end
+
+--- Fills in missing / unknown variants (Medium, Normal). Returns true if it changed the item.
+function ItemUtils.migrateVariants(item: any): boolean
+	if typeof(item) ~= "table" then return false end
+	local changed = false
+	if typeof(item.SizeTier) ~= "string" or not VariantConfig.Sizes[item.SizeTier] then
+		item.SizeTier = VariantConfig.DefaultSize
+		changed = true
+	end
+	if typeof(item.SkinTier) ~= "string" or not VariantConfig.Skins[item.SkinTier] then
+		item.SkinTier = VariantConfig.DefaultSkin
+		changed = true
+	end
+	return changed
+end
+
+--- Creates a new Fossil item from a FossilID. `variants` = { SizeTier, SkinTier } rolled
+--- by DiggingService; without it the fossil is Medium / Normal.
+function ItemUtils.createFossilItem(fossilID: string, variants: { SizeTier: string?, SkinTier: string? }?): Types.ItemData?
 	local fossilInfo = FossilConfig.getFossil(fossilID)
 	if not fossilInfo then
 		warn("[ItemUtils] Unknown FossilID:", fossilID)
@@ -43,6 +70,8 @@ function ItemUtils.createFossilItem(fossilID: string): Types.ItemData?
 		Quality    = 0,
 		IsCleaned  = false,
 		ObtainedAt = os.time(),
+		SizeTier   = VariantConfig.getSize(variants and variants.SizeTier).Name,
+		SkinTier   = VariantConfig.getSkin(variants and variants.SkinTier).Name,
 	}
 end
 
@@ -62,6 +91,8 @@ function ItemUtils.createDNAItem(fossilItem: Types.ItemData): Types.ItemData?
 		Quality    = fossilItem.Quality,
 		IsCleaned  = false,
 		ObtainedAt = os.time(),
+		SizeTier   = ItemUtils.getSizeTier(fossilItem),
+		SkinTier   = ItemUtils.getSkinTier(fossilItem),
 	}
 end
 
@@ -87,6 +118,8 @@ function ItemUtils.createDinosaurItem(dnaItem: Types.ItemData): Types.ItemData?
 		Quality    = dnaItem.Quality,
 		IsCleaned  = false,
 		ObtainedAt = os.time(),
+		SizeTier   = ItemUtils.getSizeTier(dnaItem),
+		SkinTier   = ItemUtils.getSkinTier(dnaItem),
 	}
 end
 
@@ -121,8 +154,8 @@ end
 -- Display helpers
 ----------------------------------------------------------------------
 
---- Returns the human-readable display name for any item.
-function ItemUtils.getDisplayName(item: Types.ItemData): string
+--- The species / fossil name alone (no size or skin).
+function ItemUtils.getBaseName(item: Types.ItemData): string
 	if item.ItemType == "Fossil" then
 		local info = FossilConfig.getFossil(item.ConfigID)
 		return if info then info.Name else "Unknown Fossil"
@@ -139,8 +172,51 @@ function ItemUtils.getDisplayName(item: Types.ItemData): string
 	return "Unknown Item"
 end
 
+--- Size and skin words for a name: "Colossal Ouro" (Médio and Normal are left out).
+function ItemUtils.getVariantPrefix(item: Types.ItemData): string
+	local words = {}
+	local size = VariantConfig.getSize(item.SizeTier)
+	local skin = VariantConfig.getSkin(item.SkinTier)
+	if size.Name ~= VariantConfig.DefaultSize then
+		table.insert(words, size.DisplayName)
+	end
+	if skin.Name ~= VariantConfig.DefaultSkin then
+		table.insert(words, skin.DisplayName)
+	end
+	return table.concat(words, " ")
+end
+
+--- Returns the human-readable display name for any item, with its size and skin:
+--- "Colossal Ouro T-Rex Tooth", "Grande Tyrannosaurus Rex".
+function ItemUtils.getDisplayName(item: Types.ItemData): string
+	local prefix = ItemUtils.getVariantPrefix(item)
+	local name = ItemUtils.getBaseName(item)
+	return if prefix ~= "" then prefix .. " " .. name else name
+end
+
+--- "[Colossal] [Prismático]" (the skin tag only when it is not Normal).
+function ItemUtils.getVariantTags(item: Types.ItemData): string
+	local size = VariantConfig.getSize(item.SizeTier)
+	local skin = VariantConfig.getSkin(item.SkinTier)
+	local tags = "[" .. size.DisplayName .. "]"
+	if skin.Name ~= VariantConfig.DefaultSkin then
+		tags ..= " [" .. skin.DisplayName .. "]"
+	end
+	return tags
+end
+
+--- Size × skin multiplier ("×37.5"); 1.25 for an item without variants (Medium).
+function ItemUtils.getVariantMultiplier(item: Types.ItemData): number
+	return VariantConfig.getMultiplier(item)
+end
+
+--- 3D scale of the item's size tier (1 = Medium).
+function ItemUtils.getVariantScale(item: Types.ItemData): number
+	return VariantConfig.getSize(item.SizeTier).Scale
+end
+
 --- Price the Tool Shop pays for a fossil (0 for anything else).
--- Fossil value × rarity multiplier × cleaning bonus (1 + Quality%) × FossilSellMultiplier.
+-- Fossil value × rarity multiplier × cleaning bonus (1 + Quality%) × size × skin × FossilSellMultiplier.
 function ItemUtils.getSellPrice(item: Types.ItemData): number
 	if item.ItemType ~= "Fossil" then return 0 end
 	local fossilInfo = FossilConfig.getFossil(item.ConfigID)
@@ -148,7 +224,8 @@ function ItemUtils.getSellPrice(item: Types.ItemData): number
 	local base = if fossilInfo then fossilInfo.Value else 5
 	local rarityMultiplier = if rarityInfo then rarityInfo.ValueMultiplier else 1
 	local cleanBonus = if item.IsCleaned then 1 + math.clamp(item.Quality, 0, 100) / 100 else 1
-	return math.max(1, math.floor(base * rarityMultiplier * cleanBonus * EconomyConfig.FossilSellMultiplier))
+	local variant = VariantConfig.getMultiplier(item)
+	return math.max(1, math.floor(base * rarityMultiplier * cleanBonus * variant * EconomyConfig.FossilSellMultiplier))
 end
 
 ----------------------------------------------------------------------
@@ -208,24 +285,58 @@ function ItemUtils.getCleaningStats(fossilItem: Types.ItemData, brushInfo: any?)
 	}
 end
 
---- Money per second a caged dinosaur makes (what CageService actually pays:
---- BaseIncome every EconomyConfig.IncomeTickInterval seconds). 0 for non-dinosaurs.
-function ItemUtils.getDinosaurIncomePerSecond(item: Types.ItemData): number
-	if item.ItemType ~= "Dinosaur" then return 0 end
-	local dinoInfo = DinosaurConfig.getDinosaur(item.DinosaurID)
+--- Base money a species makes per income tick, before size and skin:
+--- BaseIncome × EconomyConfig.GlobalIncomeMultiplier × rarity IncomeMultiplier.
+function ItemUtils.getSpeciesIncomePerTick(dinosaurID: string, rarity: string?): number
+	local dinoInfo = DinosaurConfig.getDinosaur(dinosaurID)
 	if not dinoInfo then return 0 end
-	return dinoInfo.BaseIncome / EconomyConfig.IncomeTickInterval
+	local rarityInfo = RarityConfig.getRarity(rarity or dinoInfo.Rarity)
+	local rarityMultiplier = if rarityInfo then rarityInfo.IncomeMultiplier else 1
+	return dinoInfo.BaseIncome * EconomyConfig.GlobalIncomeMultiplier * rarityMultiplier
+end
+
+--- Money a caged dinosaur makes every EconomyConfig.IncomeTickInterval seconds (what
+--- CageService pays): BaseIncome × Global (2) × rarity × size × skin. 0 for non-dinosaurs.
+function ItemUtils.getDinosaurIncomePerTick(item: Types.ItemData): number
+	if item.ItemType ~= "Dinosaur" then return 0 end
+	return ItemUtils.getSpeciesIncomePerTick(item.DinosaurID, item.Rarity) * VariantConfig.getMultiplier(item)
+end
+
+--- Money per second a caged dinosaur makes (getDinosaurIncomePerTick / tick interval).
+function ItemUtils.getDinosaurIncomePerSecond(item: Types.ItemData): number
+	return ItemUtils.getDinosaurIncomePerTick(item) / EconomyConfig.IncomeTickInterval
 end
 
 --- Price the Cage Manager pays for a dinosaur:
---- BaseIncome × rarity ValueMultiplier × EconomyConfig.DinosaurSellMultiplier.
+--- BaseIncome × rarity ValueMultiplier × size × skin × EconomyConfig.DinosaurSellMultiplier.
 function ItemUtils.getDinosaurSellPrice(item: Types.ItemData): number
 	if item.ItemType ~= "Dinosaur" then return 0 end
 	local dinoInfo = DinosaurConfig.getDinosaur(item.DinosaurID)
 	local rarityInfo = RarityConfig.getRarity(item.Rarity)
 	local base = if dinoInfo then dinoInfo.BaseIncome else 10
 	local rarityMultiplier = if rarityInfo then rarityInfo.ValueMultiplier else 1
-	return math.max(1, math.floor(base * rarityMultiplier * EconomyConfig.DinosaurSellMultiplier))
+	local variant = VariantConfig.getMultiplier(item)
+	return math.max(1, math.floor(base * rarityMultiplier * variant * EconomyConfig.DinosaurSellMultiplier))
+end
+
+--- "$1,875" style money text.
+function ItemUtils.formatMoney(amount: number): string
+	local whole = math.floor(amount + 0.5)
+	local text = tostring(whole)
+	while true do
+		local formatted, n = string.gsub(text, "^(-?%d+)(%d%d%d)", "%1,%2")
+		text = formatted
+		if n == 0 then break end
+	end
+	return "$" .. text
+end
+
+--- Money per second as text: "$1,875/s" (one decimal under $10).
+function ItemUtils.formatIncomePerSecond(perSecond: number): string
+	if perSecond < 10 then
+		return string.format("$%.1f/s", perSecond)
+	end
+	return ItemUtils.formatMoney(perSecond) .. "/s"
 end
 
 --- Returns the rarity color for an item.

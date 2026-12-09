@@ -167,6 +167,8 @@ local function finishProcessing(userId: number)
 		Quality = state.InputQuality or 80,
 		IsCleaned = true,
 		ObtainedAt = os.time(),
+		SizeTier = state.InputSizeTier,
+		SkinTier = state.InputSkinTier,
 	})
 	if not dnaItem then
 		-- Keep the machine Processing so the input is not silently destroyed.
@@ -266,6 +268,8 @@ function DNAExtractorService.insertItem(userId: number, machine: Instance?): (bo
 	state.InputDinosaurID = consumed.DinosaurID
 	state.InputRarity = consumed.Rarity
 	state.InputQuality = consumed.Quality
+	state.InputSizeTier = ItemUtils.getSizeTier(consumed)
+	state.InputSkinTier = ItemUtils.getSkinTier(consumed)
 	state.StartTime = os.time()
 	state.ProcessingTime = processingTime
 	state.PendingOutputItem = nil

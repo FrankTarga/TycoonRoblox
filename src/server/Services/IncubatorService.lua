@@ -173,6 +173,8 @@ function IncubatorService.completeProcessing(userId: number): (boolean, any)
 		Quality = state.InputQuality or 80,
 		IsCleaned = false,
 		ObtainedAt = os.time(),
+		SizeTier = state.InputSizeTier,
+		SkinTier = state.InputSkinTier,
 	}
 
 	local dinoItem = ItemUtils.createDinosaurItem(dnaProxy)
@@ -291,6 +293,8 @@ function IncubatorService.insertItem(userId: number, machine: Instance?): (boole
 	state.InputDinosaurID = consumed.DinosaurID
 	state.InputRarity = consumed.Rarity
 	state.InputQuality = consumed.Quality
+	state.InputSizeTier = ItemUtils.getSizeTier(consumed)
+	state.InputSkinTier = ItemUtils.getSkinTier(consumed)
 	state.StartTime = os.time()
 	state.ProcessingTime = processingTime
 

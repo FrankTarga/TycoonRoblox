@@ -30,6 +30,8 @@ local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
 local RarityConfig = require(ReplicatedStorage.Configurations.RarityConfig)
 local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
+local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
+local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 
 local IndexController = {}
 
@@ -508,8 +510,13 @@ local function showDetail(dinoId: string?)
 	detail.Name.Text = if isFound then dino.Name else "???"
 	detail.Rarity.Text = dino.Rarity
 	detail.Rarity.TextColor3 = rarityColor(dino.Rarity)
-	local perSecond = dino.BaseIncome / EconomyConfig.IncomeTickInterval
-	detail.Income.Text = if isFound then string.format("Renda Passiva: $%.1f/s", perSecond) else "Renda Passiva: ???"
+	-- base income (2× buff and rarity included) for a Pequeno / Normal one, up to ×37.5
+	-- for a Colossal Prismático
+	local perSecond = ItemUtils.getSpeciesIncomePerTick(dinoId) / EconomyConfig.IncomeTickInterval
+	local best = VariantConfig.Sizes.Colossal.IncomeMultiplier * VariantConfig.Skins.Prismatic.IncomeMultiplier
+	detail.Income.Text = if isFound
+		then string.format("Renda Passiva: %s (até %s)", ItemUtils.formatIncomePerSecond(perSecond), ItemUtils.formatIncomePerSecond(perSecond * best))
+		else "Renda Passiva: ???"
 	detail.RewardValue.Text = "+$" .. DinosaurConfig.getDiscoveryReward(dinoId)
 	detail.Status.Text = if isFound then "RECEBIDO" else "BLOQUEADO"
 	detail.Status.BackgroundColor3 = if isFound then RECEIVED else LOCKED

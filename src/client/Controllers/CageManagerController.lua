@@ -25,6 +25,8 @@ local TweenService = game:GetService("TweenService")
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 local DinoModels = require(ReplicatedStorage.Modules.DinoModels)
 local RarityConfig = require(ReplicatedStorage.Configurations.RarityConfig)
+local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
+local VisualUtils = require(ReplicatedStorage.Modules.VisualUtils)
 
 local CageManagerController = {}
 
@@ -123,10 +125,11 @@ local function chunkyButton(parent: Instance, text: string, color: Color3): Text
 	return b
 end
 
-local function setPreview(viewport: ViewportFrame, dinoId: string)
+local function setPreview(viewport: ViewportFrame, dinoId: string, skinTier: string?)
 	viewport:ClearAllChildren()
 	local model = DinoModels.clone(dinoId, 6)
 	if not model then return end
+	VisualUtils.applySkin(model, skinTier) -- the finish (particles don't show in viewports)
 	model:PivotTo(CFrame.new())
 	model.Parent = viewport
 	local cf, size = model:GetBoundingBox()
@@ -190,7 +193,7 @@ local function buildRow(entry: any, order: number)
 	viewport.BackgroundTransparency = 1
 	viewport.Size = UDim2.fromScale(1, 1)
 	viewport.Parent = tile
-	setPreview(viewport, entry.DinosaurID)
+	setPreview(viewport, entry.DinosaurID, entry.SkinTier)
 
 	local name = Instance.new("TextLabel")
 	name.BackgroundTransparency = 1
@@ -212,7 +215,18 @@ local function buildRow(entry: any, order: number)
 	income.TextScaled = true
 	income.TextXAlignment = Enum.TextXAlignment.Left
 	income.TextColor3 = Color3.fromRGB(200, 205, 215)
-	income.Text = string.format("(%s)", perSecond(entry.IncomePerSecond))
+	-- "(+$25/s) Colossal ×5 · Prismático ×7.5 = ×37.5"
+	local size = VariantConfig.getSize(entry.SizeTier)
+	local skin = VariantConfig.getSkin(entry.SkinTier)
+	local function mult(n: number): string
+		return "×" .. (string.gsub(string.format("%.2f", n), "%.?0+$", ""))
+	end
+	income.RichText = true
+	income.Text = string.format('(%s)  <font color="#%s">%s %s</font> · <font color="#%s">%s %s</font> = <b>%s</b>',
+		perSecond(entry.IncomePerSecond),
+		size.Color:ToHex(), size.DisplayName, mult(size.IncomeMultiplier),
+		skin.Color:ToHex(), skin.DisplayName, mult(skin.IncomeMultiplier),
+		mult(size.IncomeMultiplier * skin.IncomeMultiplier))
 	income.Parent = row
 
 	local sell = chunkyButton(row, string.format("Vender $%s", short(entry.SellPrice)), RED)

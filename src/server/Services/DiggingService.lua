@@ -24,6 +24,7 @@ local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
 local RarityConfig = require(ReplicatedStorage.Configurations.RarityConfig)
 local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
+local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 
 local DiggingService = {}
 
@@ -66,6 +67,11 @@ local function getEffectiveCooldown(zoneInfo: ZoneConfig.ZoneInfo, shovelInfo: E
 	return math.max(1, zoneInfo.ExcavationCooldown / speed)
 end
 
+--- The dig's luck multiplier (zone luck + shovel LuckBonus); 1 = base chances.
+local function getLuck(zoneInfo: ZoneConfig.ZoneInfo, shovelInfo: EquipmentConfig.EquipmentInfo): number
+	return math.max(0.1, zoneInfo.LuckMultiplier + (shovelInfo.LuckBonus * 0.1))
+end
+
 --- Server-authoritative random fossil selection based on zone pool, rarity weights, and luck.
 local function rollFossil(zoneInfo: ZoneConfig.ZoneInfo, shovelInfo: EquipmentConfig.EquipmentInfo): string?
 	local available = zoneInfo.AvailableFossils
@@ -74,7 +80,7 @@ local function rollFossil(zoneInfo: ZoneConfig.ZoneInfo, shovelInfo: EquipmentCo
 	end
 
 	-- Calculate total effective luck
-	local luckMultiplier = math.max(0.1, zoneInfo.LuckMultiplier + (shovelInfo.LuckBonus * 0.1))
+	local luckMultiplier = getLuck(zoneInfo, shovelInfo)
 
 	-- Build weighted candidate list
 	local candidates: { { fossilId: string, weight: number } } = {}
@@ -277,7 +283,12 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 		return
 	end
 
-	local fossilItem = ItemUtils.createFossilItem(chosenFossilId)
+	-- Size and skin are rolled here only (server), with the same luck as the fossil
+	local luck = getLuck(zoneInfo, shovelInfo)
+	local fossilItem = ItemUtils.createFossilItem(chosenFossilId, {
+		SizeTier = VariantConfig.rollSize(luck),
+		SkinTier = VariantConfig.rollSkin(luck),
+	})
 	if not fossilItem then
 		if excavationResultRemote then
 			excavationResultRemote:FireClient(player, {

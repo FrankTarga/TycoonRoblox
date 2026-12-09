@@ -18,6 +18,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local DinoModels = require(ReplicatedStorage.Modules.DinoModels)
+local VisualUtils = require(ReplicatedStorage.Modules.VisualUtils)
+local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
 local FossilAssets = require(ReplicatedStorage.Modules.FossilAssets)
 
@@ -61,7 +63,17 @@ local function tooltipText(item: Types.ItemData): string
 	if item.ItemType == "Fossil" then
 		state = if item.IsCleaned then string.format(" · Clean %d%%", item.Quality) else " · Dirty"
 	end
-	return string.format("%s%s — %s", item.Rarity, state, nextStepText(item))
+	-- size / skin and their combined multiplier: "Rare · Colossal Ouro ×12.5 · Dirty — …"
+	local variant = ""
+	local prefix = ItemUtils.getVariantPrefix(item)
+	if prefix ~= "" then
+		variant = string.format(" · %s ×%s", prefix, (string.gsub(string.format("%.2f", VariantConfig.getMultiplier(item)), "%.?0+$", "")))
+	end
+	local income = ""
+	if item.ItemType == "Dinosaur" then
+		income = " · " .. ItemUtils.formatIncomePerSecond(ItemUtils.getDinosaurIncomePerSecond(item))
+	end
+	return string.format("%s%s%s%s — %s", item.Rarity, variant, state, income, nextStepText(item))
 end
 
 --- Builds the Handle (what the player holds): the item's model from
@@ -80,6 +92,9 @@ local function buildHandle(item: Types.ItemData): BasePart
 	local custom = if items then items:FindFirstChild(item.ConfigID) else nil
 	-- a dinosaur is held as a small copy of its species model
 	local dinoModel = if item.ItemType == "Dinosaur" and item.DinosaurID then DinoModels.clone(item.DinosaurID, 2.6) else nil
+	if dinoModel then
+		VisualUtils.applyItemVariants(dinoModel, item) -- size scale + skin finish
+	end
 	-- a fossil is held as its bone: under its crusts until it is cleaned
 	local fossilModel: Model? = nil
 	if item.ItemType == "Fossil" then
@@ -87,6 +102,9 @@ local function buildHandle(item: Types.ItemData): BasePart
 		local length = fossilModel and fossilModel:GetAttribute("Length")
 		if fossilModel and fossilModel.PrimaryPart and typeof(length) == "number" and length > 0 then
 			fossilModel:ScaleTo(HELD_FOSSIL_LENGTH / length)
+		end
+		if fossilModel then
+			VisualUtils.applyItemVariants(fossilModel, item) -- size scale + skin finish (crusts keep their dirt)
 		end
 	end
 

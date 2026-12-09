@@ -1,0 +1,153 @@
+--!strict
+--[[
+	VariantConfig
+	Item variants rolled on the server when a fossil is dug up (DiggingService) and
+	carried unchanged Fossil → DNA → Dinosaur → cage (ItemData.SizeTier / SkinTier):
+
+	  Size: changes the drop chance, the income/sell multiplier and the 3D scale.
+	  Skin: a special finish on the 3D model and an income/sell multiplier.
+
+	The two multiply each other (and the rarity):
+	  income per tick = BaseIncome × EconomyConfig.GlobalIncomeMultiplier
+	                    × rarity IncomeMultiplier × Size.IncomeMultiplier × Skin.IncomeMultiplier
+	Luck (the dig's luck multiplier, ≥ 1 with good zones/shovels) favours the rarer tiers
+	the same way it favours rarer fossils.
+	Items saved before this update have no variants: they read as Medium / Normal.
+]]
+
+local VariantConfig = {}
+
+export type SizeInfo = {
+	Name: string,             -- key, saved in ItemData.SizeTier
+	DisplayName: string,      -- shown in the UI
+	Order: number,            -- 1 = most common
+	Weight: number,           -- base drop chance (all sizes add up to 100)
+	IncomeMultiplier: number, -- income and sell price
+	Scale: number,            -- 3D scale of the fossil / dinosaur
+	Color: Color3,            -- tag colour in the UI
+}
+
+export type SkinInfo = {
+	Name: string,
+	DisplayName: string,
+	Order: number,
+	Weight: number,
+	IncomeMultiplier: number,
+	Color: Color3,            -- the finish's colour (and the UI tag)
+	Material: Enum.Material?, -- nil = keep the model's own look
+	Reflectance: number,
+	Transparency: number,
+	Blend: number,            -- how much of the original colour is replaced (0..1)
+	Sparkles: boolean,        -- particles around the model
+	Light: boolean,           -- a soft point light
+	Animated: boolean,        -- colour cycles on the client (CollectionService tag "PrismaticSkin")
+}
+
+VariantConfig.DefaultSize = "Medium"
+VariantConfig.DefaultSkin = "Normal"
+
+VariantConfig.Sizes = {
+	Small    = { Name = "Small",    DisplayName = "Pequeno",  Order = 1, Weight = 35, IncomeMultiplier = 1.0,  Scale = 0.85, Color = Color3.fromRGB(170, 170, 170) },
+	Medium   = { Name = "Medium",   DisplayName = "Médio",    Order = 2, Weight = 25, IncomeMultiplier = 1.25, Scale = 1.0,  Color = Color3.fromRGB(200, 200, 200) },
+	Large    = { Name = "Large",    DisplayName = "Grande",   Order = 3, Weight = 16, IncomeMultiplier = 1.6,  Scale = 1.25, Color = Color3.fromRGB(90, 200, 90) },
+	Giant    = { Name = "Giant",    DisplayName = "Gigante",  Order = 4, Weight = 11, IncomeMultiplier = 2.2,  Scale = 1.55, Color = Color3.fromRGB(70, 150, 255) },
+	Titanic  = { Name = "Titanic",  DisplayName = "Titânico", Order = 5, Weight = 8,  IncomeMultiplier = 3.2,  Scale = 1.9,  Color = Color3.fromRGB(180, 80, 255) },
+	Colossal = { Name = "Colossal", DisplayName = "Colossal", Order = 6, Weight = 5,  IncomeMultiplier = 5.0,  Scale = 2.35, Color = Color3.fromRGB(255, 70, 70) },
+} :: { [string]: SizeInfo }
+
+VariantConfig.Skins = {
+	Normal = {
+		Name = "Normal", DisplayName = "Normal", Order = 1, Weight = 52, IncomeMultiplier = 1.0,
+		Color = Color3.fromRGB(220, 220, 220), Material = nil, Reflectance = 0, Transparency = 0, Blend = 0,
+		Sparkles = false, Light = false, Animated = false,
+	},
+	Silver = {
+		Name = "Silver", DisplayName = "Prata", Order = 2, Weight = 20, IncomeMultiplier = 1.5,
+		Color = Color3.fromRGB(205, 212, 222), Material = Enum.Material.Foil, Reflectance = 0.25, Transparency = 0, Blend = 0.8,
+		Sparkles = true, Light = false, Animated = false,
+	},
+	Gold = {
+		Name = "Gold", DisplayName = "Ouro", Order = 3, Weight = 14, IncomeMultiplier = 2.5,
+		Color = Color3.fromRGB(255, 196, 46), Material = Enum.Material.Foil, Reflectance = 0.3, Transparency = 0, Blend = 0.85,
+		Sparkles = true, Light = true, Animated = false,
+	},
+	Diamond = {
+		Name = "Diamond", DisplayName = "Diamante", Order = 4, Weight = 9, IncomeMultiplier = 4.0,
+		Color = Color3.fromRGB(110, 230, 255), Material = Enum.Material.Glass, Reflectance = 0.35, Transparency = 0.15, Blend = 0.9,
+		Sparkles = true, Light = true, Animated = false,
+	},
+	Prismatic = {
+		Name = "Prismatic", DisplayName = "Prismático", Order = 5, Weight = 5, IncomeMultiplier = 7.5,
+		Color = Color3.fromRGB(255, 120, 230), Material = Enum.Material.SmoothPlastic, Reflectance = 0.2, Transparency = 0, Blend = 1,
+		Sparkles = true, Light = true, Animated = true,
+	},
+} :: { [string]: SkinInfo }
+
+local function ordered<T>(map: { [string]: T }): { T }
+	local list = {}
+	for _, info in map do
+		table.insert(list, info)
+	end
+	table.sort(list, function(a: any, b: any)
+		return a.Order < b.Order
+	end)
+	return list
+end
+
+VariantConfig.SizeOrder = ordered(VariantConfig.Sizes)
+VariantConfig.SkinOrder = ordered(VariantConfig.Skins)
+
+--- Size info for a tier name; unknown / missing names read as Medium.
+function VariantConfig.getSize(name: string?): SizeInfo
+	return (name and VariantConfig.Sizes[name]) or VariantConfig.Sizes[VariantConfig.DefaultSize]
+end
+
+--- Skin info for a tier name; unknown / missing names read as Normal.
+function VariantConfig.getSkin(name: string?): SkinInfo
+	return (name and VariantConfig.Skins[name]) or VariantConfig.Skins[VariantConfig.DefaultSkin]
+end
+
+--- Drop weights after luck: every tier above the first gains (luck − 1) × Order × 0.25
+--- of its weight (luck 1 = the base chances).
+function VariantConfig.getWeights(list: { any }, luck: number): { [string]: number }
+	local bonus = math.max(0, (luck or 1) - 1)
+	local weights = {}
+	for _, info in list do
+		local factor = if info.Order > 1 then 1 + bonus * info.Order * 0.25 else 1
+		weights[info.Name] = info.Weight * factor
+	end
+	return weights
+end
+
+local function roll(list: { any }, luck: number, rng: Random?): string
+	local weights = VariantConfig.getWeights(list, luck)
+	local total = 0
+	for _, w in weights do
+		total += w
+	end
+	local pick = (rng or Random.new()):NextNumber(0, total)
+	for _, info in list do
+		pick -= weights[info.Name]
+		if pick <= 0 then
+			return info.Name
+		end
+	end
+	return list[#list].Name
+end
+
+--- Server only: rolls a size tier name.
+function VariantConfig.rollSize(luck: number, rng: Random?): string
+	return roll(VariantConfig.SizeOrder, luck, rng)
+end
+
+--- Server only: rolls a skin tier name.
+function VariantConfig.rollSkin(luck: number, rng: Random?): string
+	return roll(VariantConfig.SkinOrder, luck, rng)
+end
+
+--- Size × skin multiplier of an item (1.25 for an item without variants).
+function VariantConfig.getMultiplier(item: any): number
+	return VariantConfig.getSize(item.SizeTier).IncomeMultiplier * VariantConfig.getSkin(item.SkinTier).IncomeMultiplier
+end
+
+return VariantConfig

@@ -162,6 +162,8 @@ function CleaningService.startCleaning(userId: number, station: Instance?): (boo
 		ItemUID = item.ItemUID,
 		FossilID = item.ConfigID,
 		Rarity = item.Rarity,
+		SizeTier = ItemUtils.getSizeTier(item),
+		SkinTier = ItemUtils.getSkinTier(item),
 		BrushID = if brush then brush.EquipmentID else "BASIC_BRUSH",
 		Stats = stats,
 	}

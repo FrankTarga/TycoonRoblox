@@ -1151,6 +1151,23 @@ Workspace/
     - Models: FossilAssets (code-built) publishes Assets.Items.<FossilID> (clean bone), Assets.DirtyFossils.<FossilID> and Assets.Equipment/Items.<BrushID> (with a BristleTip attachment). A model placed there by hand is kept.
     - BackpackService holds the dirty fossil until it is cleaned, then rebuilds the Tool with the clean bone (still held).
     - Spec: Cleaning.spec.
+17. **Item variants: Size and Skin (VariantConfig):**
+    - DiggingService rolls ItemData.SizeTier and SkinTier on the server with the dig's luck. Each tier above the first gains (luck−1) × Order × 0.25 of its weight.
+    - The variants are carried Fossil → DNA → Dinosaur → cage (DinosaurItem). The machines keep them in InputSizeTier / InputSkinTier.
+    - Sizes (chance / income / 3D scale):
+      Small 35% ×1.0 0.85; Medium 25% ×1.25 1.0; Large 16% ×1.6 1.25; Giant 11% ×2.2 1.55; Titanic 8% ×3.2 1.9; Colossal 5% ×5.0 2.35.
+    - Skins (chance / income):
+      Normal 52% ×1; Silver 20% ×1.5; Gold 14% ×2.5; Diamond 9% ×4; Prismatic 5% ×7.5.
+    - Income per tick = BaseIncome × EconomyConfig.GlobalIncomeMultiplier (2) × rarity IncomeMultiplier × size × skin (ItemUtils.getDinosaurIncomePerTick). CageService pays floor(ticks × that).
+    - Fossil and dinosaur sell prices are also × size × skin. The discovery reward is unchanged.
+    - Equip Best ranks by the final per-second income.
+    - Visual: VisualUtils.applyItemVariants(model, item) scales the model (in the hand) and applies the skin (colour, material, sparkles, light).
+      - In the cage, the length is species length × scale, capped at 45% of the cage's shorter side.
+      - Prismatic models are tagged PrismaticSkin and their hue cycles on the client (PrismaticSkinController).
+    - Names: ItemUtils.getDisplayName adds "Colossal Ouro …" (Médio/Normal are omitted).
+      - The cage billboard shows "[Size] [Skin] Name — $x/s".
+      - The Cage Manager shows size ×, skin × and the combo.
+    - Saves from before this have no variants. DataService fills Medium / Normal in Inventory, CageAssignments and MachineStates.
 **Game Status:** The full single-player loop is playable in Studio through the UI (inventory, carrying bar, Tool Shop). Fossil selling and the rotated plots are written but not yet run. Next: run the specs and play the sell counter, save/restore test with Studio API access on, a 2-player test.
 
 ---

@@ -24,6 +24,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Types = require(ReplicatedStorage.Modules.Types)
+local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
+local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 
 local DataService = {}
 
@@ -169,6 +171,29 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 	-- Machine States
 	if typeof(raw.MachineStates) ~= "table" then
 		raw.MachineStates = default.MachineStates
+	end
+
+	-- Item variants (size / skin): items saved before them read as Medium / Normal
+	for _, item in raw.Inventory do
+		ItemUtils.migrateVariants(item)
+	end
+	if typeof(raw.CageAssignments) == "table" then
+		for _, cage in raw.CageAssignments do
+			if typeof(cage) == "table" and typeof(cage.DinosaurItem) == "table" then
+				ItemUtils.migrateVariants(cage.DinosaurItem)
+			end
+		end
+	end
+	for _, machine in raw.MachineStates do
+		if typeof(machine) == "table" then
+			if typeof(machine.PendingOutputItem) == "table" then
+				ItemUtils.migrateVariants(machine.PendingOutputItem)
+			end
+			if machine.InputItemUID ~= nil then
+				machine.InputSizeTier = VariantConfig.getSize(machine.InputSizeTier).Name
+				machine.InputSkinTier = VariantConfig.getSkin(machine.InputSkinTier).Name
+			end
+		end
 	end
 
 	-- Machine speed upgrades
