@@ -118,6 +118,7 @@ local NextStepHighlightController = require(Controllers:WaitForChild("NextStepHi
 local QuestController = require(Controllers:WaitForChild("QuestController"))
 local ShopController = require(Controllers:WaitForChild("ShopController"))
 local SellController = require(Controllers:WaitForChild("SellController"))
+local CageDinoAnimator = require(Controllers:WaitForChild("CageDinoAnimator"))
 
 PlotController.init()
 CarryController.init()
@@ -133,6 +134,7 @@ NextStepHighlightController.init()
 QuestController.init()
 ShopController.init()
 SellController.init()
+CageDinoAnimator.init()
 
 -- Controllers to be hooked in future phases:
 -- local UIController = require(Controllers.UIController)

@@ -13,8 +13,8 @@ export type DinosaurInfo = {
 	Rarity: string,          -- Must match a key in RarityConfig.Rarities
 	BaseIncome: number,      -- Income per collection cycle
 	IncubationTime: number,  -- Seconds to incubate from DNA
-	ModelName: string,       -- Name of the 3D model in Assets
-	Icon: string,            -- Asset ID for UI
+	ModelName: string,       -- Legacy name; the model is ReplicatedStorage.Assets.Dinosaurs.<DinosaurID> (DinoModels)
+	Icon: string,            -- Hotbar picture (thumbnail of the published model asset)
 	Description: string,
 }
 
@@ -26,7 +26,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 10,
 		IncubationTime = 30,
 		ModelName = "TRexModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=78066477235250&w=150&h=150",
 		Description = "The king of dinosaurs. Generates steady income.",
 	},
 	VELOCIRAPTOR = {
@@ -36,7 +36,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 18,
 		IncubationTime = 40,
 		ModelName = "VelociraptorModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=80524738694301&w=150&h=150",
 		Description = "A swift and cunning hunter with sharp claws.",
 	},
 	TRICERATOPS = {
@@ -46,7 +46,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 30,
 		IncubationTime = 50,
 		ModelName = "TriceratopsModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=117622960653647&w=150&h=150",
 		Description = "A mighty three-horned herbivore with strong crowd appeal.",
 	},
 	SPINOSAURUS = {
@@ -56,7 +56,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 55,
 		IncubationTime = 75,
 		ModelName = "SpinosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=80754695664620&w=150&h=150",
 		Description = "An apex predatory leviathan with an imposing sail.",
 	},
 } :: { [string]: DinosaurInfo }

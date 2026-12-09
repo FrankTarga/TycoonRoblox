@@ -17,8 +17,21 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
+local DinoModels = require(ReplicatedStorage.Modules.DinoModels)
+local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
 
 local BackpackService = {}
+
+--- Hotbar picture of an item: the species icon for dinosaurs (when one is set).
+local function iconOf(item: Types.ItemData): string
+	if item.ItemType == "Dinosaur" and item.DinosaurID then
+		local info = DinosaurConfig.getDinosaur(item.DinosaurID)
+		if info and info.Icon ~= "" and info.Icon ~= "rbxassetid://0" then
+			return info.Icon
+		end
+	end
+	return ""
+end
 
 local DataService = nil
 local InventoryService = nil
@@ -35,7 +48,7 @@ local function nextStepText(item: Types.ItemData): string
 	elseif item.ItemType == "DNA" then
 		return "Put it in your Incubator"
 	elseif item.ItemType == "Dinosaur" then
-		return "Place it in one of your cages"
+		return "Place it in your cage"
 	end
 	return ""
 end
@@ -62,11 +75,13 @@ local function buildHandle(item: Types.ItemData): BasePart
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local items = if assets then assets:FindFirstChild("Items") else nil
 	local custom = if items then items:FindFirstChild(item.ConfigID) else nil
+	-- a dinosaur is held as a small copy of its species model
+	local dinoModel = if item.ItemType == "Dinosaur" and item.DinosaurID then DinoModels.clone(item.DinosaurID, 2.6) else nil
 
-	if custom and custom:IsA("Model") then
+	if dinoModel or (custom and custom:IsA("Model")) then
 		handle.Transparency = 1
-		local model = custom:Clone()
-		model:PivotTo(handle.CFrame)
+		local model = if dinoModel then dinoModel else (custom :: Model):Clone()
+		model:PivotTo(if dinoModel then handle.CFrame * CFrame.new(0, -0.4, 0) else handle.CFrame)
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
 				part.Anchored = false
@@ -99,6 +114,7 @@ end
 local function updateTool(tool: Tool, item: Types.ItemData)
 	tool.Name = ItemUtils.getDisplayName(item)
 	tool.ToolTip = tooltipText(item)
+	tool.TextureId = iconOf(item)
 	tool:SetAttribute("ItemType", item.ItemType)
 	tool:SetAttribute("Rarity", item.Rarity)
 end

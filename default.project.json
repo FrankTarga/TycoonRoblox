@@ -4,7 +4,11 @@
 		"$className": "DataModel",
 		"ReplicatedStorage": {
 			"$className": "ReplicatedStorage",
-			"$path": "src/shared"
+			"$path": "src/shared",
+			"Assets": {
+				"$className": "Folder",
+				"$ignoreUnknownInstances": true
+			}
 		},
 		"ServerScriptService": {
 			"$className": "ServerScriptService",

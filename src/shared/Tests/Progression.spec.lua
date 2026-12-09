@@ -161,16 +161,17 @@ return function(ProgressionService: any)
 			end
 		end)
 
-		it("should purchase additional cages, deducting CageBaseCost and incrementing CageCount", function()
+		it("should not sell another cage (one 10-dinosaur cage per plot)", function()
 			local data = DataService.getPlayerData(userId)
-			local cost = EconomyConfig.CageBaseCost -- 200
+			local moneyBefore = if data then data.Money else 0
+			local countBefore = if data then data.PlotData.CageCount else 0
 
 			local success, _ = ProgressionService.buyCage(userId)
-			expect(success).toBe(true)
+			expect(success).toBe(false)
 
 			if data then
-				expect(data.Money).toBe(1000 - cost)
-				expect(data.PlotData.CageCount).toBe(2)
+				expect(data.Money).toBe(moneyBefore)
+				expect(data.PlotData.CageCount).toBe(countBefore)
 			end
 		end)
 

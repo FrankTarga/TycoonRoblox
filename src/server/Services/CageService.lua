@@ -25,6 +25,7 @@ local CollectionService = game:GetService("CollectionService")
 -- Shared modules & configs
 local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
+local DinoModels = require(ReplicatedStorage.Modules.DinoModels)
 local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 
@@ -179,24 +180,41 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 	local base = slotPosition(cageInstance, slotIndex(cageId))
 	if not base then return end
 
-	local model = Instance.new("Model")
+	-- The species model (ReplicatedStorage.Assets.Dinosaurs), facing the cage gate;
+	-- a coloured block if there is none. Clients animate models tagged CageDinosaur.
+	local index = slotIndex(cageId)
+	local facing = cageInstance:GetPivot().Rotation * CFrame.Angles(0, math.rad((index * 47) % 120 - 60), 0)
+	local model = DinoModels.clone(dino.DinosaurID, DinoModels.CageLength[dino.DinosaurID] or 6)
+	local part: BasePart
+	if model and model.PrimaryPart then
+		model:PivotTo(CFrame.new(base) * facing)
+		part = model.PrimaryPart
+		model:SetAttribute("Home", base)
+		model:SetAttribute("Roam", 2.6)
+		CollectionService:AddTag(model, "CageDinosaur")
+	else
+		model = Instance.new("Model")
+		local block = Instance.new("Part")
+		block.Name = "DinoBody"
+		block.Size = Vector3.new(3, 3, 4)
+		block.Position = base + Vector3.new(0, 1.7, 0)
+		block.Anchored = true
+		block.CanCollide = false
+		block.Material = Enum.Material.SmoothPlastic
+		block.Color = ItemUtils.getRarityColor(dino)
+		block.Parent = model
+		model.PrimaryPart = block
+		part = block
+	end
+	assert(model)
 	model.Name = "CageDinosaurVisual_" .. dino.DinosaurID
-
-	local part = Instance.new("Part")
-	part.Name = "DinoBody"
-	part.Size = Vector3.new(3, 3, 4)
-	part.Position = base + Vector3.new(0, 1.7, 0)
-	part.Anchored = true
-	part.CanCollide = false
-	part.Material = Enum.Material.SmoothPlastic
-	part.Color = ItemUtils.getRarityColor(dino)
-	part.Parent = model
-	model.PrimaryPart = part
+	local boxCf, modelSize = model:GetBoundingBox()
+	local top = boxCf.Y + modelSize.Y / 2
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "DinoTag"
 	billboard.Size = UDim2.new(0, 140, 0, 40)
-	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+	billboard.StudsOffset = Vector3.new(0, top - part.Position.Y + 1.5, 0)
 	billboard.MaxDistance = 45 -- up to 10 of these per cage: only show them up close
 	billboard.Adornee = part
 

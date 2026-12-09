@@ -199,35 +199,10 @@ function ProgressionService.expandPlot(userId: number): (boolean, string?)
 	return true, "Plot expanded"
 end
 
---- Purchases an additional dinosaur cage.
-function ProgressionService.buyCage(userId: number): (boolean, string?)
-	if not DataService then return false, "DataService unavailable" end
-	local data = DataService.getPlayerData(userId)
-	if not data then return false, "Player data not found" end
-
-	-- Every cage must physically fit in the plot.
-	if PlotService and data.PlotData.CageCount >= PlotService.getCageCapacity() then
-		return false, "No room for another cage in your plot"
-	end
-
-	local cost = EconomyConfig.CageBaseCost
-	if data.Money < cost then
-		return false, "Insufficient funds"
-	end
-
-	data.Money -= cost
-	data.PlotData.CageCount += 1
-
-	-- Build the new cage in the player's plot right away.
-	if PlotService then
-		PlotService.syncCages(userId)
-	end
-
-	notifyMoney(userId, data)
-	notifyPlot(userId, data)
-
-	print(string.format("[ProgressionService] Player %d purchased a new cage (Total: %d) for $%d.", userId, data.PlotData.CageCount, cost))
-	return true, "Cage purchased"
+--- Legacy (the RequestBuyCage remote still calls it): every plot has exactly one cage,
+--- holding EconomyConfig.DinosaursPerCage dinosaurs, so another cage is never sold.
+function ProgressionService.buyCage(_userId: number): (boolean, string?)
+	return false, string.format("Your plot has one cage for %d dinosaurs", EconomyConfig.DinosaursPerCage)
 end
 
 -------------------------------------------------------------------------
