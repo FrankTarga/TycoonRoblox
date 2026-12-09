@@ -46,6 +46,8 @@ export type MachineStateData = {
 	InputQuality: number?,
 	InputSizeTier: string?,
 	InputSkinTier: string?,
+	MergeInputUIDs: { string }?, -- Merge Station: the 3 dinosaurs consumed
+	MergeMode: string?,          -- Merge Station: "Size" | "Skin"
 	StartTime: number?,         -- os.time() when processing started (survives rejoin)
 	ProcessingTime: number?,    -- seconds, captured at insertion
 	PendingOutputItem: ItemData?, -- output waiting for manual collection

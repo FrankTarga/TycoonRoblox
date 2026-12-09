@@ -50,6 +50,7 @@ Remotes.Events = {
 	QuestUpdated         = "QuestUpdated",          -- Server → Client (current mission + progress)
 	ProgressNotice       = "ProgressNotice",        -- Server → Client (level up, mission done, purchase messages)
 	IndexUpdated         = "IndexUpdated",          -- Server -> Client (Dinosaur Index: { [DinosaurID] = true }, NewDinosaurID?, Reward?)
+	MergeStateUpdated    = "MergeStateUpdated",     -- Server -> Client (the player's own Merge Station state, see MergeService)
 
 	-- Player Data
 	PlayerDataLoaded = "PlayerDataLoaded",          -- Server → Client (initial sync)
@@ -76,6 +77,11 @@ Remotes.Functions = {
 	StartCleaning  = "StartCleaning",   -- station → { Success, Reason?, Session? { ItemUID, FossilID, Rarity, BrushID, Stats } }
 	FinishCleaning = "FinishCleaning",  -- → { Success, Reason?, RetryIn?, Item? }
 	CancelCleaning = "CancelCleaning",  -- → { Success }
+
+	-- Merge Station (MergeService), all return { Success, Message, State, Money? }
+	GetMergeState = "GetMergeState",
+	StartMerge    = "StartMerge",    -- ({ ItemUID, ItemUID, ItemUID }, "Size" | "Skin" | "Auto"), within 20 studs
+	CollectMerge  = "CollectMerge",  -- within 20 studs
 }
 
 return Remotes

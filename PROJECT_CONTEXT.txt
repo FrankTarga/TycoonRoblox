@@ -1168,6 +1168,39 @@ Workspace/
       - The cage billboard shows "[Size] [Skin] Name — $x/s".
       - The Cage Manager shows size ×, skin × and the combo.
     - Saves from before this have no variants. DataService fills Medium / Normal in Inventory, CageAssignments and MachineStates.
+18. **Merge Station (Fusão / Evolução, MergeService + MergeController + MergeConfig):**
+    - What it does: 3 dinosaurs from the inventory with the same DinosaurID, SizeTier and SkinTier become 1 dinosaur one tier higher on the chosen axis.
+      - Mode Size: Small → … → Colossal.
+      - Mode Skin: Normal → … → Prismatic.
+      - Auto: size first.
+      - Colossal + Prismatic is refused.
+    - Result: keeps the species and rarity, takes the best Quality of the three, and gets a new UID.
+    - Location: a public structure, never inside the plots. It is any Workspace instance tagged MergeMachine; with none, MergeService builds the default "Genetic Fusion Chamber".
+      - Default spot: (−44, 38) in the hub, north of the Tool Shop, front facing the plaza.
+      - The build removes the Map.Nature props under its footprint.
+      - Structure: platform with steps, 3 pedestals with glowing tubes to a glass capsule with an energy core, the "FUSÃO / EVOLUÇÃO" sign, and a HologramAnchor part.
+    - Prompts (on the Console part):
+      - MergeOpenPrompt (E) opens the window on the client.
+      - MergeCollectPrompt (F) collects, handled on the server.
+    - State: per player in PlayerData.MachineStates.MergeMachine. Idle → Processing (StartTime + ProcessingTime) → OutputReady → Idle.
+      - Processing consumes the 3 inputs at once and holds the result in PendingOutputItem.
+      - It keeps counting offline and resumes on rejoin.
+      - Time by species rarity: 15 / 25 / 40 / 60 s.
+    - Fee: 25% of one input's sell price (MergeConfig.FeeEnabled / FeeShare).
+    - Collect: XP EconomyConfig.XPPerMerge (40). The dinosaur goes to the inventory, and to the hand if it is empty (BackpackService auto-equip).
+    - Security: StartMerge and CollectMerge only work within 20 studs of a station's pivot.
+      - The 3 UIDs must be distinct strings, owned, dinosaurs and identical.
+      - Nothing is removed until every check passes, and a failed removal puts the taken items back.
+      - Collect sets Idle before adding.
+      - One request at a time per player.
+    - Remotes:
+      - RemoteFunctions GetMergeState, StartMerge(uids, mode), CollectMerge.
+      - RemoteEvent MergeStateUpdated, sent to the owner only.
+    - Client: grouped list with xN badges, a species filter and a "Só 3+" filter.
+      - 3 slots → result preview with the income before → after and the fee.
+      - Evoluir Tamanho / Skin, Auto-Selecionar, FUNDIR (3 → 1) / COLETAR.
+      - The window closes beyond 18 studs.
+      - Only that player sees, above the station: the bar and seconds, the yellow "!", and ForceField holograms of the 3 dinosaurs turning in the capsule.
 **Game Status:** The full single-player loop is playable in Studio through the UI (inventory, carrying bar, Tool Shop). Fossil selling and the rotated plots are written but not yet run. Next: run the specs and play the sell counter, save/restore test with Studio API access on, a 2-player test.
 
 ---

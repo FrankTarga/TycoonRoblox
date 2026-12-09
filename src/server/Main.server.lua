@@ -77,6 +77,7 @@ local ShopService          = require(Services.ShopService)
 local TravelService        = require(Services.TravelService)
 local QuestService         = require(Services.QuestService)
 local UnlockService        = require(Services.UnlockService)
+local MergeService         = require(Services.MergeService)
 
 DataService.init()
 InventoryService.init()
@@ -93,6 +94,7 @@ ShopService.init()
 TravelService.init()
 QuestService.init()
 UnlockService.init()
+MergeService.init()
 
 print("[Server] Services initialized.")
 

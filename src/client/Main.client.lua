@@ -124,6 +124,7 @@ local ZoneBarrierController = require(Controllers:WaitForChild("ZoneBarrierContr
 local IndexController = require(Controllers:WaitForChild("IndexController"))
 local CageManagerController = require(Controllers:WaitForChild("CageManagerController"))
 local PrismaticSkinController = require(Controllers:WaitForChild("PrismaticSkinController"))
+local MergeController = require(Controllers:WaitForChild("MergeController"))
 
 PromptUIController.init()
 PlotController.init()
@@ -145,6 +146,7 @@ ZoneBarrierController.init()
 IndexController.init()
 CageManagerController.init()
 PrismaticSkinController.init()
+MergeController.init()
 
 -- Controllers to be hooked in future phases:
 -- local UIController = require(Controllers.UIController)

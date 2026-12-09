@@ -29,6 +29,7 @@ EconomyConfig.XPPerCleaning       = 5
 EconomyConfig.XPPerExtraction     = 15
 EconomyConfig.XPPerIncubation     = 20
 EconomyConfig.XPPerDinosaurPlaced = 25
+EconomyConfig.XPPerMerge          = 40 -- collecting a dinosaur from the Merge Station
 
 ---------- Leveling ----------
 EconomyConfig.BaseXPToLevel    = 100
