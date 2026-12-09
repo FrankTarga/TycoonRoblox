@@ -208,8 +208,8 @@ local function cage(old: Model): Model
 	end
 	Kit.part(m, "GateBeam", Vector3.new(gate * 2 + 2, 1, 1.4), at(0, CAGE_H + 3, -hz), wood, Mat.Wood)
 	local sign = Kit.part(m, "CageSign", Vector3.new(8, 1.8, 0.3), at(0, CAGE_H + 1.6, -hz - 0.8), C.WoodDark, Mat.WoodPlanks)
-	local signText = string.format("DINO PEN · %d DINOSAURS", require(game:GetService("ReplicatedStorage").Configurations.EconomyConfig).DinosaursPerCage)
-	Kit.sign(sign, Enum.NormalId.Front, signText, C.Gold)
+	-- No slot count: capacity differs per player (cage slots are bought)
+	Kit.sign(sign, Enum.NormalId.Front, "DINO PEN", C.Gold)
 	-- entrance deck in front of the gate: the cage's PrimaryPart (prompts + reach check)
 	local entrance = Kit.part(m, "CageEntrance", Vector3.new(gate * 2, 0.4, 3), at(0, 0.05, -hz - 1.6), C.WoodLight, Mat.WoodPlanks)
 	-- feeders, plants and rocks inside

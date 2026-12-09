@@ -210,7 +210,7 @@ local function desert(folder)
 			Kit.rock(folder, p, rng:NextNumber(1.5, 3.5), C.Sandstone, Mat.Sandstone, rng)
 		end
 	end
-	gate(folder, c - Vector3.new(30 * s, 0, 4), Vector3.new(s, 0, 0.3), "DESERT CANYON · LV 2", C.Sandstone, Mat.Sandstone)
+	gate(folder, c - Vector3.new(30 * s, 0, 4), Vector3.new(s, 0, 0.3), "DESERT CANYON · LV 8", C.Sandstone, Mat.Sandstone)
 end
 
 -------------------------------------------------------------------------
@@ -273,7 +273,7 @@ local function volcanic(folder)
 	local crater = Kit.part(folder, "CraterGlow", Vector3.new(14, 1, 14), CFrame.new(top + Vector3.new(0, 1, 0)), C.Lava, Mat.Neon, { CanCollide = false })
 	Kit.light(crater, Color3.fromRGB(255, 110, 40), 40, 3)
 	smoke(crater, Color3.fromRGB(70, 66, 66), 8, 8)
-	gate(folder, c - Vector3.new(30 * v, 0, 4), Vector3.new(v, 0, 0.3), "VOLCANIC RIDGE · LV 10", C.Basalt, Mat.Basalt, C.Lava)
+	gate(folder, c - Vector3.new(30 * v, 0, 4), Vector3.new(v, 0, 0.3), "VOLCANIC RIDGE · LV 25", C.Basalt, Mat.Basalt, C.Lava)
 end
 
 -------------------------------------------------------------------------
@@ -331,7 +331,7 @@ local function frozen(folder)
 	for _, off in { Vector3.new(-6, 0, -22), Vector3.new(6, 0, -22) } do
 		Kit.lamp(folder, c + off, Color3.fromRGB(170, 220, 255))
 	end
-	gate(folder, c + Vector3.new(0, 0, -30), Vector3.new(0, 0, 1), "FROZEN TUNDRA · LV 5", C.Ice, Mat.Ice)
+	gate(folder, c + Vector3.new(0, 0, -30), Vector3.new(0, 0, 1), "FROZEN TUNDRA · LV 18", C.Ice, Mat.Ice)
 end
 
 -------------------------------------------------------------------------
@@ -486,9 +486,9 @@ end
 -- of a floating BillboardGui that covered the screen.
 local SIGN_TEXT = {
 	BEGINNER_SITE = { "BEGINNER SITE", "LV 1" },
-	DESERT_CANYON = { "DESERT CANYON", "LV 2" },
-	FROZEN_TUNDRA = { "FROZEN TUNDRA", "LV 5" },
-	VOLCANIC_RIDGE = { "VOLCANIC RIDGE", "LV 10" },
+	DESERT_CANYON = { "DESERT CANYON", "LV 8" },
+	FROZEN_TUNDRA = { "FROZEN TUNDRA", "LV 18" },
+	VOLCANIC_RIDGE = { "VOLCANIC RIDGE", "LV 25" },
 }
 
 function Zones.paintSigns()

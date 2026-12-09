@@ -1258,6 +1258,18 @@ function CageService.init()
 
 	-- Rebuild cage visuals from saved data when a player's data finishes loading.
 	DataService.onPlayerDataLoaded(function(userId: number, data: Types.PlayerData)
+		-- The cage used to start with more free slots: a profile with dinosaurs in slots
+		-- beyond today's capacity gets those slots as bought ones, so none is lost.
+		local highest = 0
+		for cageId, cage in data.CageAssignments do
+			if cage.DinosaurID or cage.DinosaurItem then
+				highest = math.max(highest, slotIndex(cageId))
+			end
+		end
+		if data.PlotData and highest > CageService.getCapacity(userId) then
+			data.PlotData.ExtraCageSlots = math.min(EconomyConfig.MaxExtraCageSlots, highest - EconomyConfig.DinosaursPerCage)
+		end
+
 		for cageId, cage in data.CageAssignments do
 			if cage.DinosaurID then
 				local dino: Types.ItemData = cage.DinosaurItem or {

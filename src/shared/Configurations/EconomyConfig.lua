@@ -18,10 +18,10 @@ EconomyConfig.IncomeTickInterval   = 15    -- Income values are "per 15 s" (a Me
 -- second), so the money board climbs every second. Earnings per minute are unchanged.
 EconomyConfig.IncomeStepSeconds    = 1
 EconomyConfig.MaxAccumulatedIncome = 10000 -- Max income a cage can accumulate before collection
--- Every dinosaur's income is multiplied by this (2× buff). Income per tick =
+-- Every dinosaur's income is multiplied by this (was 2; back to 1 to slow progression). Income per tick =
 -- BaseIncome × this × size × skin (ItemUtils.getDinosaurIncomePerTick).
 -- Sell prices and the Index discovery reward still use the plain BaseIncome.
-EconomyConfig.GlobalIncomeMultiplier = 2
+EconomyConfig.GlobalIncomeMultiplier = 1
 
 ---------- Friends ----------
 -- Each Roblox friend in the same server: +10% on collected cage income, up to 5 (+50%).
@@ -45,12 +45,15 @@ EconomyConfig.XPPerExcavation     = 10
 EconomyConfig.XPPerCleaning       = 5
 EconomyConfig.XPPerExtraction     = 15
 EconomyConfig.XPPerIncubation     = 20
-EconomyConfig.XPPerDinosaurPlaced = 25
-EconomyConfig.XPPerMerge          = 40 -- collecting a dinosaur from the Merge Station
+EconomyConfig.XPPerDinosaurPlaced = 10 -- repeatable (swap dinosaurs in and out), so kept low
+EconomyConfig.XPPerMerge          = 20 -- collecting a dinosaur from the Merge Station
 
 ---------- Leveling ----------
-EconomyConfig.BaseXPToLevel    = 100
-EconomyConfig.XPScalingFactor  = 1.5   -- XP required = Base × Factor^(Level−1)
+-- Total XP to reach a level = BaseXPToLevel × (Level−1)^XPCurveExponent:
+-- level 2 = 150, 5 = 2 400, 8 = 7 350 (Desert, ≈45 min), 18 = 43 350 (Tundra, ≈3.5 h),
+-- 25 = 86 400 (Volcanic, ≈6.5 h of play).
+EconomyConfig.BaseXPToLevel    = 150
+EconomyConfig.XPCurveExponent  = 2
 EconomyConfig.MaxLevel         = 100
 EconomyConfig.LevelUpRewardPerLevel = 50 -- Reaching level N pays N × this ($100 at level 2)
 
@@ -60,13 +63,15 @@ EconomyConfig.PlotExpansionScaling    = 2.0
 EconomyConfig.CageBaseCost            = 200 -- legacy: plots now have one big cage
 -- Each plot has a single cage that holds this many dinosaurs at once.
 -- Its slots are the CageAssignments keys "CAGE_1" … "CAGE_<n>".
-EconomyConfig.DinosaursPerCage        = 10
+-- Starts small: growing the cage is a mid-term goal (was 10 slots free).
+EconomyConfig.DinosaursPerCage        = 4
 -- Cage Manager: extra slots bought for the same cage ("+1 JAULA").
--- Capacity = DinosaursPerCage + PlotData.ExtraCageSlots (at most MaxExtraCageSlots).
--- Price of the next slot = CageSlotBaseCost × CageSlotCostGrowth ^ (slots already bought).
-EconomyConfig.MaxExtraCageSlots  = 10
+-- Capacity = DinosaursPerCage + PlotData.ExtraCageSlots (at most MaxExtraCageSlots), max 20.
+-- Price of the next slot = CageSlotBaseCost × CageSlotCostGrowth ^ (slots already bought):
+-- $1 000, $1 300, $1 690 … the 16th ≈ $51 000.
+EconomyConfig.MaxExtraCageSlots  = 16
 EconomyConfig.CageSlotBaseCost   = 1000
-EconomyConfig.CageSlotCostGrowth = 1.5
+EconomyConfig.CageSlotCostGrowth = 1.3
 
 ---------- Dinosaur selling (Cage Manager) ----------
 -- Sell price = BaseIncome × rarity ValueMultiplier × this ($200 for a common T-Rex).
@@ -86,7 +91,7 @@ EconomyConfig.FossilSellMultiplier = 2
 function EconomyConfig.getXPForLevel(level: number): number
 	if level <= 1 then return 0 end
 	return math.floor(
-		EconomyConfig.BaseXPToLevel * (EconomyConfig.XPScalingFactor ^ (level - 1))
+		EconomyConfig.BaseXPToLevel * ((level - 1) ^ EconomyConfig.XPCurveExponent)
 	)
 end
 

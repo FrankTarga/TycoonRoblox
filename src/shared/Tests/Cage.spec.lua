@@ -8,7 +8,7 @@
 	  2. Fossils, DNA, and carried-nothing are rejected.
 	  3. Placing a dinosaur consumes it from carrying state and inventory.
 	  4. Cage assignment records the placed dinosaur (DinosaurID, ItemUID, LastCollectionTime).
-	  5. Placing a dinosaur awards EconomyConfig.XPPerDinosaurPlaced (25 XP).
+	  5. Placing a dinosaur awards EconomyConfig.XPPerDinosaurPlaced (10 XP).
 	  6. Placing into an already occupied cage is rejected.
 	  7. Empty cages do not generate income.
 	  8. Occupied cages accumulate passive income over time based on BaseIncome.

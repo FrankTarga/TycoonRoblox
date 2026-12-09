@@ -246,7 +246,9 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 		return
 	end
 
-	if playerData.Level < zoneInfo.RequiredLevel then
+	-- Only the Beginner site is open without buying it, so the level matters there; a
+	-- zone the player already unlocked stays open even if its RequiredLevel was raised.
+	if zoneInfo.UnlockCost == 0 and playerData.Level < zoneInfo.RequiredLevel then
 		if excavationResultRemote then
 			excavationResultRemote:FireClient(player, {
 				Success = false,

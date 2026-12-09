@@ -43,8 +43,11 @@ ZoneConfig.Zones = {
 	DESERT_CANYON = {
 		ZoneID = "DESERT_CANYON",
 		Name = "Desert Canyon",
-		RequiredLevel = 2,
-		UnlockCost = 300,
+		-- Levels/prices spread out so players enjoy each area (≈45 min, 3.5 h and 6.5 h of
+		-- play with the XP curve in EconomyConfig); each price ≈ 10 min of the income a
+		-- player is expected to have at that level.
+		RequiredLevel = 8,
+		UnlockCost = 4000,
 		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "ANKYLOSAURUS_CLUB", "PROTOCERATOPS_FRILL", "OVIRAPTOR_BEAK", "CARNOTAURUS_HORN" },
 		FossilWeights = { RAPTOR_CLAW = 33, PROTOCERATOPS_FRILL = 22, ANKYLOSAURUS_CLUB = 17, OVIRAPTOR_BEAK = 12, TREX_TOOTH = 10, CARNOTAURUS_HORN = 6 },
 		RarityMultipliers = {
@@ -62,8 +65,8 @@ ZoneConfig.Zones = {
 	FROZEN_TUNDRA = {
 		ZoneID = "FROZEN_TUNDRA",
 		Name = "Frozen Tundra",
-		RequiredLevel = 5,
-		UnlockCost = 1500,
+		RequiredLevel = 18,
+		UnlockCost = 15000,
 		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "TRICERATOPS_HORN", "ANKYLOSAURUS_CLUB", "PTERANODON_CREST", "PACHYRHINOSAURUS_BOSS", "TROODON_SKULL", "NANUQSAURUS_FANG" },
 		FossilWeights = { TRICERATOPS_HORN = 34, PACHYRHINOSAURUS_BOSS = 20, PTERANODON_CREST = 15, TROODON_SKULL = 11, ANKYLOSAURUS_CLUB = 7, RAPTOR_CLAW = 6, TREX_TOOTH = 3, NANUQSAURUS_FANG = 4 },
 		RarityMultipliers = {
@@ -81,8 +84,8 @@ ZoneConfig.Zones = {
 	VOLCANIC_RIDGE = {
 		ZoneID = "VOLCANIC_RIDGE",
 		Name = "Volcanic Ridge",
-		RequiredLevel = 10,
-		UnlockCost = 5000,
+		RequiredLevel = 25,
+		UnlockCost = 35000,
 		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "TRICERATOPS_HORN", "SPINOSAURUS_SPINE", "PTERANODON_CREST", "BRACHIOSAURUS_VERTEBRA", "MOSASAURUS_JAW" },
 		FossilWeights = { SPINOSAURUS_SPINE = 52, TRICERATOPS_HORN = 15, PTERANODON_CREST = 10, RAPTOR_CLAW = 8, TREX_TOOTH = 5, BRACHIOSAURUS_VERTEBRA = 7, MOSASAURUS_JAW = 3 },
 		RarityMultipliers = {

@@ -111,8 +111,8 @@ return function(ProgressionService: any)
 		beforeEach(function()
 			DataService.removePlayerData(userId)
 			local data = DataService.initPlayerData({ UserId = userId, Name = "ProgPlayer2" } :: any)
-			data.Money = 1000
-			data.Level = 3
+			data.Money = 5000
+			data.Level = 8 -- DESERT_CANYON: level 8, $4000
 		end)
 
 		it("should reject unlocking unknown zone", function()
@@ -129,7 +129,7 @@ return function(ProgressionService: any)
 
 		it("should reject unlocking zone if player lacks funds", function()
 			local data = DataService.getPlayerData(userId)
-			if data then data.Money = 50 end -- DESERT_CANYON costs 300
+			if data then data.Money = 50 end -- DESERT_CANYON costs 4000
 			local success, reason = ProgressionService.unlockZone(userId, "DESERT_CANYON")
 			expect(success).toBe(false)
 			expect(reason).toBe("Insufficient funds")
@@ -137,13 +137,13 @@ return function(ProgressionService: any)
 
 		it("should unlock zone, deduct money, and add to UnlockedZones", function()
 			local data = DataService.getPlayerData(userId)
-			local startMoney = if data then data.Money else 1000
+			local startMoney = if data then data.Money else 5000
 
 			local success, _ = ProgressionService.unlockZone(userId, "DESERT_CANYON")
 			expect(success).toBe(true)
 
 			if data then
-				expect(data.Money).toBe(startMoney - 300)
+				expect(data.Money).toBe(startMoney - 4000)
 				expect(table.find(data.UnlockedZones, "DESERT_CANYON")).toNotBeNil()
 			end
 		end)
