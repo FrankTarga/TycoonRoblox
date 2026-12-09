@@ -83,6 +83,7 @@ local FriendService        = require(Services.FriendService)
 local RewardService        = require(Services.RewardService)
 local LeaderboardService   = require(Services.LeaderboardService)
 local EventService         = require(Services.EventService)
+local VisitService         = require(Services.VisitService)
 
 DataService.init()
 InventoryService.init()
@@ -105,6 +106,7 @@ FriendService.init()
 RewardService.init()
 LeaderboardService.init()
 EventService.init()
+VisitService.init()
 
 print("[Server] Services initialized.")
 

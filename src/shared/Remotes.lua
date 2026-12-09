@@ -89,6 +89,9 @@ Remotes.Functions = {
 	GetDaily   = "GetDaily",    -- → { CanClaim, Day, Streak, NextIn, Rewards }
 	ClaimDaily = "ClaimDaily",  -- → { Success, Message, Money, Daily }
 	RedeemCode = "RedeemCode",  -- (code) → { Success, Message, Money, Daily }
+
+	-- Visiting parks (VisitService)
+	VisitPlot = "VisitPlot",    -- (targetUserId?) → { Success, Message }
 }
 
 return Remotes
