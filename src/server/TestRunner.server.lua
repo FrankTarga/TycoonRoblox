@@ -47,6 +47,8 @@ local function runAllSuites()
 	local travelSpec        = require(TestsFolder:WaitForChild("Travel.spec"))
 	local indexSpec         = require(TestsFolder:WaitForChild("Index.spec"))
 	local cageManagerSpec   = require(TestsFolder:WaitForChild("CageManager.spec"))
+	local moundsSpec        = require(TestsFolder:WaitForChild("Mounds.spec"))
+	local DiggingService    = require(ServerScriptService.Services.DiggingService)
 
 	TestFramework.clear()
 
@@ -65,6 +67,7 @@ local function runAllSuites()
 	travelSpec(TravelService) -- teleport pads
 	indexSpec(CarryingService, CageService) -- Dinosaur Index
 	cageManagerSpec(CarryingService, CageService) -- Cage Manager panel
+	moundsSpec(DiggingService) -- dirt mounds in the dig zones
 
 	local results = TestFramework.runAll()
 

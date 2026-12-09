@@ -3,7 +3,8 @@
 	MapBuild.Zones — moves the 4 excavation spots to the new layout and dresses each zone.
 
 	The spots stay direct children of Workspace.DigZones with their ZoneID, tag, DigPit and
-	prompt; they are only moved (PivotTo). All dressing goes to Workspace.Map.Zones, never
+	prompt; they are only moved (PivotTo). Zones.buildMounds() adds 5–8 DirtMound_* models
+	inside each spot (extra dig spots, same prompt as the DigPit). All dressing goes to Workspace.Map.Zones, never
 	into DigZones (every DigZones child is treated as a dig spot). TravelService places the
 	PlotPortal and the arrival point relative to BeginnerExcavationSpot, so they follow it.
 	Edit-time only; see Kit.lua for how to run it.
@@ -332,6 +333,215 @@ local function frozen(folder)
 	gate(folder, c + Vector3.new(0, 0, -30), Vector3.new(0, 0, 1), "FROZEN TUNDRA · LV 5", C.Ice, Mat.Ice)
 end
 
+-------------------------------------------------------------------------
+-- Dirt mounds: extra dig spots scattered around each zone's DigPit
+-------------------------------------------------------------------------
+-- Each mound is a Model "DirtMound_<n>" inside the spot model (a DigZones child), so
+-- DiggingService.getZoneIdOf finds the spot's ZoneID and the shared dig rules apply.
+-- Its "Mound" part (the PrimaryPart) holds a clone of the DigPit's ExcavatePrompt.
+
+local MOUND_STYLES = {
+	BEGINNER_SITE = {
+		Colors = { Color3.fromHex("5C4028"), Color3.fromHex("6E4E32") },
+		Materials = { Mat.Ground, Mat.Mud },
+		Pebble = Color3.fromRGB(128, 118, 104), PebbleMaterial = Mat.Pebble,
+		Dust = Color3.fromRGB(150, 112, 78),
+	},
+	DESERT_CANYON = {
+		Colors = { Color3.fromHex("C87D4B"), Color3.fromHex("B5693A") },
+		Materials = { Mat.Sand, Mat.Sandstone },
+		Pebble = Color3.fromRGB(160, 92, 54), PebbleMaterial = Mat.Sandstone,
+		Dust = Color3.fromRGB(226, 160, 106),
+	},
+	FROZEN_TUNDRA = {
+		Colors = { Color3.fromHex("DCEBF7"), Color3.fromHex("9BB4C9") },
+		Materials = { Mat.Snow, Mat.Glacier },
+		Pebble = Color3.fromRGB(120, 136, 150), PebbleMaterial = Mat.Slate,
+		Dust = Color3.fromRGB(232, 242, 255),
+	},
+	VOLCANIC_RIDGE = {
+		Colors = { Color3.fromHex("363338"), Color3.fromHex("4A4348") },
+		Materials = { Mat.Basalt, Mat.Slate },
+		Pebble = Color3.fromRGB(70, 64, 68), PebbleMaterial = Mat.Basalt,
+		Dust = Color3.fromRGB(96, 90, 92),
+		Embers = Color3.fromRGB(255, 132, 52), -- a few warm pebbles
+	},
+}
+
+-- Ring around each spot's centre where mounds may go, and how many to place.
+local MOUND_LAYOUT = {
+	-- Avoid: offsets from the spot kept clear of things built at runtime, which the
+	-- overlap test cannot see: TravelService's "My Plot" pad (−14, 0) and the arrival point (0, −7).
+	BeginnerExcavationSpot = { MinR = 8, MaxR = 21, Count = 7, Seed = 101,
+		Avoid = { { Vector2.new(-14, 0), 7.5 }, { Vector2.new(0, -7), 4.5 } } },
+	DesertCanyonSpot = { MinR = 9, MaxR = 25, Count = 7, Seed = 202 },
+	VolcanicRidgeSpot = { MinR = 9, MaxR = 25, Count = 7, Seed = 404 },
+	FrozenTundraSpot = { MinR = 9, MaxR = 26, Count = 7, Seed = 303 },
+}
+local MOUND_SPACING = 7.5 -- between two mounds
+local MOUND_CLEARANCE = Vector3.new(7, 6, 7) -- box that must be free of props
+
+local function moundPrompt(spot: Instance): ProximityPrompt
+	local pit = spot:FindFirstChild("DigPit")
+	local template = pit and pit:FindFirstChild("ExcavatePrompt")
+	if template and template:IsA("ProximityPrompt") then
+		return template:Clone() -- same key, text, hold time and distance as the pit
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ExcavatePrompt"
+	prompt.ActionText = "Excavate Fossil"
+	prompt.ObjectText = "Fossil Dig Spot"
+	prompt.HoldDuration = 1
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	return prompt
+end
+
+local function dust(part: BasePart, color: Color3)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Dust"
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Color = ColorSequence.new(color)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1.6) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(2, 3)
+	e.Rate = 1.2
+	e.Speed = NumberRange.new(0.3, 0.8)
+	e.SpreadAngle = Vector2.new(35, 35)
+	e.RotSpeed = NumberRange.new(-15, 15)
+	e.LightInfluence = 1
+	e.Parent = part
+	-- a faint glint: "something is buried here"
+	local g = Instance.new("ParticleEmitter")
+	g.Name = "Glint"
+	g.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	g.Color = ColorSequence.new(Color3.fromRGB(255, 240, 200))
+	g.Size = NumberSequence.new(0.25)
+	g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	g.Lifetime = NumberRange.new(0.8, 1.2)
+	g.Rate = 0.6
+	g.Speed = NumberRange.new(0.5, 1)
+	g.LightEmission = 0.6
+	g.Parent = part
+end
+
+--- Squashed sphere: a Part with a Sphere SpecialMesh fills its (non-uniform) size.
+local function lump(parent, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): BasePart
+	local p = Kit.part(parent, name, size, cf, color, material, { CanCollide = false, CanTouch = false })
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
+--- One mound standing on the ground at `pos` (y = ground height).
+local function dirtMound(spot: Instance, index: number, pos: Vector3, style, rng: Random): Model
+	local m = Instance.new("Model")
+	m.Name = "DirtMound_" .. index
+	m:SetAttribute("DigMound", true)
+	local yaw = CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+	local base = CFrame.new(pos) * yaw
+	local w, h, d = rng:NextNumber(4.2, 5.2), rng:NextNumber(1.4, 1.8), rng:NextNumber(3.6, 4.6)
+
+	local mound = lump(m, "Mound", Vector3.new(w, h, d), base * CFrame.new(0, h * 0.28, 0), style.Colors[1], style.Materials[1])
+	lump(m, "Lump", Vector3.new(w * 0.62, h * 0.95, d * 0.58), base * CFrame.new(w * 0.2, h * 0.36, -d * 0.12), style.Colors[2], style.Materials[2])
+	lump(m, "Lump", Vector3.new(w * 0.5, h * 0.7, d * 0.5), base * CFrame.new(-w * 0.24, h * 0.2, d * 0.18), style.Colors[1]:Lerp(style.Colors[2], 0.5), style.Materials[1])
+
+	-- pebbles around the rim
+	for i = 1, rng:NextInteger(4, 6) do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local s = rng:NextNumber(0.35, 0.75)
+		local ember = style.Embers and i <= 2
+		Kit.part(m, if ember then "Ember" else "Pebble", Vector3.new(s, s * 0.7, s * rng:NextNumber(0.8, 1.2)),
+			base * CFrame.new(math.cos(a) * w * 0.5, s * 0.25, math.sin(a) * d * 0.5) * CFrame.Angles(rng:NextNumber(-0.5, 0.5), a, rng:NextNumber(-0.5, 0.5)),
+			if ember then style.Embers else style.Pebble, if ember then Mat.Neon else style.PebbleMaterial,
+			{ CanCollide = false, CanTouch = false, CanQuery = false })
+	end
+	-- bone shards poking out of the dirt
+	for i = 1, rng:NextInteger(2, 3) do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local len = rng:NextNumber(1.1, 1.6)
+		local at = base * CFrame.new(math.cos(a) * w * 0.28, h * 0.55, math.sin(a) * d * 0.28)
+		Kit.part(m, "BoneShard", Vector3.new(0.28, 0.28, len),
+			at * CFrame.Angles(0, -a + math.pi / 2, 0) * CFrame.Angles(math.rad(rng:NextNumber(25, 45)), 0, 0),
+			C.Bone, Mat.SmoothPlastic, { CanCollide = false, CanTouch = false, CanQuery = false })
+	end
+
+	dust(mound, style.Dust)
+	moundPrompt(spot).Parent = mound
+	m.PrimaryPart = mound
+	m.Parent = spot
+	return m
+end
+
+local function groundAt(x: number, z: number): RaycastResult?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	return workspace:Raycast(Vector3.new(x, 60, z), Vector3.new(0, -120, 0), params)
+end
+
+--- (Re)builds the DirtMound_* models of every spot in Workspace.DigZones.
+function Zones.buildMounds()
+	local digZones = workspace:FindFirstChild("DigZones")
+	assert(digZones, "Workspace.DigZones is missing")
+	for name, layout in MOUND_LAYOUT do
+		local spot = digZones:FindFirstChild(name)
+		local style = spot and MOUND_STYLES[spot:GetAttribute("ZoneID")]
+		if not (spot and style) then
+			warn("[MapBuild] No spot/style for mounds in " .. name)
+			continue
+		end
+		for _, old in spot:GetChildren() do
+			if old.Name:match("^DirtMound_") then old:Destroy() end
+		end
+
+		local center = spot:GetPivot().Position
+		local rng = Random.new(layout.Seed)
+		local overlap = OverlapParams.new()
+		overlap.FilterType = Enum.RaycastFilterType.Exclude
+		overlap.FilterDescendantsInstances = { workspace.Terrain }
+		local placed: { Vector3 } = {}
+		for _ = 1, 400 do
+			if #placed >= layout.Count then break end
+			local a = rng:NextNumber(0, math.pi * 2)
+			local r = rng:NextNumber(layout.MinR, layout.MaxR)
+			local x, z = center.X + math.cos(a) * r, center.Z + math.sin(a) * r
+			local ok = true
+			for _, p in placed do
+				if (Vector2.new(p.X, p.Z) - Vector2.new(x, z)).Magnitude < MOUND_SPACING then ok = false break end
+			end
+			for _, avoid in layout.Avoid or {} do
+				local p = Vector2.new(center.X, center.Z) + avoid[1]
+				if (p - Vector2.new(x, z)).Magnitude < avoid[2] then ok = false end
+			end
+			if ok then
+				for _, path in Kit.Paths do
+					if Kit.distToSegment(Vector2.new(x, z), path.a, path.b) < path.w / 2 + 3 then ok = false break end
+				end
+			end
+			local hit = ok and groundAt(x, z)
+			if not hit or math.abs(hit.Position.Y - center.Y) > 1.6
+				or hit.Material == Mat.Water or hit.Material == Mat.CrackedLava then
+				ok = false
+			end
+			if ok then
+				local box = CFrame.new(x, hit.Position.Y + MOUND_CLEARANCE.Y / 2 + 0.2, z)
+				if #workspace:GetPartBoundsInBox(box, MOUND_CLEARANCE, overlap) > 0 then ok = false end
+			end
+			if ok then
+				local pos = Vector3.new(x, hit.Position.Y, z)
+				table.insert(placed, pos)
+				dirtMound(spot, #placed, pos, style, rng)
+			end
+		end
+		if #placed < 5 then
+			warn(string.format("[MapBuild] Only %d mounds fit in %s", #placed, name))
+		end
+	end
+	print("[MapBuild] Dirt mounds built.")
+end
+
 function Zones.build()
 	-- 1. Move the spots (only their position changes)
 	local digZones = workspace:FindFirstChild("DigZones")
@@ -356,6 +566,9 @@ function Zones.build()
 	volcanic(Kit.fresh(zones, "VolcanicRidge"))
 	task.wait()
 	frozen(Kit.fresh(zones, "FrozenTundra"))
+	task.wait()
+	-- 3. Dirt mounds last, so they avoid the dressing placed above
+	Zones.buildMounds()
 	print("[MapBuild] Zones built.")
 end
 

@@ -350,7 +350,29 @@ end
 local function buildBarrier(folder: Instance, spot: Instance, zone: ZoneConfig.ZoneInfo, campCenter: Vector3)
 	local center: CFrame, size: Vector3
 	if spot:IsA("Model") then
-		center, size = spot:GetBoundingBox()
+		-- Size the ring from the dig pit area only: the DirtMound_* models scattered
+		-- around the zone would blow it up to the whole zone. (Mound prompts in a locked
+		-- zone are disabled on the client, and the server refuses those digs anyway.)
+		local minV, maxV = Vector3.one * math.huge, -Vector3.one * math.huge
+		for _, child in spot:GetChildren() do
+			if child:GetAttribute("DigMound") then continue end
+			local parts = if child:IsA("BasePart") then { child } else child:GetDescendants()
+			for _, p in parts do
+				if p:IsA("BasePart") then
+					local half = p.Size / 2
+					for _, corner in { Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1),
+						Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1) } do
+						local w = p.CFrame:PointToWorldSpace(half * corner)
+						minV, maxV = minV:Min(w), maxV:Max(w)
+					end
+				end
+			end
+		end
+		if minV.X == math.huge then
+			center, size = spot:GetBoundingBox()
+		else
+			center, size = CFrame.new((minV + maxV) / 2), maxV - minV
+		end
 	else
 		center, size = (spot :: BasePart).CFrame, (spot :: BasePart).Size
 	end

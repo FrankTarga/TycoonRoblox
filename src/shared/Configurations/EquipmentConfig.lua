@@ -23,6 +23,12 @@ export type EquipmentInfo = {
 	Description: string,
 }
 
+-- Digging pose: the generated R15 dig animation (one full cycle is ~9 s, so it plays
+-- sped up) and the shovel models in ReplicatedStorage.Assets.Shovels.<EquipmentID>
+-- (one MeshPart "Handle", attribute GripY = where the right hand holds the shaft).
+EquipmentConfig.DigAnimationId = "rbxassetid://136213642967452"
+EquipmentConfig.DigAnimationSpeed = 2.2
+
 EquipmentConfig.Equipment = {
 	---------- Shovels ----------
 	BASIC_SHOVEL = {

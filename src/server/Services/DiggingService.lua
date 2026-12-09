@@ -152,7 +152,11 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 	if not player or not spot then return end
 
 	-- 1. Validate spot existence and location
-	if typeof(spot) ~= "Instance" or not spot:IsDescendantOf(workspace) then
+	-- Only a real dig spot: something in Workspace.DigZones that holds the dig prompt
+	-- (a spot's DigPit or one of its DirtMound_* mounds), never any other part.
+	local digZones = workspace:FindFirstChild("DigZones")
+	if typeof(spot) ~= "Instance" or not digZones or not spot:IsDescendantOf(digZones)
+		or not spot:FindFirstChild("ExcavatePrompt") then
 		if excavationResultRemote then
 			excavationResultRemote:FireClient(player, {
 				Success = false,
@@ -445,6 +449,79 @@ function DiggingService.setupDefaultSpots()
 end
 
 -------------------------------------------------------------------------
+-- SHOVEL IN HAND (cosmetic: the equipped shovel's model is welded to the
+-- right hand while the player holds a dig prompt; the client plays the
+-- dig animation). Driven by the server's own prompt events, so there is no
+-- remote to abuse.
+-------------------------------------------------------------------------
+
+local SHOVEL_NAME = "DigShovel"
+local shovelTokens: { [Player]: number } = {}
+
+local function removeShovel(player: Player)
+	local character = player.Character
+	local old = character and character:FindFirstChild(SHOVEL_NAME)
+	if old then old:Destroy() end
+end
+
+local function giveShovel(player: Player)
+	local character = player.Character
+	local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")) :: BasePart?
+	if not hand then return end
+	local data = DataService and DataService.getPlayerData(player.UserId)
+	local shovelId = data and data.Equipment.ActiveShovel or "BASIC_SHOVEL"
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local shovels = assets and assets:FindFirstChild("Shovels")
+	local template = shovels and (shovels:FindFirstChild(shovelId) or shovels:FindFirstChild("BASIC_SHOVEL"))
+	if not template then return end
+
+	local current = character:FindFirstChild(SHOVEL_NAME)
+	if current and current:GetAttribute("ShovelID") == template.Name then return end
+	if current then current:Destroy() end
+
+	local model = template:Clone()
+	model.Name = SHOVEL_NAME
+	model:SetAttribute("ShovelID", template.Name)
+	local handle = model:FindFirstChild("Handle") :: BasePart?
+	if not handle then model:Destroy() return end
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = false
+			p.CanCollide = false
+			p.CanTouch = false
+			p.CanQuery = false
+			p.Massless = true
+		end
+	end
+	-- Held like a Tool: the grip attachment's frame, then up the shaft to the hand.
+	local grip = hand:FindFirstChild("RightGripAttachment") :: Attachment?
+	local weld = Instance.new("Weld")
+	weld.Part0 = hand
+	weld.Part1 = handle
+	weld.C0 = if grip then grip.CFrame else CFrame.new(0, -hand.Size.Y / 2, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+	weld.C1 = CFrame.new(0, tonumber(template:GetAttribute("GripY")) or 0, 0)
+	weld.Parent = handle
+	model.Parent = character
+end
+
+local function onHoldBegan(prompt: ProximityPrompt, player: Player)
+	if prompt.Name ~= "ExcavatePrompt" then return end
+	shovelTokens[player] = (shovelTokens[player] or 0) + 1
+	giveShovel(player)
+end
+
+--- Put the shovel away a moment after the dig (the client keeps digging ~1.6 s).
+local function putAway(player: Player, after: number)
+	local token = (shovelTokens[player] or 0) + 1
+	shovelTokens[player] = token
+	task.delay(after, function()
+		if shovelTokens[player] == token then
+			removeShovel(player)
+		end
+	end)
+end
+
+-------------------------------------------------------------------------
 -- SERVICE INITIALIZATION
 -------------------------------------------------------------------------
 
@@ -472,9 +549,20 @@ function DiggingService.init()
 	-- Auto-provision spots
 	DiggingService.setupDefaultSpots()
 
+	-- Shovel in hand while digging
+	local ProximityPromptService = game:GetService("ProximityPromptService")
+	ProximityPromptService.PromptButtonHoldBegan:Connect(onHoldBegan)
+	ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt, player)
+		if prompt.Name == "ExcavatePrompt" then putAway(player, 1.8) end
+	end)
+	ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+		if prompt.Name == "ExcavatePrompt" then putAway(player, 1.8) end
+	end)
+
 	-- Clean up cooldowns when players leave
 	Players.PlayerRemoving:Connect(function(player)
 		lastExcavationTimes[player.UserId] = nil
+		shovelTokens[player] = nil
 	end)
 
 	print("[DiggingService] Initialized.")
