@@ -32,7 +32,7 @@ local function nextStep(item: Types.ItemData): string
 	elseif item.ItemType == "DNA" then
 		return "Next: put it in your Incubator"
 	elseif item.ItemType == "Dinosaur" then
-		return "Next: place it in one of your cages"
+		return "Next: place it in your cage"
 	end
 	return ""
 end
