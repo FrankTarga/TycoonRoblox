@@ -68,6 +68,46 @@ return function(CarryingService: any, CageService: any)
 		end)
 	end)
 
+	describe("Dinosaur Index - Zones", function()
+		local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
+		local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
+
+		it("should list every species under some zone (the total the Index counts)", function()
+			for id in DinosaurConfig.Dinosaurs do
+				local found = false
+				for _, zone in ZoneConfig.Zones do
+					for _, fossilId in zone.AvailableFossils do
+						local f = FossilConfig.getFossil(fossilId)
+						if f and f.DinosaurID == id then found = true end
+					end
+				end
+				expect(found).toBe(true)
+			end
+		end)
+
+		it("should show 5 species under the Beginner Excavation Site", function()
+			local seen = {}
+			local count = 0
+			for _, fossilId in (ZoneConfig.getZone("BEGINNER_SITE") :: any).AvailableFossils do
+				local f = FossilConfig.getFossil(fossilId)
+				if f and not seen[f.DinosaurID] then
+					seen[f.DinosaurID] = true
+					count += 1
+				end
+			end
+			expect(count).toBe(5)
+			for _, id in { "TREX", "STEGOSAURUS", "PARASAUROLOPHUS", "DILOPHOSAURUS", "PACHYCEPHALOSAURUS" } do
+				expect(seen[id]).toBe(true)
+			end
+		end)
+
+		it("should pay a discovery reward for each new species", function()
+			for _, id in { "STEGOSAURUS", "PARASAUROLOPHUS", "DILOPHOSAURUS", "PACHYCEPHALOSAURUS" } do
+				expect(DinosaurConfig.getDiscoveryReward(id)).toBeGreaterThan(0)
+			end
+		end)
+	end)
+
 	describe("Dinosaur Index - Persistence", function()
 		it("should give old profiles an empty DiscoveredDinosaurs", function()
 			local migrated = DataService.validateAndMigrate({ Money = 50 }) :: any

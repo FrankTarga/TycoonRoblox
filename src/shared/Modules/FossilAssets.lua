@@ -164,6 +164,67 @@ BUILDERS.SPINOSAURUS_SPINE = function(model)
 	end
 end
 
+-- Stegosaurus plate: a tall pentagonal plate (stacked tapering slabs) on a root,
+-- with grooves where the blood vessels ran.
+BUILDERS.STEGOSAURUS_PLATE = function(model)
+	local base = CFrame.new(0, -1.3, 0)
+	newPart(model, "Root", Vector3.new(1.1, 0.3, 0.34), base, ROOT)
+	local widths = { 1.25, 1.45, 1.4, 1.2, 0.9, 0.55, 0.25 }
+	for i, w in widths do
+		newPart(model, "Plate", Vector3.new(w, 0.4, 0.16), base * CFrame.new(0, 0.1 + (i - 0.5) * 0.38, 0), if i % 2 == 0 then IVORY else IVORY_DARK:Lerp(IVORY, 0.6))
+	end
+	newPart(model, "Tip", Vector3.new(0.14, 0.14, 0.14), base * CFrame.new(0, 2.82, 0), IVORY, nil, Enum.PartType.Ball)
+	-- vessel grooves fanning up from the root, on both faces
+	for i = -2, 2 do
+		for _, z in { -0.09, 0.09 } do
+			newPart(model, "Groove", Vector3.new(0.05, 1.5 - math.abs(i) * 0.25, 0.03),
+				base * CFrame.new(i * 0.2, 0.95, z) * CFrame.Angles(0, 0, math.rad(-i * 10)), GROOVE)
+		end
+	end
+end
+
+-- Parasaurolophus crest: a long hollow tube sweeping back from a skull piece.
+BUILDERS.PARASAUROLOPHUS_CREST = function(model)
+	local base = CFrame.new(0.5, -1.2, 0)
+	newPart(model, "Skull", Vector3.new(0.8, 0.55, 0.6), base, ROOT)
+	newPart(model, "Orbit", Vector3.new(0.24, 0.24, 0.64), base * CFrame.new(-0.12, 0.05, 0), GROOVE)
+	local tip = chain(model, "Crest", base * CFrame.new(0, 0.28, 0), 8, 0.36, 0.2, 0.15, math.rad(10), IVORY)
+	newPart(model, "Tip", Vector3.new(0.32, 0.32, 0.32), tip, IVORY_DARK, nil, Enum.PartType.Ball)
+	-- the hollow tube's opening at the end
+	newPart(model, "Opening", Vector3.new(0.18, 0.18, 0.18), tip * CFrame.new(0, 0.1, 0), ROOT, nil, Enum.PartType.Ball)
+end
+
+-- Dilophosaurus double crest: a snout bone with two thin parallel arched crests.
+BUILDERS.DILOPHOSAURUS_CREST = function(model)
+	local base = CFrame.new(0, -0.9, 0)
+	newPart(model, "Snout", Vector3.new(2.2, 0.5, 0.6), base, ROOT)
+	newPart(model, "Nostril", Vector3.new(0.3, 0.22, 0.64), base * CFrame.new(0.8, 0.02, 0), GROOVE)
+	for _, z in { -0.18, 0.18 } do
+		-- each crest: an arch of flat segments rising from the snout
+		for i = 1, 7 do
+			local t = (i - 1) / 6
+			local x = -0.9 + t * 1.6
+			local h = math.sin(t * math.pi) * 1.3 + 0.25
+			newPart(model, "Crest", Vector3.new(0.3, h, 0.08), base * CFrame.new(x, 0.25 + h / 2, z), if i % 2 == 0 then IVORY else IVORY_DARK)
+		end
+	end
+end
+
+-- Pachycephalosaurus dome: a thick round skull cap ringed with knobs.
+BUILDERS.PACHYCEPHALOSAURUS_DOME = function(model)
+	local base = CFrame.new(0, -0.8, 0)
+	newPart(model, "Jaw", Vector3.new(1.3, 0.45, 1.0), base, ROOT)
+	newPart(model, "Dome", Vector3.new(1.7, 1.5, 1.5), base * CFrame.new(0, 0.75, 0), IVORY, nil, Enum.PartType.Ball)
+	newPart(model, "DomeCap", Vector3.new(1.1, 0.8, 1.0), base * CFrame.new(0, 1.35, 0), IVORY_DARK:Lerp(IVORY, 0.5), nil, Enum.PartType.Ball)
+	for i = 1, 9 do
+		local a = math.rad(i * 40)
+		newPart(model, "Knob", Vector3.new(0.24, 0.24, 0.24), base * CFrame.new(math.cos(a) * 0.82, 0.45, math.sin(a) * 0.72), GROOVE, nil, Enum.PartType.Ball)
+	end
+	for i = 1, 4 do
+		newPart(model, "Spike", Vector3.new(0.12, 0.32, 0.12), base * CFrame.new(-0.75, 0.1, (i - 2.5) * 0.24) * CFrame.Angles(0, 0, math.rad(40)), IVORY_DARK)
+	end
+end
+
 -- Tail club: short handle of fused vertebrae ending in a big two-lobed knob.
 BUILDERS.ANKYLOSAURUS_CLUB = function(model)
 	local base = CFrame.new(0, -1.3, 0)

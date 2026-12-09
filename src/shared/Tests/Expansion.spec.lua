@@ -99,5 +99,63 @@ return function()
 		end)
 	end)
 
+	-- =========================================================
+	-- SUITE 3: Beginner Excavation Site species
+	-- =========================================================
+	describe("Expansion - Beginner Site species", function()
+		local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
+		local new = {
+			{ Fossil = "STEGOSAURUS_PLATE", Dino = "STEGOSAURUS", Rarity = "Common" },
+			{ Fossil = "PARASAUROLOPHUS_CREST", Dino = "PARASAUROLOPHUS", Rarity = "Common" },
+			{ Fossil = "DILOPHOSAURUS_CREST", Dino = "DILOPHOSAURUS", Rarity = "Uncommon" },
+			{ Fossil = "PACHYCEPHALOSAURUS_DOME", Dino = "PACHYCEPHALOSAURUS", Rarity = "Rare" },
+		}
+
+		it("should map each new fossil to exactly one new dinosaur of the same rarity", function()
+			for _, e in new do
+				local fossil = FossilConfig.getFossil(e.Fossil)
+				local dino = DinosaurConfig.getDinosaur(e.Dino)
+				expect(fossil).toNotBeNil()
+				expect(dino).toNotBeNil()
+				if fossil and dino then
+					expect(fossil.DinosaurID).toBe(e.Dino)
+					expect(fossil.Rarity).toBe(e.Rarity)
+					expect(dino.Rarity).toBe(e.Rarity)
+					expect(#FossilConfig.getFossilsByDinosaur(e.Dino)).toBe(1)
+				end
+			end
+		end)
+
+		it("should put every new fossil in the Beginner Site pool with a weight", function()
+			local zone = ZoneConfig.getZone("BEGINNER_SITE")
+			expect(zone).toNotBeNil()
+			if zone then
+				local weights = zone.FossilWeights or {}
+				for _, e in new do
+					expect(table.find(zone.AvailableFossils, e.Fossil)).toNotBeNil()
+					expect(weights[e.Fossil] or 0).toBeGreaterThan(0)
+				end
+				-- commons drop more often than the uncommon, the uncommon more than the rare
+				expect(weights.STEGOSAURUS_PLATE).toBeGreaterThan(weights.DILOPHOSAURUS_CREST)
+				expect(weights.DILOPHOSAURUS_CREST).toBeGreaterThan(weights.PACHYCEPHALOSAURUS_DOME)
+			end
+		end)
+
+		it("should rank income Common < Uncommon < Rare and pay BaseIncome x global multiplier", function()
+			local function incomeOf(id: string): number
+				local fossil = ItemUtils.createFossilItem(FossilConfig.getFossilsByDinosaur(id)[1].FossilID, { SizeTier = "Medium", SkinTier = "Normal" }) :: any
+				fossil.IsCleaned = true
+				local dino = ItemUtils.createDinosaurItem(ItemUtils.createDNAItem(fossil) :: any) :: any
+				return ItemUtils.getDinosaurIncomePerTick(dino) / ItemUtils.getVariantMultiplier(dino)
+			end
+			for _, e in new do
+				expect(incomeOf(e.Dino)).toBe(DinosaurConfig.getDinosaur(e.Dino).BaseIncome * EconomyConfig.GlobalIncomeMultiplier)
+			end
+			expect(incomeOf("STEGOSAURUS") < incomeOf("DILOPHOSAURUS")).toBe(true)
+			expect(incomeOf("PARASAUROLOPHUS") < incomeOf("DILOPHOSAURUS")).toBe(true)
+			expect(incomeOf("DILOPHOSAURUS") < incomeOf("PACHYCEPHALOSAURUS")).toBe(true)
+		end)
+	end)
+
 end
 

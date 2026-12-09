@@ -29,6 +29,25 @@ return function()
 			end
 		end)
 
+		it("should create every fossil in FossilConfig with a matching DNA and a sell price", function()
+			local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
+			for fossilId, info in FossilConfig.Fossils do
+				local fossil = ItemUtils.createFossilItem(fossilId)
+				expect(fossil).toNotBeNil()
+				if fossil then
+					expect(fossil.DinosaurID).toBe(info.DinosaurID)
+					expect(fossil.Rarity).toBe(info.Rarity)
+					expect(ItemUtils.getSellPrice(fossil)).toBeGreaterThan(0)
+					fossil.IsCleaned = true
+					local dna = ItemUtils.createDNAItem(fossil)
+					expect(dna).toNotBeNil()
+					if dna then
+						expect(dna.ConfigID).toBe(info.DinosaurID .. "_DNA")
+					end
+				end
+			end
+		end)
+
 		it("should fail gracefully for unknown FossilID", function()
 			local fossil = ItemUtils.createFossilItem("UNKNOWN_FOSSIL_123")
 			expect(fossil).toBeNil()

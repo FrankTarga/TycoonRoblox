@@ -26,7 +26,8 @@ ZoneConfig.Zones = {
 		Name = "Beginner Excavation Site",
 		RequiredLevel = 1,
 		UnlockCost = 0,
-		AvailableFossils = { "TREX_TOOTH" },
+		AvailableFossils = { "TREX_TOOTH", "STEGOSAURUS_PLATE", "PARASAUROLOPHUS_CREST", "DILOPHOSAURUS_CREST", "PACHYCEPHALOSAURUS_DOME" },
+		FossilWeights = { TREX_TOOTH = 32, STEGOSAURUS_PLATE = 27, PARASAUROLOPHUS_CREST = 24, DILOPHOSAURUS_CREST = 12, PACHYCEPHALOSAURUS_DOME = 5 },
 		RarityMultipliers = {
 			Common    = 1.0,
 			Uncommon  = 1.0,

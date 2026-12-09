@@ -1234,6 +1234,8 @@ Workspace/
   | Brachiosaurus | Legendary | BRACHIOSAURUS_VERTEBRA | Volcanic Ridge |
   | Mosasaurus | Mythic | MOSASAURUS_JAW | Volcanic Ridge |
 
+- **Beginner Excavation Site species:** Stegosaurus (Common, STEGOSAURUS_PLATE), Parasaurolophus (Common, PARASAUROLOPHUS_CREST), Dilophosaurus (Uncommon, DILOPHOSAURUS_CREST) and Pachycephalosaurus (Rare, PACHYCEPHALOSAURUS_DOME). They join TREX_TOOTH in the zone pool; the weights give T-Rex 32%, Stegosaurus 27%, Parasaurolophus 24%, Dilophosaurus 12% and Pachycephalosaurus 5%. The meshes were generated with generate_mesh and are in Assets.Dinosaurs. The clean fossils use builders in FossilAssets; the dirty versions with 8 crusts are made from them by FossilAssets.publish.
+
 - **Trading** (TradeService, TradeController): invite → both offer up to 8 items → both PRONTO → 5 s countdown → atomic swap, re-validated on the server. Any change clears PRONTO on both sides and warns the other player.
 ---
 
