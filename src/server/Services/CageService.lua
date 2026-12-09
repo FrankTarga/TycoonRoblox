@@ -418,7 +418,7 @@ function CageService.calculatePendingIncome(userId: number, cageId: string): num
 		return 0
 	end
 
-	-- BaseIncome × Global (2×) × rarity × size × skin, per tick
+	-- BaseIncome × Global (2×) × size × skin, per tick
 	local item: any = cage.DinosaurItem
 	if not item then
 		local dinoInfo = DinosaurConfig.getDinosaur(cage.DinosaurID)

@@ -16,7 +16,7 @@ EconomyConfig.StartingXP    = 0
 EconomyConfig.IncomeTickInterval   = 15    -- Seconds between income accumulation ticks (a common T-Rex: $10 every 15 s)
 EconomyConfig.MaxAccumulatedIncome = 10000 -- Max income a cage can accumulate before collection
 -- Every dinosaur's income is multiplied by this (2× buff). Income per tick =
--- BaseIncome × this × rarity IncomeMultiplier × size × skin (ItemUtils.getDinosaurIncomePerTick).
+-- BaseIncome × this × size × skin (ItemUtils.getDinosaurIncomePerTick).
 -- Sell prices and the Index discovery reward still use the plain BaseIncome.
 EconomyConfig.GlobalIncomeMultiplier = 2
 

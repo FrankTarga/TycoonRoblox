@@ -1158,7 +1158,7 @@ Workspace/
       Small 35% ×1.0 0.85; Medium 25% ×1.25 1.0; Large 16% ×1.6 1.25; Giant 11% ×2.2 1.55; Titanic 8% ×3.2 1.9; Colossal 5% ×5.0 2.35.
     - Skins (chance / income):
       Normal 52% ×1; Silver 20% ×1.5; Gold 14% ×2.5; Diamond 9% ×4; Prismatic 5% ×7.5.
-    - Income per tick = BaseIncome × EconomyConfig.GlobalIncomeMultiplier (2) × rarity IncomeMultiplier × size × skin (ItemUtils.getDinosaurIncomePerTick). CageService pays floor(ticks × that).
+    - Income per tick = BaseIncome × EconomyConfig.GlobalIncomeMultiplier (2) × size × skin (rarity is not applied: BaseIncome already differs per species) (ItemUtils.getDinosaurIncomePerTick). CageService pays floor(ticks × that).
     - Fossil and dinosaur sell prices are also × size × skin. The discovery reward is unchanged.
     - Equip Best ranks by the final per-second income.
     - Visual: VisualUtils.applyItemVariants(model, item) scales the model (in the hand) and applies the skin (colour, material, sparkles, light).

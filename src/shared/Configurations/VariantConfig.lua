@@ -7,9 +7,9 @@
 	  Size: changes the drop chance, the income/sell multiplier and the 3D scale.
 	  Skin: a special finish on the 3D model and an income/sell multiplier.
 
-	The two multiply each other (and the rarity):
+	The two multiply each other:
 	  income per tick = BaseIncome × EconomyConfig.GlobalIncomeMultiplier
-	                    × rarity IncomeMultiplier × Size.IncomeMultiplier × Skin.IncomeMultiplier
+	                    × Size.IncomeMultiplier × Skin.IncomeMultiplier
 	Luck (the dig's luck multiplier, ≥ 1 with good zones/shovels) favours the rarer tiers
 	the same way it favours rarer fossils.
 	Items saved before this update have no variants: they read as Medium / Normal.

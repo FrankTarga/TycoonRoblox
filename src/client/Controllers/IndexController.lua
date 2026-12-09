@@ -510,7 +510,7 @@ local function showDetail(dinoId: string?)
 	detail.Name.Text = if isFound then dino.Name else "???"
 	detail.Rarity.Text = dino.Rarity
 	detail.Rarity.TextColor3 = rarityColor(dino.Rarity)
-	-- base income (2× buff and rarity included) for a Pequeno / Normal one, up to ×37.5
+	-- base income (2× buff included) for a Pequeno / Normal one, up to ×37.5
 	-- for a Colossal Prismático
 	local perSecond = ItemUtils.getSpeciesIncomePerTick(dinoId) / EconomyConfig.IncomeTickInterval
 	local best = VariantConfig.Sizes.Colossal.IncomeMultiplier * VariantConfig.Skins.Prismatic.IncomeMultiplier

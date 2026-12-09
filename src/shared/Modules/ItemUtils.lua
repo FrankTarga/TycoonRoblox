@@ -286,20 +286,19 @@ function ItemUtils.getCleaningStats(fossilItem: Types.ItemData, brushInfo: any?)
 end
 
 --- Base money a species makes per income tick, before size and skin:
---- BaseIncome × EconomyConfig.GlobalIncomeMultiplier × rarity IncomeMultiplier.
-function ItemUtils.getSpeciesIncomePerTick(dinosaurID: string, rarity: string?): number
+--- BaseIncome × EconomyConfig.GlobalIncomeMultiplier (the species' BaseIncome already
+--- reflects its rarity; RarityConfig.IncomeMultiplier is not applied).
+function ItemUtils.getSpeciesIncomePerTick(dinosaurID: string): number
 	local dinoInfo = DinosaurConfig.getDinosaur(dinosaurID)
 	if not dinoInfo then return 0 end
-	local rarityInfo = RarityConfig.getRarity(rarity or dinoInfo.Rarity)
-	local rarityMultiplier = if rarityInfo then rarityInfo.IncomeMultiplier else 1
-	return dinoInfo.BaseIncome * EconomyConfig.GlobalIncomeMultiplier * rarityMultiplier
+	return dinoInfo.BaseIncome * EconomyConfig.GlobalIncomeMultiplier
 end
 
 --- Money a caged dinosaur makes every EconomyConfig.IncomeTickInterval seconds (what
---- CageService pays): BaseIncome × Global (2) × rarity × size × skin. 0 for non-dinosaurs.
+--- CageService pays): BaseIncome × Global (2) × size × skin. 0 for non-dinosaurs.
 function ItemUtils.getDinosaurIncomePerTick(item: Types.ItemData): number
 	if item.ItemType ~= "Dinosaur" then return 0 end
-	return ItemUtils.getSpeciesIncomePerTick(item.DinosaurID, item.Rarity) * VariantConfig.getMultiplier(item)
+	return ItemUtils.getSpeciesIncomePerTick(item.DinosaurID) * VariantConfig.getMultiplier(item)
 end
 
 --- Money per second a caged dinosaur makes (getDinosaurIncomePerTick / tick interval).
