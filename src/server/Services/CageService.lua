@@ -206,13 +206,45 @@ end
 
 --- Where slot `index` stands inside the cage: 5 columns, 2+ rows (more rows once
 --- extra slots are bought) over the cage floor.
+--- The cage's own box (oriented like its pivot), without the dinosaur visuals parented
+--- to it: Model:GetBoundingBox() counted them, so a huge dinosaur made the "cage"
+--- bigger and the slots and wander area spread out past the fence.
+local function cageBounds(cageInstance: Instance): (CFrame?, Vector3?)
+	if cageInstance:IsA("BasePart") then
+		return cageInstance.CFrame, cageInstance.Size
+	elseif not cageInstance:IsA("Model") then
+		return nil, nil
+	end
+	local orientation = cageInstance:GetPivot().Rotation
+	local minV, maxV = Vector3.one * math.huge, -Vector3.one * math.huge
+	local function add(p: BasePart)
+		local half = p.Size / 2
+		for _, sx in { -1, 1 } do
+			for _, sy in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					local v = orientation:PointToObjectSpace(p.CFrame:PointToWorldSpace(Vector3.new(sx * half.X, sy * half.Y, sz * half.Z)))
+					minV, maxV = minV:Min(v), maxV:Max(v)
+				end
+			end
+		end
+	end
+	for _, child in cageInstance:GetChildren() do
+		if string.sub(child.Name, 1, 19) ~= "CageDinosaurVisual_" then
+			if child:IsA("BasePart") then add(child) end
+			for _, d in child:GetDescendants() do
+				if d:IsA("BasePart") then add(d) end
+			end
+		end
+	end
+	if minV.X == math.huge then
+		return cageInstance:GetBoundingBox()
+	end
+	return orientation + orientation:PointToWorldSpace((minV + maxV) / 2), maxV - minV
+end
+
 local function slotPosition(cageInstance: Instance, index: number, capacity: number?): Vector3?
-	local cf: CFrame, size: Vector3
-	if cageInstance:IsA("Model") then
-		cf, size = cageInstance:GetBoundingBox()
-	elseif cageInstance:IsA("BasePart") then
-		cf, size = cageInstance.CFrame, cageInstance.Size
-	else
+	local cf, size = cageBounds(cageInstance)
+	if not cf or not size then
 		return nil
 	end
 	local columns = 5
@@ -267,10 +299,9 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 	-- a coloured block if there is none. Clients animate models tagged CageDinosaur.
 	local index = slotIndex(cageId)
 	local facing = cageInstance:GetPivot().Rotation * CFrame.Angles(0, math.rad((index * 47) % 120 - 60), 0)
-	local cageCf, cageSize = (cageInstance :: any):GetBoundingBox()
-	if cageInstance:IsA("BasePart") then
-		cageCf, cageSize = cageInstance.CFrame, cageInstance.Size
-	end
+	local boundsCf, boundsSize = cageBounds(cageInstance)
+	if not boundsCf or not boundsSize then return end
+	local cageCf: CFrame, cageSize: Vector3 = boundsCf, boundsSize
 	-- Species length × the size tier's cage scale, capped by the tier's CageFit (a
 	-- fraction of the cage's shorter side): small tiers stay inside the fence, Titanic
 	-- fills it and a Colossal spills out of it. Dinosaur parts never collide nor take
@@ -283,20 +314,39 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 	local floorY = floorBelow(cageInstance, base, cageCf.Y + cageSize.Y / 2)
 	if model and model.PrimaryPart then
 		VisualUtils.applyItemVariants(model, dino, { scale = false })
+		-- Where it may stand: its pivot stays far enough from the fence that the body,
+		-- turned any way, is inside the cage (reach = farthest box corner from the pivot,
+		-- on the ground plane). One bigger than the cage stands at the cage's centre, so
+		-- it overflows evenly on every side instead of onto the path or the next plot.
+		model:PivotTo(CFrame.new(base.X, floorY, base.Z) * facing)
+		local pivotPos = model:GetPivot().Position
+		local boxCf, boxSize = model:GetBoundingBox()
+		local reach = 1.5
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local corner = boxCf:PointToWorldSpace(Vector3.new(sx * boxSize.X / 2, 0, sz * boxSize.Z / 2))
+				reach = math.max(reach, (Vector3.new(corner.X, 0, corner.Z) - Vector3.new(pivotPos.X, 0, pivotPos.Z)).Magnitude)
+			end
+		end
+		local areaHalf = Vector3.new(math.max(0, cageSize.X / 2 - reach), 0, math.max(0, cageSize.Z / 2 - reach))
+		local rel = cageCf:PointToObjectSpace(base)
+		local home = cageCf:PointToWorldSpace(Vector3.new(math.clamp(rel.X, -areaHalf.X, areaHalf.X), rel.Y, math.clamp(rel.Z, -areaHalf.Z, areaHalf.Z)))
+		if (Vector3.new(home.X, 0, home.Z) - Vector3.new(base.X, 0, base.Z)).Magnitude > 0.05 then
+			floorY = floorBelow(cageInstance, Vector3.new(home.X, base.Y, home.Z), cageCf.Y + cageSize.Y / 2)
+		end
 		-- Stand the model on the floor: lift it so its lowest point touches floorY
 		-- (whatever its pivot), then remember that lift for the client animation.
-		model:PivotTo(CFrame.new(base.X, floorY, base.Z) * facing)
-		local boxCf, boxSize = model:GetBoundingBox()
+		model:PivotTo(CFrame.new(home.X, floorY, home.Z) * facing)
+		boxCf, boxSize = model:GetBoundingBox()
 		local lift = floorY - (boxCf.Y - boxSize.Y / 2)
 		model:PivotTo(model:GetPivot() + Vector3.new(0, lift, 0))
 		part = model.PrimaryPart
 		model:SetAttribute("Home", model:GetPivot().Position)
 		model:SetAttribute("FootLift", lift)
 		model:SetAttribute("Roam", 2.6)
-		-- Area it may wander in: the cage, minus a margin so the body stays inside the fence
-		local margin = math.max(1.5, length * 0.5)
+		-- Area it may wander in (CageDinoAnimator clamps its walk targets to it)
 		model:SetAttribute("AreaCFrame", cageCf)
-		model:SetAttribute("AreaHalf", Vector3.new(math.max(0, cageSize.X / 2 - margin), 0, math.max(0, cageSize.Z / 2 - margin)))
+		model:SetAttribute("AreaHalf", areaHalf)
 		CollectionService:AddTag(model, "CageDinosaur")
 	else
 		model = Instance.new("Model")
