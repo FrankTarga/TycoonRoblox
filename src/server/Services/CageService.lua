@@ -271,11 +271,13 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 	if cageInstance:IsA("BasePart") then
 		cageCf, cageSize = cageInstance.CFrame, cageInstance.Size
 	end
-	-- Species length × the size tier's scale, but never more than 45% of the cage's
-	-- shorter side, so a Colossal still fits inside the fence.
-	local sizeScale = ItemUtils.getVariantScale(dino)
-	local maxLength = math.max(4, math.min(cageSize.X, cageSize.Z) * 0.45)
-	local length = math.min((DinoModels.CageLength[dino.DinosaurID] or 6) * sizeScale, maxLength)
+	-- Species length × the size tier's cage scale, capped by the tier's CageFit (a
+	-- fraction of the cage's shorter side): small tiers stay inside the fence, Titanic
+	-- fills it and a Colossal spills out of it. Dinosaur parts never collide nor take
+	-- clicks/prompt raycasts (DinoModels), so the machines next to the cage stay usable.
+	local sizeInfo = VariantConfig.getSize(dino.SizeTier)
+	local maxLength = math.max(4, math.min(cageSize.X, cageSize.Z) * sizeInfo.CageFit)
+	local length = math.min((DinoModels.CageLength[dino.DinosaurID] or 6) * sizeInfo.CageScale, maxLength)
 	local model = DinoModels.clone(dino.DinosaurID, length)
 	local part: BasePart
 	local floorY = floorBelow(cageInstance, base, cageCf.Y + cageSize.Y / 2)

@@ -250,7 +250,9 @@ function TradeService.setReady(userId: number, ready: any): (boolean, string)
 	if not me.Ready then
 		trade.ConfirmAt = nil
 	elseif other.Ready then
-		local confirmAt = os.time() + CONFIRM_SECONDS
+		-- Server-synced clock (GetServerTimeNow): the client counts down with the same
+		-- clock, so a player's wrong PC clock can't show "170 s" (os.time is local).
+		local confirmAt = workspace:GetServerTimeNow() + CONFIRM_SECONDS
 		trade.ConfirmAt = confirmAt
 		task.delay(CONFIRM_SECONDS, function()
 			-- still the same countdown, nobody changed anything

@@ -24,6 +24,10 @@ export type SizeInfo = {
 	Weight: number,           -- base drop chance (all sizes add up to 100)
 	IncomeMultiplier: number, -- income and sell price
 	Scale: number,            -- 3D scale of the fossil / dinosaur
+	CageScale: number,        -- scale of the dinosaur shown in the cage
+	CageFit: number,          -- its max length, as a fraction of the cage's shorter side
+	                          -- (> 1: it spills out of the fence; dinosaurs never collide,
+	                          -- block clicks or prompts, so machines stay usable)
 	Color: Color3,            -- tag colour in the UI
 }
 
@@ -53,12 +57,13 @@ VariantConfig.AnnounceMinSkinOrder = 4
 VariantConfig.AnnounceMinRarityOrder = 5
 
 VariantConfig.Sizes = {
-	Small    = { Name = "Small",    DisplayName = "Small",    Order = 1, Weight = 35, IncomeMultiplier = 1.0,  Scale = 0.85, Color = Color3.fromRGB(170, 170, 170) },
-	Medium   = { Name = "Medium",   DisplayName = "Medium",   Order = 2, Weight = 25, IncomeMultiplier = 1.25, Scale = 1.0,  Color = Color3.fromRGB(200, 200, 200) },
-	Large    = { Name = "Large",    DisplayName = "Large",    Order = 3, Weight = 16, IncomeMultiplier = 1.6,  Scale = 1.25, Color = Color3.fromRGB(90, 200, 90) },
-	Giant    = { Name = "Giant",    DisplayName = "Giant",    Order = 4, Weight = 11, IncomeMultiplier = 2.2,  Scale = 1.55, Color = Color3.fromRGB(70, 150, 255) },
-	Titanic  = { Name = "Titanic",  DisplayName = "Titanic",  Order = 5, Weight = 8,  IncomeMultiplier = 3.2,  Scale = 1.9,  Color = Color3.fromRGB(180, 80, 255) },
-	Colossal = { Name = "Colossal", DisplayName = "Colossal", Order = 6, Weight = 5,  IncomeMultiplier = 5.0,  Scale = 2.35, Color = Color3.fromRGB(255, 70, 70) },
+	Small    = { Name = "Small",    DisplayName = "Small",    Order = 1, Weight = 35, IncomeMultiplier = 1.0,  Scale = 0.85, CageScale = 0.85, CageFit = 0.35, Color = Color3.fromRGB(170, 170, 170) },
+	Medium   = { Name = "Medium",   DisplayName = "Medium",   Order = 2, Weight = 25, IncomeMultiplier = 1.25, Scale = 1.0,  CageScale = 1.0,  CageFit = 0.4,  Color = Color3.fromRGB(200, 200, 200) },
+	Large    = { Name = "Large",    DisplayName = "Large",    Order = 3, Weight = 16, IncomeMultiplier = 1.6,  Scale = 1.25, CageScale = 1.3,  CageFit = 0.5,  Color = Color3.fromRGB(90, 200, 90) },
+	Giant    = { Name = "Giant",    DisplayName = "Giant",    Order = 4, Weight = 11, IncomeMultiplier = 2.2,  Scale = 1.55, CageScale = 1.7,  CageFit = 0.65, Color = Color3.fromRGB(70, 150, 255) },
+	Titanic  = { Name = "Titanic",  DisplayName = "Titanic",  Order = 5, Weight = 8,  IncomeMultiplier = 3.2,  Scale = 1.9,  CageScale = 2.6,  CageFit = 1.0,  Color = Color3.fromRGB(180, 80, 255) },
+	-- Colossal: so big it breaks out of the cage, on purpose
+	Colossal = { Name = "Colossal", DisplayName = "Colossal", Order = 6, Weight = 5,  IncomeMultiplier = 5.0,  Scale = 2.35, CageScale = 4.5,  CageFit = 1.7,  Color = Color3.fromRGB(255, 70, 70) },
 } :: { [string]: SizeInfo }
 
 VariantConfig.Skins = {

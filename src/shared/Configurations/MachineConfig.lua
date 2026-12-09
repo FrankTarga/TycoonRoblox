@@ -50,26 +50,39 @@ MachineConfig.States = {
 }
 
 -- Speed upgrades, bought with the round button on the console beside the machine (UnlockService). Level 0 = not upgraded.
--- TimeMultipliers[level + 1] scales the processing time; Costs[level + 1] is the price of the next level.
+-- The time shrinks by the same factor each level, from BaseProcessingTime at level 0 down to
+-- FastestTime at MaxLevel: DNA Extractor 15 → 12 → 10 → 8 → … → 2 s, Incubator 30 → 23 → 17 → … → 2 s.
+-- Price of level n+1 = BaseCost × CostGrowth^n: $150, $263, $459 … $23 000 (≈ $53 000 in all).
 MachineConfig.Upgrades = {
-	TimeMultipliers = { 1, 0.8, 0.6, 0.45 },
-	Costs = { 150, 400, 900 },
+	MaxLevel = 10,
+	FastestTime = 2,
+	BaseCost = 150,
+	CostGrowth = 1.75,
 }
 
 --- Highest upgrade level a machine can reach.
 function MachineConfig.getMaxUpgradeLevel(): number
-	return #MachineConfig.Upgrades.TimeMultipliers - 1
+	return MachineConfig.Upgrades.MaxLevel
 end
 
 --- Processing time after applying a machine's upgrade level.
 function MachineConfig.getUpgradedTime(baseTime: number, upgradeLevel: number?): number
-	local level = math.clamp(upgradeLevel or 0, 0, MachineConfig.getMaxUpgradeLevel())
-	return math.max(1, math.floor(baseTime * MachineConfig.Upgrades.TimeMultipliers[level + 1] + 0.5))
+	local u = MachineConfig.Upgrades
+	local level = math.clamp(upgradeLevel or 0, 0, u.MaxLevel)
+	if baseTime <= u.FastestTime then
+		return math.max(1, baseTime)
+	end
+	local t = baseTime * (u.FastestTime / baseTime) ^ (level / u.MaxLevel)
+	return math.max(u.FastestTime, math.floor(t + 0.5))
 end
 
 --- Price of the next upgrade level, or nil at max level.
 function MachineConfig.getUpgradeCost(currentLevel: number): number?
-	return MachineConfig.Upgrades.Costs[currentLevel + 1]
+	local u = MachineConfig.Upgrades
+	if currentLevel >= u.MaxLevel then
+		return nil
+	end
+	return math.floor(u.BaseCost * u.CostGrowth ^ currentLevel)
 end
 
 --- Returns a single machine definition by ID, or nil.

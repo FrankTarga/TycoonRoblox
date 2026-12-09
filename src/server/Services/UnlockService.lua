@@ -217,19 +217,21 @@ local function refreshMachineButton(machine: Instance, ui: ButtonParts)
 	local level = if data and data.MachineUpgrades then (data.MachineUpgrades[info.MachineID] or 0) else 0
 	local cost = MachineConfig.getUpgradeCost(level)
 	if cost then
-		local now = MachineConfig.Upgrades.TimeMultipliers[level + 1]
-		local nextMult = MachineConfig.Upgrades.TimeMultipliers[level + 2]
+		local machineInfo = MachineConfig.getMachine(info.MachineID)
+		local base = if machineInfo then machineInfo.BaseProcessingTime else 15
+		local now = MachineConfig.getUpgradedTime(base, level)
+		local nextTime = MachineConfig.getUpgradedTime(base, level + 1)
 		local canPay = data ~= nil and data.Money >= cost
 		local color = if canPay then BUTTON_GREEN else BUTTON_RED
 		ui.Price.Text = "$" .. cost
 		ui.Price.TextColor3 = color
 		ui.Button.Color = color
-		ui.Detail.Text = string.format("Lv %d → %d · -%d%%", level, level + 1, math.floor((1 - nextMult / now) * 100 + 0.5))
+		ui.Detail.Text = string.format("Lv %d → %d · %ds → %ds", level, level + 1, now, nextTime)
 	else
 		ui.Price.Text = "MAX"
 		ui.Price.TextColor3 = BUTTON_GREY
 		ui.Button.Color = BUTTON_GREY
-		ui.Detail.Text = string.format("Lv %d · fastest", level)
+		ui.Detail.Text = string.format("Lv %d · %ds (fastest)", level, MachineConfig.Upgrades.FastestTime)
 	end
 	ui.Model:SetAttribute("Level", level)
 end

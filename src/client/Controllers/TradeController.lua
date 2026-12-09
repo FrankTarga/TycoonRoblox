@@ -200,7 +200,8 @@ local function render()
 	end
 	if statusLabel then
 		if state.ConfirmAt then
-			local left = math.max(0, state.ConfirmAt - os.time())
+			-- Same synced clock as the server; never shows more than the 10 s cap
+			local left = math.clamp(math.ceil(state.ConfirmAt - workspace:GetServerTimeNow()), 0, 10)
 			statusLabel.Text = string.format("Confirming in %ds… check the items!", left)
 			statusLabel.TextColor3 = UIKit.Colors.Gold
 		elseif state.MyReady and not state.TheirReady then
