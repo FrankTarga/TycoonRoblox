@@ -187,10 +187,14 @@ function ItemUtils.getVariantPrefix(item: Types.ItemData): string
 end
 
 --- Returns the human-readable display name for any item, with its size and skin:
---- "Colossal Ouro T-Rex Tooth", "Grande Tyrannosaurus Rex".
+--- "Colossal Ouro T-Rex Tooth", "Grande Tyrannosaurus Rex". A fossil not cleaned yet
+--- is marked "(Sujo)": "T-Rex Tooth (Sujo)" → "T-Rex Tooth" after the bench.
 function ItemUtils.getDisplayName(item: Types.ItemData): string
 	local prefix = ItemUtils.getVariantPrefix(item)
 	local name = ItemUtils.getBaseName(item)
+	if item.ItemType == "Fossil" and not item.IsCleaned then
+		name ..= " (Sujo)"
+	end
 	return if prefix ~= "" then prefix .. " " .. name else name
 end
 
