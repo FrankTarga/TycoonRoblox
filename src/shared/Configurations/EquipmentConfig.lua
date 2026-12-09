@@ -67,6 +67,18 @@ EquipmentConfig.Equipment = {
 		Icon = "rbxassetid://0",
 		Description = "A lavish golden shovel with exceptional speed and luck.",
 	},
+	OBSIDIAN_SHOVEL = {
+		EquipmentID = "OBSIDIAN_SHOVEL",
+		Name = "Obsidian Shovel",
+		Type = "Shovel",
+		Tier = 4,
+		SpeedMultiplier = 2.3,
+		LuckBonus = 30,
+		Cost = 25000,
+		RequiredLevel = 12,
+		Icon = "rbxassetid://0",
+		Description = "Forged from volcanic glass. The fastest digs and the best luck for rare fossils.",
+	},
 
 	---------- Brushes ----------
 	BASIC_BRUSH = {
@@ -113,6 +125,21 @@ EquipmentConfig.Equipment = {
 		RequiredLevel = 5,
 		Icon = "rbxassetid://0",
 		Description = "A masterwork brush with diamond-coated bristles for pristine fossil restoration.",
+	},
+	AMBER_BRUSH = {
+		EquipmentID = "AMBER_BRUSH",
+		Name = "Amber Brush",
+		Type = "Brush",
+		Tier = 4,
+		SpeedMultiplier = 2.2,
+		LuckBonus = 30,
+		CleanPower = 9.0,
+		BrushRadius = 2.2,
+		BrushColor = Color3.fromRGB(235, 140, 30),
+		Cost = 20000,
+		RequiredLevel = 12,
+		Icon = "rbxassetid://0",
+		Description = "Ancient amber with golden bristles. Cuts through even the hardest Mythic crust.",
 	},
 } :: { [string]: EquipmentInfo }
 

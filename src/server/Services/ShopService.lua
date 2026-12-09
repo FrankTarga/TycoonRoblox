@@ -144,12 +144,14 @@ local function buildDefaultShop(): Model
 	sellText.Parent = sellGui
 
 	-- Tools on the back wall: shovels on the left, brushes on the right (by tier)
-	addShovelDisplay(shop, -5.5, Color3.fromRGB(130, 130, 130), Enum.Material.Metal)
-	addShovelDisplay(shop, -3.5, Color3.fromRGB(205, 210, 220), Enum.Material.DiamondPlate)
-	addShovelDisplay(shop, -1.5, Color3.fromRGB(255, 196, 50), Enum.Material.Foil)
-	addBrushDisplay(shop, 1.5, Color3.fromRGB(110, 75, 45), Enum.Material.Wood)
-	addBrushDisplay(shop, 3.5, Color3.fromRGB(70, 120, 200), Enum.Material.SmoothPlastic)
-	addBrushDisplay(shop, 5.5, Color3.fromRGB(120, 225, 255), Enum.Material.Glass)
+	addShovelDisplay(shop, -6.4, Color3.fromRGB(130, 130, 130), Enum.Material.Metal)
+	addShovelDisplay(shop, -4.9, Color3.fromRGB(205, 210, 220), Enum.Material.DiamondPlate)
+	addShovelDisplay(shop, -3.4, Color3.fromRGB(255, 196, 50), Enum.Material.Foil)
+	addShovelDisplay(shop, -1.9, Color3.fromRGB(35, 25, 45), Enum.Material.Glass)
+	addBrushDisplay(shop, 1.9, Color3.fromRGB(110, 75, 45), Enum.Material.Wood)
+	addBrushDisplay(shop, 3.4, Color3.fromRGB(70, 120, 200), Enum.Material.SmoothPlastic)
+	addBrushDisplay(shop, 4.9, Color3.fromRGB(120, 225, 255), Enum.Material.Glass)
+	addBrushDisplay(shop, 6.4, Color3.fromRGB(235, 140, 30), Enum.Material.Glass)
 
 	-- Sign above the awning
 	local sign = makePart(shop, "Sign", Vector3.new(12, 2.6, 0.4), CFrame.new(0, 11.2, -5.5), Color3.fromRGB(40, 32, 26), Enum.Material.Wood, false)

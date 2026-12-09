@@ -20,7 +20,7 @@ local ShopController = {}
 
 local SHOP_PROMPT_NAME = "ShopPrompt"
 local CLOSE_DISTANCE = 18 -- studs from the counter
-local WIDTH, HEIGHT = 620, 440
+local WIDTH, HEIGHT = 620, 550 -- 4 tiers per column
 local CARD_HEIGHT = 96
 
 local player = Players.LocalPlayer

@@ -493,7 +493,7 @@ function FossilAssets.buildBrush(brushId: string): Model
 	attach.Parent = tip
 
 	-- bristles: a dense block plus loose tufts
-	local bristleColor = if tier >= 3 then Color3.fromRGB(245, 245, 250) elseif tier == 2 then Color3.fromRGB(60, 50, 45) else Color3.fromRGB(232, 205, 150)
+	local bristleColor = if tier >= 4 then Color3.fromRGB(255, 205, 90) elseif tier >= 3 then Color3.fromRGB(245, 245, 250) elseif tier == 2 then Color3.fromRGB(60, 50, 45) else Color3.fromRGB(232, 205, 150)
 	newPart(model, "Bristles", Vector3.new(0.5, 0.55, 0.2), CFrame.new(0, 0.3, 0), bristleColor, Enum.Material.Fabric)
 	for i = -2, 2 do
 		newPart(model, "Tuft", Vector3.new(0.07, 0.62, 0.07), CFrame.new(i * 0.1, 0.28, 0.08), bristleColor, Enum.Material.Fabric)
@@ -501,7 +501,7 @@ function FossilAssets.buildBrush(brushId: string): Model
 	end
 
 	-- metal ferrule
-	local metal = if tier >= 3 then Color3.fromRGB(200, 210, 225) else Color3.fromRGB(170, 170, 175)
+	local metal = if tier >= 4 then Color3.fromRGB(240, 195, 80) elseif tier >= 3 then Color3.fromRGB(200, 210, 225) else Color3.fromRGB(170, 170, 175)
 	newPart(model, "Ferrule", Vector3.new(0.56, 0.3, 0.26), CFrame.new(0, 0.7, 0), metal, Enum.Material.Metal)
 	newPart(model, "FerruleRim", Vector3.new(0.6, 0.06, 0.3), CFrame.new(0, 0.56, 0), metal, Enum.Material.Metal)
 	upCylinder(model, "Neck", 0.25, 0.3, CFrame.new(0, 0.95, 0), metal, Enum.Material.Metal)
@@ -510,7 +510,13 @@ function FossilAssets.buildBrush(brushId: string): Model
 	upCylinder(model, "Handle", 1.1, 0.32, CFrame.new(0, 1.6, 0), handleColor)
 	upCylinder(model, "Grip", 0.5, 0.36, CFrame.new(0, 1.45, 0), handleColor:Lerp(Color3.new(0, 0, 0), 0.25), Enum.Material.Fabric)
 	newPart(model, "End", Vector3.new(0.34, 0.34, 0.34), CFrame.new(0, 2.15, 0), handleColor, nil, Enum.PartType.Ball)
-	if tier >= 3 then
+	if tier >= 4 then
+		-- a drop of amber with a fossil inside
+		local amber = newPart(model, "Gem", Vector3.new(0.34, 0.42, 0.34), CFrame.new(0, 2.38, 0), Color3.fromRGB(255, 150, 30), Enum.Material.Glass, Enum.PartType.Ball)
+		amber.Transparency = 0.25
+		newPart(model, "GemCore", Vector3.new(0.1, 0.16, 0.06), CFrame.new(0, 2.38, 0), Color3.fromRGB(70, 40, 20), Enum.Material.SmoothPlastic)
+		upCylinder(model, "Band", 0.06, 0.37, CFrame.new(0, 1.9, 0), Color3.fromRGB(255, 210, 90), Enum.Material.Metal)
+	elseif tier >= 3 then
 		newPart(model, "Gem", Vector3.new(0.22, 0.22, 0.22), CFrame.new(0, 2.32, 0) * CFrame.Angles(math.rad(45), 0, math.rad(45)), Color3.fromRGB(120, 240, 255), Enum.Material.Neon)
 	elseif tier == 2 then
 		upCylinder(model, "Band", 0.06, 0.37, CFrame.new(0, 1.9, 0), Color3.fromRGB(255, 210, 90), Enum.Material.Metal)

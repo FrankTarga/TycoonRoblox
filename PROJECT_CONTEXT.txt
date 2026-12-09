@@ -1320,3 +1320,5 @@ Prioritize:
 - PlotService.ANCHOR_LAYOUT moves DNAExtractorAnchor (19.5, -16.6) and IncubatorAnchor (19.5, -4.3) to the +X side of every plot, facing the middle (-X); the Incubator is next to the cages. Upgrade consoles of code-built machines sit in front of their own span (UnlockService.consoleFrame).
 - TravelService no longer builds the DigPortal / PlotPortal step-on pads; travel is the Teleport menu only.
 - The Dual DNA Extractor keeps the normal extractor's footprint: two slimmer, taller tanks (Chamber A/B) joined by a brass BridgePipe.
+
+**Tier 4 tools (2026-12-09):** OBSIDIAN_SHOVEL (Level 12, $25,000, speed x2.3, LuckBonus 30 = +3.0 dig luck; model ReplicatedStorage.Assets.Shovels.OBSIDIAN_SHOVEL is a Studio-only copy of the Golden mesh, no texture, colour (34,18,44) + purple PointLight) and AMBER_BRUSH (Level 12, $20,000, CleanPower 9 x BrushRadius 2.2; FossilAssets.buildBrush tier 4 = golden bristles/ferrule + amber drop with a fossil core). Tool Shop window is 550 tall (4 cards per column); the default shop wall shows 4 shovels + 4 brushes.
