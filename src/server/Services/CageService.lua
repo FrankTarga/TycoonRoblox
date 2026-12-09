@@ -222,6 +222,38 @@ local function slotPosition(cageInstance: Instance, index: number, capacity: num
 	return (cf * CFrame.new(x, -size.Y / 2, z)).Position
 end
 
+--- Height of the walkable floor under `pos` inside the cage: the first solid, roughly
+--- flat surface found going down (dinosaurs, characters and see-through parts are
+--- skipped). Falls back to `pos.Y`.
+local function floorBelow(cageInstance: Instance, pos: Vector3, top: number): number
+	local exclude: { Instance } = {}
+	for _, child in cageInstance:GetChildren() do
+		if string.sub(child.Name, 1, 19) == "CageDinosaurVisual_" then
+			table.insert(exclude, child)
+		end
+	end
+	for _, p in Players:GetPlayers() do
+		if p.Character then table.insert(exclude, p.Character) end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = exclude
+	params.IgnoreWater = true
+	local origin = Vector3.new(pos.X, top + 4, pos.Z)
+	for _ = 1, 6 do
+		local hit = workspace:Raycast(origin, Vector3.new(0, -(top - pos.Y + 30), 0), params)
+		if not hit then break end
+		local inst = hit.Instance
+		local solid = inst:IsA("Terrain") or (inst:IsA("BasePart") and inst.CanCollide and inst.Transparency < 0.9)
+		if solid and hit.Normal.Y > 0.6 then
+			return hit.Position.Y
+		end
+		table.insert(exclude, inst)
+		params.FilterDescendantsInstances = exclude
+	end
+	return pos.Y
+end
+
 local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemData, cageInstance: Instance?)
 	destroyCageVisual(userId, cageId)
 	if not cageInstance then return end
@@ -233,20 +265,36 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 	-- a coloured block if there is none. Clients animate models tagged CageDinosaur.
 	local index = slotIndex(cageId)
 	local facing = cageInstance:GetPivot().Rotation * CFrame.Angles(0, math.rad((index * 47) % 120 - 60), 0)
-	local model = DinoModels.clone(dino.DinosaurID, DinoModels.CageLength[dino.DinosaurID] or 6)
+	local length = DinoModels.CageLength[dino.DinosaurID] or 6
+	local model = DinoModels.clone(dino.DinosaurID, length)
 	local part: BasePart
+	local cageCf, cageSize = (cageInstance :: any):GetBoundingBox()
+	if cageInstance:IsA("BasePart") then
+		cageCf, cageSize = cageInstance.CFrame, cageInstance.Size
+	end
+	local floorY = floorBelow(cageInstance, base, cageCf.Y + cageSize.Y / 2)
 	if model and model.PrimaryPart then
-		model:PivotTo(CFrame.new(base) * facing)
+		-- Stand the model on the floor: lift it so its lowest point touches floorY
+		-- (whatever its pivot), then remember that lift for the client animation.
+		model:PivotTo(CFrame.new(base.X, floorY, base.Z) * facing)
+		local boxCf, boxSize = model:GetBoundingBox()
+		local lift = floorY - (boxCf.Y - boxSize.Y / 2)
+		model:PivotTo(model:GetPivot() + Vector3.new(0, lift, 0))
 		part = model.PrimaryPart
-		model:SetAttribute("Home", base)
+		model:SetAttribute("Home", model:GetPivot().Position)
+		model:SetAttribute("FootLift", lift)
 		model:SetAttribute("Roam", 2.6)
+		-- Area it may wander in: the cage, minus a margin so the body stays inside the fence
+		local margin = math.max(1.5, length * 0.5)
+		model:SetAttribute("AreaCFrame", cageCf)
+		model:SetAttribute("AreaHalf", Vector3.new(math.max(0, cageSize.X / 2 - margin), 0, math.max(0, cageSize.Z / 2 - margin)))
 		CollectionService:AddTag(model, "CageDinosaur")
 	else
 		model = Instance.new("Model")
 		local block = Instance.new("Part")
 		block.Name = "DinoBody"
 		block.Size = Vector3.new(3, 3, 4)
-		block.Position = base + Vector3.new(0, 1.7, 0)
+		block.Position = Vector3.new(base.X, floorY + 1.5, base.Z)
 		block.Anchored = true
 		block.CanCollide = false
 		block.Material = Enum.Material.SmoothPlastic

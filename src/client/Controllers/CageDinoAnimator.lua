@@ -45,6 +45,9 @@ type Dino = {
 	clock: number, -- walk cycle
 	seed: number,
 	lookYaw: number,
+	footLift: number, -- pivot height above the floor (set by CageService)
+	area: CFrame?, -- cage box; targets are kept within areaHalf of it
+	areaHalf: Vector3?,
 }
 
 local dinos: { [Model]: Dino } = {}
@@ -130,7 +133,52 @@ local function setup(model: Model)
 		clock = 0,
 		seed = rng:NextNumber(0, 100),
 		lookYaw = 0,
+		footLift = if typeof(model:GetAttribute("FootLift")) == "number" then model:GetAttribute("FootLift") :: number else 0,
+		area = if typeof(model:GetAttribute("AreaCFrame")) == "CFrame" then model:GetAttribute("AreaCFrame") :: CFrame else nil,
+		areaHalf = if typeof(model:GetAttribute("AreaHalf")) == "Vector3" then model:GetAttribute("AreaHalf") :: Vector3 else nil,
 	}
+end
+
+--- Keeps a point inside the cage area (minus the fence margin).
+local function clampToArea(dino: Dino, point: Vector3): Vector3
+	local area, half = dino.area, dino.areaHalf
+	if not area or not half then
+		return point
+	end
+	local rel = area:PointToObjectSpace(point)
+	local clamped = Vector3.new(math.clamp(rel.X, -half.X, half.X), rel.Y, math.clamp(rel.Z, -half.Z, half.Z))
+	local world = area:PointToWorldSpace(clamped)
+	return Vector3.new(world.X, point.Y, world.Z)
+end
+
+local floorParams = RaycastParams.new()
+floorParams.FilterType = Enum.RaycastFilterType.Exclude
+floorParams.IgnoreWater = true
+
+--- Floor height under a point (skipping dinosaurs, characters and see-through or
+--- non-solid parts), or nil if nothing solid is found.
+local function floorAt(point: Vector3): number?
+	local exclude: { Instance } = {}
+	for model in dinos do
+		table.insert(exclude, model)
+	end
+	for _, p in game:GetService("Players"):GetPlayers() do
+		if p.Character then table.insert(exclude, p.Character) end
+	end
+	floorParams.FilterDescendantsInstances = exclude
+	local origin = point + Vector3.new(0, 12, 0)
+	for _ = 1, 5 do
+		local hit = Workspace:Raycast(origin, Vector3.new(0, -40, 0), floorParams)
+		if not hit then return nil end
+		local inst = hit.Instance
+		local solid = inst:IsA("Terrain") or (inst:IsA("BasePart") and inst.CanCollide and inst.Transparency < 0.9)
+		if solid and hit.Normal.Y > 0.6 then
+			return hit.Position.Y
+		end
+		table.insert(exclude, inst)
+		floorParams.FilterDescendantsInstances = exclude
+	end
+	return nil
 end
 
 local function rotateAbout(joint: Vector3, rotation: CFrame): CFrame
@@ -152,13 +200,24 @@ local function step(dino: Dino, dt: number, now: number)
 			dino.yaw += math.clamp(diff, -TURN_SPEED * dt, TURN_SPEED * dt)
 			if math.abs(diff) < 0.6 then
 				walking = true
-				dino.position += flat.Unit * math.min(WALK_SPEED * dt, flat.Magnitude)
+				local stepLength = math.min(WALK_SPEED * dt, flat.Magnitude)
+				local remaining = flat.Magnitude
+				dino.position += flat.Unit * stepLength
+				-- follow the floor height towards the target's
+				local y = dino.position.Y + (dino.target.Y - dino.position.Y) * math.clamp(stepLength / remaining, 0, 1)
+				dino.position = Vector3.new(dino.position.X, y, dino.position.Z)
 			end
 		end
 	elseif now >= dino.idleUntil then
 		local angle = rng:NextNumber(0, math.pi * 2)
 		local radius = dino.roam * math.sqrt(rng:NextNumber())
-		dino.target = dino.home + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+		local target = clampToArea(dino, dino.home + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius))
+		-- stand on the floor there (pivot = floor + the lift CageService measured)
+		local floor = floorAt(target)
+		if floor then
+			target = Vector3.new(target.X, floor + dino.footLift, target.Z)
+		end
+		dino.target = target
 	end
 
 	if walking then
