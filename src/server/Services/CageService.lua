@@ -1183,7 +1183,13 @@ function CageService.getManagerState(userId: number): any
 			})
 		end
 	end
-	table.sort(cages, function(a, b) return a.Slot < b.Slot end)
+	-- best earners first (the panel lists them in this order); same income → slot order
+	table.sort(cages, function(a, b)
+		if a.IncomePerSecond ~= b.IncomePerSecond then
+			return a.IncomePerSecond > b.IncomePerSecond
+		end
+		return a.Slot < b.Slot
+	end)
 	local inventoryDinos = 0
 	for _, item in data.Inventory do
 		if item.ItemType == "Dinosaur" then inventoryDinos += 1 end
