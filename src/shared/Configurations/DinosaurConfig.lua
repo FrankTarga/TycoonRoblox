@@ -36,7 +36,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 18,
 		IncubationTime = 40,
 		ModelName = "VelociraptorModel",
-		Icon = "rbxthumb://type=Asset&id=80524738694301&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=133381944102675&w=150&h=150",
 		Description = "A swift and cunning hunter with sharp claws.",
 	},
 	TRICERATOPS = {
@@ -46,7 +46,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 30,
 		IncubationTime = 50,
 		ModelName = "TriceratopsModel",
-		Icon = "rbxthumb://type=Asset&id=117622960653647&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=110648543388573&w=150&h=150",
 		Description = "A mighty three-horned herbivore with strong crowd appeal.",
 	},
 	SPINOSAURUS = {
@@ -56,7 +56,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 55,
 		IncubationTime = 75,
 		ModelName = "SpinosaurusModel",
-		Icon = "rbxthumb://type=Asset&id=80754695664620&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=97879438727570&w=150&h=150",
 		Description = "An apex predatory leviathan with an imposing sail.",
 	},
 	STEGOSAURUS = {
@@ -66,7 +66,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 12,
 		IncubationTime = 32,
 		ModelName = "StegosaurusModel",
-		Icon = "rbxthumb://type=Asset&id=75250329867797&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=132871669951212&w=150&h=150",
 		Description = "A gentle giant with two rows of back plates and a spiked tail.",
 	},
 	PARASAUROLOPHUS = {
@@ -76,7 +76,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 14,
 		IncubationTime = 34,
 		ModelName = "ParasaurolophusModel",
-		Icon = "rbxthumb://type=Asset&id=140553089807473&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=125506228083111&w=150&h=150",
 		Description = "A herbivore that trumpets through its long, curved head crest.",
 	},
 	DILOPHOSAURUS = {
@@ -86,7 +86,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 20,
 		IncubationTime = 42,
 		ModelName = "DilophosaurusModel",
-		Icon = "rbxthumb://type=Asset&id=134335824839538&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=115826746053336&w=150&h=150",
 		Description = "A quick predator crowned with a pair of thin head crests.",
 	},
 	PACHYCEPHALOSAURUS = {
@@ -96,7 +96,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 32,
 		IncubationTime = 52,
 		ModelName = "PachycephalosaurusModel",
-		Icon = "rbxthumb://type=Asset&id=113482773328012&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=79970549862739&w=150&h=150",
 		Description = "A head-butting dinosaur with a thick, knobbly skull dome.",
 	},
 	PROTOCERATOPS = {
@@ -106,7 +106,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 16,
 		IncubationTime = 36,
 		ModelName = "ProtoceratopsModel",
-		Icon = "rbxthumb://type=Asset&id=118250086220387&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=74419839465590&w=150&h=150",
 		Description = "A sturdy little desert herbivore with a bony neck frill.",
 	},
 	OVIRAPTOR = {
@@ -116,7 +116,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 24,
 		IncubationTime = 46,
 		ModelName = "OviraptorModel",
-		Icon = "rbxthumb://type=Asset&id=95127796125056&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=125130959257735&w=150&h=150",
 		Description = "A feathered nest-guarder with a toothless beak and a rounded crest.",
 	},
 	CARNOTAURUS = {
@@ -126,7 +126,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 34,
 		IncubationTime = 54,
 		ModelName = "CarnotaurusModel",
-		Icon = "rbxthumb://type=Asset&id=99275423691768&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=77675415970211&w=150&h=150",
 		Description = "A fast horned hunter of the canyons, with tiny arms and a big bite.",
 	},
 	PACHYRHINOSAURUS = {
@@ -136,7 +136,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 28,
 		IncubationTime = 48,
 		ModelName = "PachyrhinosaurusModel",
-		Icon = "rbxthumb://type=Asset&id=137607220733470&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=135815626577396&w=150&h=150",
 		Description = "A frost-hardy herd animal that rams through snow with its thick nose boss.",
 	},
 	TROODON = {
@@ -146,7 +146,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 42,
 		IncubationTime = 58,
 		ModelName = "TroodonModel",
-		Icon = "rbxthumb://type=Asset&id=78549721890387&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=90469159738579&w=150&h=150",
 		Description = "A clever, big-eyed hunter of the long polar night, wrapped in snowy feathers.",
 	},
 	NANUQSAURUS = {
@@ -156,7 +156,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 50,
 		IncubationTime = 72,
 		ModelName = "NanuqsaurusModel",
-		Icon = "rbxthumb://type=Asset&id=88813575108999&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=87067465084642&w=150&h=150",
 		Description = "The 'polar bear lizard': a fluffy arctic tyrannosaur ruling the frozen north.",
 	},
 	ANKYLOSAURUS = {
@@ -166,7 +166,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 22,
 		IncubationTime = 45,
 		ModelName = "AnkylosaurusModel",
-		Icon = "rbxthumb://type=Asset&id=82603071948831&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=80320368335093&w=150&h=150",
 		Description = "A walking tank covered in armour, swinging a bony tail club.",
 	},
 	PTERANODON = {
@@ -176,7 +176,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 38,
 		IncubationTime = 55,
 		ModelName = "PteranodonModel",
-		Icon = "rbxthumb://type=Asset&id=80393943519378&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=80956469222062&w=150&h=150",
 		Description = "A crested flying reptile that rules the icy skies.",
 	},
 	BRACHIOSAURUS = {
@@ -186,7 +186,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 90,
 		IncubationTime = 110,
 		ModelName = "BrachiosaurusModel",
-		Icon = "rbxthumb://type=Asset&id=94346643732972&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=115296055918435&w=150&h=150",
 		Description = "A towering giant whose neck reaches above the treetops.",
 	},
 	MOSASAURUS = {
@@ -196,7 +196,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 160,
 		IncubationTime = 150,
 		ModelName = "MosasaurusModel",
-		Icon = "rbxthumb://type=Asset&id=115120316527105&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=112163121842645&w=150&h=150",
 		Description = "The terror of the ancient seas, with jaws full of teeth.",
 	},
 	-- Volcanic Ridge species: the strongest of each rarity
@@ -207,7 +207,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 32,
 		IncubationTime = 50,
 		ModelName = "KentrosaurusModel",
-		Icon = "rbxthumb://type=Asset&id=86797331102883&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=81899210420152&w=150&h=150",
 		Description = "A spiky plant-eater with lava-warm plates that glow in the dark.",
 	},
 	ALLOSAURUS = {
@@ -217,7 +217,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 48,
 		IncubationTime = 62,
 		ModelName = "AllosaurusModel",
-		Icon = "rbxthumb://type=Asset&id=94098197141191&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=95994273742926&w=150&h=150",
 		Description = "A fierce horned hunter that stalks the smoking ridges.",
 	},
 	THERIZINOSAURUS = {
@@ -227,7 +227,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 68,
 		IncubationTime = 80,
 		ModelName = "TherizinosaurusModel",
-		Icon = "rbxthumb://type=Asset&id=88031389486838&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=137808776350874&w=150&h=150",
 		Description = "A feathered giant with enormous scythe claws, used only to pick leaves.",
 	},
 	GIGANOTOSAURUS = {
@@ -237,7 +237,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 120,
 		IncubationTime = 125,
 		ModelName = "GiganotosaurusModel",
-		Icon = "rbxthumb://type=Asset&id=94780524766720&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=117291512889274&w=150&h=150",
 		Description = "A colossal magma-striped predator, even longer than the T-Rex.",
 	},
 	-- More Beginner Excavation Site species
@@ -248,7 +248,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 13,
 		IncubationTime = 33,
 		ModelName = "IguanodonModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=76058126653207&w=150&h=150",
 		Description = "A friendly herbivore with a spiky thumb on each hand.",
 	},
 	MAIASAURA = {
@@ -258,7 +258,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 19,
 		IncubationTime = 40,
 		ModelName = "MaiasauraModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=98343238757543&w=150&h=150",
 		Description = "The 'good mother lizard', a duck-billed dinosaur that cared for its nest.",
 	},
 	-- More Desert Canyon species
@@ -269,7 +269,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 17,
 		IncubationTime = 37,
 		ModelName = "GallimimusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=96884948336383&w=150&h=150",
 		Description = "A speedy ostrich-like runner that races across the dunes in flocks.",
 	},
 	OURANOSAURUS = {
@@ -279,7 +279,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 36,
 		IncubationTime = 56,
 		ModelName = "OuranosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=119383978655114&w=150&h=150",
 		Description = "A sail-backed desert herbivore that used its sail to keep cool.",
 	},
 	-- More Frozen Tundra species
@@ -290,7 +290,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 30,
 		IncubationTime = 49,
 		ModelName = "EdmontosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=117893464848559&w=150&h=150",
 		Description = "A big herd hadrosaur that chews tough frozen plants with hundreds of teeth.",
 	},
 	CRYOLOPHOSAURUS = {
@@ -300,7 +300,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 53,
 		IncubationTime = 74,
 		ModelName = "CryolophosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=82880705440144&w=150&h=150",
 		Description = "The 'frozen crested lizard', an icy hunter with a curly crest.",
 	},
 } :: { [string]: DinosaurInfo }
