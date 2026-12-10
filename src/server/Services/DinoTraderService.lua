@@ -170,7 +170,12 @@ local function buildTent(base: CFrame): Model
 				x.CanQuery = false
 			end
 		end
-		d:ScaleTo(0.6)
+		-- relative to its size (imported models carry their own scale factor), ~3.3 studs long
+		local _, dsize = d:GetBoundingBox()
+		local longest = math.max(dsize.X, dsize.Z)
+		if longest > 0 then
+			d:ScaleTo(d:GetScale() * 3.3 / longest)
+		end
 		d:PivotTo(base * CFrame.new(-8.8, 0, -3) * CFrame.Angles(0, math.rad(20), 0))
 		d.Parent = tent
 	end
