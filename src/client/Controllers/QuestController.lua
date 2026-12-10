@@ -1,7 +1,9 @@
 --!strict
 --[[
 	QuestController
-	  - Mission card under the HUD stats: current mission, progress bar, reward.
+	  - Mission tracker (top centre): the NPC missions the player accepted, as a nested
+	    cascade: the "QUESTS" header folds the list, each mission line folds its
+	    objectives. Hidden while no mission is accepted.
 	  - Big banner for level ups and finished missions.
 	  - Short toasts (HUDController.notify) for purchase feedback.
 	Driven by the server: QuestUpdated (mission + progress) and ProgressNotice.
@@ -21,12 +23,16 @@ local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 
 local HUDController = nil
 
-local card: Frame? = nil
-local header: TextLabel? = nil
-local titleLabel: TextLabel? = nil
-local progressLabel: TextLabel? = nil
-local fill: Frame? = nil
+local tracker: Frame? = nil
 local bannerHolder: Frame? = nil
+
+-- Tracker state (this session): the whole list folded, and each mission's objectives folded
+local trackerOpen = true
+local folded: { [string]: boolean } = {} -- NpcID → objectives hidden
+local lastQuests: { any } = {}
+
+local TRACKER_W = 330
+local ROW_DARK = Color3.fromRGB(22, 28, 52)
 
 local function build()
 	local gui = Instance.new("ScreenGui")
@@ -35,51 +41,22 @@ local function build()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Mission line (top centre): small gold "MISSION 1/15", the mission in compact
-	-- outlined text, and a slim progress bar with the count and the reward.
+	-- Mission tracker (top centre): a "QUESTS" header that folds the whole list, then
+	-- one row per accepted NPC mission that folds its objectives (a nested cascade).
 	local frame = Instance.new("Frame")
-	frame.Name = "MissionCard"
+	frame.Name = "QuestTracker"
 	frame.AnchorPoint = Vector2.new(0.5, 0)
 	frame.Position = UDim2.new(0.5, 0, 0, 6)
-	frame.Size = UDim2.fromOffset(460, 70)
+	frame.Size = UDim2.fromOffset(TRACKER_W, 0)
+	frame.AutomaticSize = Enum.AutomaticSize.Y
 	frame.BackgroundTransparency = 1
 	frame.Visible = false
 	frame.Parent = gui
-
-	local h = UIKit.label(frame, "MISSION", 13, UIKit.Colors.Gold, UIKit.Theme.Font)
-	h.TextXAlignment = Enum.TextXAlignment.Center
-	h.Position = UDim2.fromOffset(0, 0)
-	h.Size = UDim2.new(1, 0, 0, 16)
-
-	local t = UIKit.label(frame, "", 22, UIKit.Colors.Text, UIKit.Theme.Font)
-	t.TextXAlignment = Enum.TextXAlignment.Center
-	t.Position = UDim2.fromOffset(0, 16)
-	t.Size = UDim2.new(1, 0, 0, 28)
-	local tStroke = t:FindFirstChildOfClass("UIStroke")
-	if tStroke then tStroke.Thickness = 2.5 end
-
-	local track = Instance.new("Frame")
-	track.AnchorPoint = Vector2.new(0.5, 0)
-	track.Position = UDim2.new(0.5, 0, 0, 48)
-	track.Size = UDim2.fromOffset(200, 18)
-	track.BackgroundColor3 = Color3.fromRGB(30, 36, 60)
-	track.BorderSizePixel = 0
-	track.Parent = frame
-	UIKit.corner(track, 9)
-	UIKit.stroke(track, UIKit.Theme.Outline, 2)
-
-	local f = Instance.new("Frame")
-	f.Size = UDim2.fromScale(0, 1)
-	f.BackgroundColor3 = UIKit.Colors.Gold
-	f.BorderSizePixel = 0
-	f.Parent = track
-	UIKit.corner(f, 9)
-	UIKit.gradient(f, 0.3)
-
-	local p = UIKit.label(track, "", 12, UIKit.Colors.Text, UIKit.Theme.Font)
-	p.TextXAlignment = Enum.TextXAlignment.Center
-	p.Size = UDim2.fromScale(1, 1)
-	p.ZIndex = 2
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 3)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Parent = frame
 
 	-- Banner area (top centre, under the mission line)
 	local holder = Instance.new("Frame")
@@ -90,25 +67,120 @@ local function build()
 	holder.BackgroundTransparency = 1
 	holder.Parent = gui
 
-	card, header, titleLabel, progressLabel, fill, bannerHolder = frame, h, t, p, f, holder
+	tracker, bannerHolder = frame, holder
+end
+
+--- A clickable row of the tracker (header or mission line).
+local function row(parent: Instance, order: number, height: number, color: Color3, transparency: number): TextButton
+	local b = Instance.new("TextButton")
+	b.AutoButtonColor = false
+	b.Text = ""
+	b.LayoutOrder = order
+	b.Size = UDim2.fromOffset(TRACKER_W, height)
+	b.BackgroundColor3 = color
+	b.BackgroundTransparency = transparency
+	b.BorderSizePixel = 0
+	b.Parent = parent
+	UIKit.corner(b, 8)
+	UIKit.stroke(b, UIKit.Theme.Outline, 2)
+	return b
+end
+
+local function renderTracker()
+	local frame = tracker
+	if not frame then return end
+	for _, child in frame:GetChildren() do
+		if child:IsA("GuiObject") then child:Destroy() end
+	end
+	local quests = lastQuests
+	frame.Visible = #quests > 0
+	if #quests == 0 then return end
+
+	local ready = 0
+	for _, q in quests do
+		if q.Complete then ready += 1 end
+	end
+
+	-- header: folds the whole list
+	local head = row(frame, 0, 30, UIKit.Colors.Panel, 0.15)
+	local headText = UIKit.label(head, string.format("📜 QUESTS (%d)%s", #quests, if ready > 0 then string.format("  ·  %d ready!", ready) else ""),
+		17, UIKit.Colors.Gold, UIKit.Theme.Font)
+	headText.Position = UDim2.fromOffset(10, 0)
+	headText.Size = UDim2.new(1, -40, 1, 0)
+	local headArrow = UIKit.label(head, if trackerOpen then "▾" else "▸", 18, UIKit.Colors.Text, UIKit.Theme.Font)
+	headArrow.TextXAlignment = Enum.TextXAlignment.Right
+	headArrow.AnchorPoint = Vector2.new(1, 0)
+	headArrow.Position = UDim2.new(1, -10, 0, 0)
+	headArrow.Size = UDim2.new(0, 24, 1, 0)
+	head.Activated:Connect(function()
+		trackerOpen = not trackerOpen
+		renderTracker()
+	end)
+	if not trackerOpen then return end
+
+	local order = 1
+	for _, q in quests do
+		local npcId = tostring(q.NpcID)
+		local isFolded = folded[npcId] == true
+		local objectives = if typeof(q.Objectives) == "table" then q.Objectives else {}
+
+		-- mission line: folds its objectives
+		local line = row(frame, order, 26, ROW_DARK, 0.2)
+		order += 1
+		local title = UIKit.label(line, string.format("%s %s · %s", if isFolded then "▸" else "▾", tostring(q.NpcName), tostring(q.Title)),
+			14, if q.Complete then UIKit.Colors.Money else UIKit.Colors.Text, UIKit.Theme.Font)
+		title.Position = UDim2.fromOffset(10, 0)
+		title.Size = UDim2.new(1, -110, 1, 0)
+		local doneCount = 0
+		for _, o in objectives do
+			if (tonumber(o.Current) or 0) >= (tonumber(o.Target) or 1) then doneCount += 1 end
+		end
+		local status = UIKit.label(line, if q.Complete then "✅ Turn in" else string.format("%d/%d", doneCount, #objectives),
+			13, if q.Complete then UIKit.Colors.Money else UIKit.Colors.SubText, UIKit.Theme.Font)
+		status.TextXAlignment = Enum.TextXAlignment.Right
+		status.AnchorPoint = Vector2.new(1, 0)
+		status.Position = UDim2.new(1, -10, 0, 0)
+		status.Size = UDim2.fromOffset(96, 26)
+		line.Activated:Connect(function()
+			folded[npcId] = not isFolded
+			renderTracker()
+		end)
+
+		if not isFolded then
+			if q.Complete then
+				local hint = row(frame, order, 20, ROW_DARK, 0.45)
+				order += 1
+				hint.Active = false
+				local t = UIKit.label(hint, "Talk to " .. tostring(q.NpcName) .. " to claim", 12, UIKit.Colors.Money)
+				t.Position = UDim2.fromOffset(26, 0)
+				t.Size = UDim2.new(1, -36, 1, 0)
+			else
+				for _, o in objectives do
+					local current, target = tonumber(o.Current) or 0, math.max(1, tonumber(o.Target) or 1)
+					local done = current >= target
+					local sub = row(frame, order, 20, ROW_DARK, 0.45)
+					order += 1
+					sub.Active = false
+					local t = UIKit.label(sub, (if done then "✓ " else "• ") .. tostring(o.Text), 12,
+						if done then UIKit.Colors.Money else UIKit.Colors.SubText)
+					t.Position = UDim2.fromOffset(26, 0)
+					t.Size = UDim2.new(1, -110, 1, 0)
+					local c = UIKit.label(sub, string.format("%d/%d", current, target), 12,
+						if done then UIKit.Colors.Money else UIKit.Colors.Text)
+					c.TextXAlignment = Enum.TextXAlignment.Right
+					c.AnchorPoint = Vector2.new(1, 0)
+					c.Position = UDim2.new(1, -10, 0, 0)
+					c.Size = UDim2.fromOffset(80, 20)
+				end
+			end
+		end
+	end
 end
 
 local function updateCard(payload: any)
-	if not card or not header or not titleLabel or not progressLabel or not fill then return end
-	if typeof(payload) ~= "table" then return end
-	card.Visible = true
-	if payload.Done then
-		header.Text = "MISSIONS"
-		titleLabel.Text = "All missions complete!"
-		progressLabel.Text = "Keep growing your park"
-		fill.Size = UDim2.fromScale(1, 1)
-		return
-	end
-	header.Text = string.format("MISSION %d/%d", payload.Index or 0, payload.Total or 0)
-	titleLabel.Text = tostring(payload.Title or "")
-	local current, target = tonumber(payload.Current) or 0, math.max(1, tonumber(payload.Target) or 1)
-	progressLabel.Text = string.format("%d / %d   ·   💵 $%d   ⭐ %d XP", current, target, tonumber(payload.Reward) or 0, tonumber(payload.XP) or 0)
-	TweenService:Create(fill, TweenInfo.new(0.3), { Size = UDim2.fromScale(math.clamp(current / target, 0, 1), 1) }):Play()
+	if typeof(payload) ~= "table" or typeof(payload.Quests) ~= "table" then return end
+	lastQuests = payload.Quests
+	renderTracker()
 end
 
 -- Banners arrive together (level up + mission + discovery + milestone): show them in turn.

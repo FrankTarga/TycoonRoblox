@@ -372,6 +372,10 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 	local xpGained = UpgradeConfig.scaleXP(playerData, EconomyConfig.getExcavationXP(fossilItem) * ItemUtils.getZoneXPMultiplier(fossilItem))
 	playerData.XP += xpGained
 	playerData.Statistics.TotalFossilsExcavated += 1
+	-- per zone, for the NPC missions ("dig 8 in the Desert Canyon")
+	local zoneDigs = playerData.Statistics.ZoneDigs or {}
+	playerData.Statistics.ZoneDigs = zoneDigs
+	zoneDigs[zoneInfo.ZoneID] = (zoneDigs[zoneInfo.ZoneID] or 0) + 1
 	if newPlayer then
 		onboarding.Digs += 1
 		if onboarding.Digs >= EconomyConfig.OnboardingDigs then

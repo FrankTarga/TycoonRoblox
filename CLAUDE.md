@@ -59,7 +59,10 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   4 levels: 6/9/12/15, sequential `upgradeCage`; skins applied by `CageSkins` with props from `MapAssets`;
   "Cage limit reached" on every add path; old saves over capacity keep all dinosaurs); income, Index discovery (`registerDiscovery`),
   Variant Album (`registerVariant`), bonus XP via `fireXPUpdate(…, bonus=true)` (capped by `EconomyConfig.capBonusXP`).
-- `QuestService` — missions (`QuestConfig`, append new ones at the end: saves store `QuestIndex`) and level rewards
+- `QuestService` — NPC missions (`QuestConfig.Chains[NpcID]`, 5 per NPC; saves store `NpcQuests[NpcID] = { Step, Accepted }`,
+  so append, never reorder): talk → dialog (NpcDialog) → Accept / Claim (RemoteFunction NpcQuestAction); "!"/"?" over
+  the NPC; collapsible tracker (QuestController). Counts use lifetime `Statistics` (incl. `ZoneDigs`,
+  `UncommonPlusCleaned`, `TotalMerges`). The old automatic chain (`QuestIndex`) is gone. Also level rewards
   (`RewardConfig.getLevelReward`, paid through `RewardService.grant`).
 - Others: `PlotService`, `ShopService`, `ProgressionService`, `UnlockService`, `ParkUpgradeService`, `TravelService`,
   `RewardService`, `AnnounceService`, `EventService`, `LeaderboardService`, `FriendService`, `VisitService`, `TradeService`.

@@ -430,6 +430,9 @@ function MergeService.collectMerge(userId: number): (boolean, string, Types.Item
 		return false, "Could not add the dinosaur to your inventory"
 	end
 	awardXP(userId, data)
+	if data.Statistics then -- NPC missions ("merge 3 times")
+		data.Statistics.TotalMerges = (data.Statistics.TotalMerges or 0) + 1
+	end
 	fireState(userId)
 	require(script.Parent.AnnounceService).rareFind(userId, item, "Merge")
 	print(string.format("[MergeService] Player %d collected %s.", userId, ItemUtils.getDisplayName(item)))

@@ -232,6 +232,18 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 	if typeof(raw.QuestIndex) ~= "number" then
 		raw.QuestIndex = default.QuestIndex
 	end
+	-- NPC missions: NpcID → { Step >= 1, Accepted }
+	do
+		local clean = {}
+		if typeof(raw.NpcQuests) == "table" then
+			for npcId, state in raw.NpcQuests do
+				if typeof(npcId) == "string" and typeof(state) == "table" and typeof(state.Step) == "number" then
+					clean[npcId] = { Step = math.max(1, math.floor(state.Step)), Accepted = state.Accepted == true }
+				end
+			end
+		end
+		raw.NpcQuests = clean
+	end
 
 	-- Dinosaur Index: keep only DinosaurID (string) → true entries; older profiles get {}.
 	if typeof(raw.DiscoveredDinosaurs) ~= "table" then
@@ -335,6 +347,15 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 		raw.Statistics.TotalDNAExtracted = raw.Statistics.TotalDNAExtracted or 0
 		raw.Statistics.TotalDinosaursIncubated = raw.Statistics.TotalDinosaursIncubated or 0
 		raw.Statistics.TotalMoneyEarned = raw.Statistics.TotalMoneyEarned or 0
+		local digs = {}
+		if typeof(raw.Statistics.ZoneDigs) == "table" then
+			for zoneId, n in raw.Statistics.ZoneDigs do
+				if typeof(zoneId) == "string" and typeof(n) == "number" then digs[zoneId] = n end
+			end
+		end
+		raw.Statistics.ZoneDigs = digs
+		raw.Statistics.UncommonPlusCleaned = if typeof(raw.Statistics.UncommonPlusCleaned) == "number" then raw.Statistics.UncommonPlusCleaned else 0
+		raw.Statistics.TotalMerges = if typeof(raw.Statistics.TotalMerges) == "number" then raw.Statistics.TotalMerges else 0
 	end
 
 	return raw :: Types.PlayerData

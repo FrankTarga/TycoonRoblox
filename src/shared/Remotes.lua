@@ -47,7 +47,8 @@ Remotes.Events = {
 	EquipmentUpdated     = "EquipmentUpdated",      -- Server → Client
 	ZonesUpdated         = "ZonesUpdated",          -- Server → Client
 	PlotUpdated          = "PlotUpdated",           -- Server → Client
-	QuestUpdated         = "QuestUpdated",          -- Server → Client (current mission + progress)
+	QuestUpdated         = "QuestUpdated",          -- Server → Client ({ Quests }: accepted NPC missions + progress)
+	NpcDialog            = "NpcDialog",             -- Server → Client (talked to an NPC: QuestService.getDialog)
 	ProgressNotice       = "ProgressNotice",        -- Server → Client (level up, mission done, purchase messages)
 	IndexUpdated         = "IndexUpdated",          -- Server -> Client (Dinosaur Index: { [DinosaurID] = true }, NewDinosaurID?, Reward?)
 	MergeStateUpdated    = "MergeStateUpdated",     -- Server -> Client (the player's own Merge Station state, see MergeService)
@@ -101,6 +102,9 @@ Remotes.Functions = {
 	-- Park Upgrades (ParkUpgradeService): → { Success, Message?, Money, Levels }
 	GetParkUpgrades = "GetParkUpgrades",
 	BuyParkUpgrade  = "BuyParkUpgrade",   -- (UpgradeID)
+
+	-- NPC missions (QuestService): (NpcID, "Accept" | "Claim") → { Success, Message, Dialog }
+	NpcQuestAction = "NpcQuestAction",
 
 	-- Trading (TradeService); all → { Success, Message }
 	TradeRequest  = "TradeRequest",   -- (targetUserId)

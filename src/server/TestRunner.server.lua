@@ -49,6 +49,7 @@ local function runAllSuites()
 	local cageManagerSpec   = require(TestsFolder:WaitForChild("CageManager.spec"))
 	local moundsSpec        = require(TestsFolder:WaitForChild("Mounds.spec"))
 	local cageUpgradeSpec   = require(TestsFolder:WaitForChild("CageUpgrade.spec"))
+	local npcQuestsSpec     = require(TestsFolder:WaitForChild("NpcQuests.spec"))
 	local DiggingService    = require(ServerScriptService.Services.DiggingService)
 	local MoundService      = require(ServerScriptService.Services.MoundService)
 
@@ -71,6 +72,7 @@ local function runAllSuites()
 	cageManagerSpec(CarryingService, CageService) -- Cage Manager panel
 	cageUpgradeSpec(CarryingService, CageService) -- cage levels, capacity limit, migration
 	moundsSpec(DiggingService, MoundService) -- dirt mounds in the dig zones
+	npcQuestsSpec(require(ServerScriptService.Services.QuestService), require(ServerScriptService.Services.DataService)) -- NPC missions
 
 	local results = TestFramework.runAll()
 

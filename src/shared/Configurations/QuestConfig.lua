@@ -1,22 +1,33 @@
 --!strict
 --[[
 	QuestConfig
-	The mission chain shown in the HUD. One mission at a time, in order; each pays its
-	Reward when its goal is reached. Progress is read from PlayerData, so missions keep
-	working after a rejoin and need no extra bookkeeping. The chain runs from the first
-	dig to the Volcanic Ridge and a complete Index; new missions appended at the end
-	reach players who had finished the old chain (QuestIndex just points past it).
+	NPC missions: each zone NPC (NpcConfig) gives a chain of 5 missions, one at a time.
+	The player talks to the NPC to accept a mission and comes back to turn it in when every
+	objective is done (QuestService). A mission can have several objectives; each one's
+	progress is read from PlayerData, so counts include everything done since the start
+	of the game (lifetime Statistics) and "have in the cage" goals look at the cage now.
+	Saves store PlayerData.NpcQuests[NpcID] = { Step, Accepted }: append new missions at
+	the end of a chain, never reorder.
 ]]
 
 local QuestConfig = {}
 
-export type Quest = {
-	Title: string,
-	Reward: number,
-	XP: number, -- big on purpose: missions are the main XP boost early on (×UpgradeConfig.scaleXP)
+export type Objective = {
+	Text: string,
 	Target: number,
 	Progress: (data: any) -> number,
 }
+
+export type Quest = {
+	Title: string,
+	Reward: number, -- money
+	XP: number,     -- ×UpgradeConfig.scaleXP, then capped like every bonus (EconomyConfig.capBonusXP)
+	Objectives: { Objective },
+}
+
+-------------------------------------------------------------------------
+-- Progress readers
+-------------------------------------------------------------------------
 
 local function stat(name: string): (data: any) -> number
 	return function(data: any): number
@@ -24,20 +35,58 @@ local function stat(name: string): (data: any) -> number
 	end
 end
 
-local function occupiedCages(data: any): number
-	local count = 0
-	for _, cage in data.CageAssignments or {} do
-		if cage.DinosaurItem or cage.DinosaurID then
-			count += 1
-		end
+local function zoneDigs(zoneId: string): (data: any) -> number
+	return function(data: any): number
+		local digs = data.Statistics and data.Statistics.ZoneDigs
+		return if typeof(digs) == "table" then (digs[zoneId] or 0) else 0
 	end
-	return count
 end
 
-local function owns(equipmentId: string): (data: any) -> number
+--- The dinosaur items in the player's cage.
+local function cagedItems(data: any): { any }
+	local list = {}
+	for _, cage in data.CageAssignments or {} do
+		if typeof(cage) == "table" and typeof(cage.DinosaurItem) == "table" then
+			table.insert(list, cage.DinosaurItem)
+		end
+	end
+	return list
+end
+
+local function occupiedCages(data: any): number
+	return #cagedItems(data)
+end
+
+--- 1 when a caged dinosaur passes `test`, else 0.
+local function cagedWith(test: (item: any) -> boolean): (data: any) -> number
 	return function(data: any): number
-		local owned = data.Equipment and data.Equipment.OwnedEquipment or {}
-		return if table.find(owned, equipmentId) then 1 else 0
+		for _, item in cagedItems(data) do
+			if test(item) then return 1 end
+		end
+		return 0
+	end
+end
+
+local function species(...: string): (data: any) -> number
+	local ids = { ... }
+	return cagedWith(function(item: any): boolean
+		return table.find(ids, item.DinosaurID or item.ConfigID) ~= nil
+	end)
+end
+
+local function sizeAtLeast(name: string): (item: any) -> boolean
+	local VariantConfig = require(script.Parent.VariantConfig)
+	local min = VariantConfig.getSize(name).Order
+	return function(item: any): boolean
+		return VariantConfig.getSize(item.SizeTier).Order >= min
+	end
+end
+
+local function skinAtLeast(name: string): (item: any) -> boolean
+	local VariantConfig = require(script.Parent.VariantConfig)
+	local min = VariantConfig.getSkin(name).Order
+	return function(item: any): boolean
+		return VariantConfig.getSkin(item.SkinTier).Order >= min
 	end
 end
 
@@ -47,105 +96,142 @@ local function unlocked(zoneId: string): (data: any) -> number
 	end
 end
 
-local function level(data: any): number
-	return data.Level or 1
-end
-
---- The species a zone can drop (unique DinosaurIDs of its fossil pool).
-local function zoneSpecies(zoneId: string): { string }
-	local ZoneConfig = require(script.Parent.ZoneConfig)
-	local FossilConfig = require(script.Parent.FossilConfig)
-	local zone = ZoneConfig.getZone(zoneId)
-	local list: { string } = {}
-	for _, fossilId in (if zone then zone.AvailableFossils else {}) do
-		local fossil = FossilConfig.Fossils[fossilId]
-		if fossil and not table.find(list, fossil.DinosaurID) then
-			table.insert(list, fossil.DinosaurID)
-		end
-	end
-	return list
-end
-
---- Species of `zoneId` already in the Index (discovered = placed in a cage once).
-local function discoveredIn(zoneId: string): (data: any) -> number
-	local species = zoneSpecies(zoneId)
-	return function(data: any): number
-		local n = 0
-		for _, id in species do
-			if data.DiscoveredDinosaurs and data.DiscoveredDinosaurs[id] then n += 1 end
-		end
-		return n
-	end
-end
-
-local function totalDiscovered(data: any): number
-	local n = 0
-	for _ in data.DiscoveredDinosaurs or {} do n += 1 end
-	return n
-end
-
-local function parkUpgradeLevels(data: any): number
-	local n = 0
-	for _, level in data.ParkUpgrades or {} do
-		if typeof(level) == "number" then n += level end
-	end
-	return n
-end
-
-local function allSpeciesCount(): number
-	local n = 0
-	for _ in require(script.Parent.DinosaurConfig).Dinosaurs do n += 1 end
-	return n
-end
-
-local function bestUpgrade(data: any): number
-	local best = 0
+--- Bought any tool beyond the starting two, or upgraded a machine once.
+local function betterGear(data: any): number
+	local owned = data.Equipment and data.Equipment.OwnedEquipment or {}
+	if #owned > 2 then return 1 end
 	for _, level in data.MachineUpgrades or {} do
-		best = math.max(best, level)
+		if typeof(level) == "number" and level >= 1 then return 1 end
 	end
-	return best
+	return 0
 end
 
-QuestConfig.Quests = {
-	-- The first eight pay half the XP they used to (they made levels 1–5 fly by).
-	{ Title = "Dig up your first fossil", Reward = 50, XP = 50, Target = 1, Progress = stat("TotalFossilsExcavated") },
-	{ Title = "Clean a fossil at your Cleaning Station", Reward = 50, XP = 50, Target = 1, Progress = stat("TotalFossilsCleaned") },
-	{ Title = "Extract DNA from a fossil", Reward = 75, XP = 75, Target = 1, Progress = stat("TotalDNAExtracted") },
-	{ Title = "Hatch a dinosaur in the Incubator", Reward = 100, XP = 100, Target = 1, Progress = stat("TotalDinosaursIncubated") },
-	{ Title = "Put a dinosaur in your cage", Reward = 100, XP = 100, Target = 1, Progress = occupiedCages },
-	{ Title = "Earn $200 (dinosaurs and sales)", Reward = 100, XP = 125, Target = 200, Progress = stat("TotalMoneyEarned") },
-	{ Title = "Have 2 dinosaurs in your cage", Reward = 150, XP = 150, Target = 2, Progress = occupiedCages },
-	{ Title = "Upgrade a machine (R at a machine)", Reward = 150, XP = 175, Target = 1, Progress = bestUpgrade },
-	-- The rest of the chain keeps the player in the Beginner site until the Desert
-	-- Canyon opens at level 8 (see ZoneConfig).
-	{ Title = "Buy the Iron Shovel at the Tool Shop", Reward = 200, XP = 500, Target = 1, Progress = owns("IRON_SHOVEL") },
-	{ Title = "Fill your cage (4 dinosaurs)", Reward = 250, XP = 600, Target = 4, Progress = occupiedCages },
-	{ Title = "Hatch 10 dinosaurs", Reward = 300, XP = 800, Target = 10, Progress = stat("TotalDinosaursIncubated") },
-	{ Title = "Reach level 5", Reward = 400, XP = 1000, Target = 5, Progress = level },
-	-- (was "Buy a cage slot": the cage now grows by levels, CageConfig; the first costs $20,000)
-	{ Title = "Fill your cage (6 dinosaurs)", Reward = 500, XP = 1200, Target = 6, Progress = occupiedCages },
-	{ Title = "Reach level 8", Reward = 600, XP = 1500, Target = 8, Progress = level },
-	{ Title = "Unlock the Desert Canyon", Reward = 800, XP = 2000, Target = 1, Progress = unlocked("DESERT_CANYON") },
-	-- After the Desert: goals up to the Volcanic Ridge, so there is always a next step.
-	{ Title = "Discover 3 Desert Canyon species (cage them)", Reward = 1000, XP = 3000, Target = 3, Progress = discoveredIn("DESERT_CANYON") },
-	{ Title = "Buy the Golden Shovel at the Tool Shop", Reward = 1200, XP = 3000, Target = 1, Progress = owns("GOLDEN_SHOVEL") },
-	{ Title = "Hatch 25 dinosaurs", Reward = 1500, XP = 3500, Target = 25, Progress = stat("TotalDinosaursIncubated") },
-	{ Title = "Buy 5 Park Upgrade levels", Reward = 1500, XP = 3500, Target = 5, Progress = parkUpgradeLevels },
-	{ Title = "Discover every Desert Canyon species", Reward = 2500, XP = 5000, Target = #zoneSpecies("DESERT_CANYON"), Progress = discoveredIn("DESERT_CANYON") },
-	{ Title = "Reach level 14", Reward = 3000, XP = 5000, Target = 14, Progress = level },
-	{ Title = "Earn $50,000 in total", Reward = 3000, XP = 5000, Target = 50000, Progress = stat("TotalMoneyEarned") },
-	{ Title = "Reach level 18", Reward = 4000, XP = 6000, Target = 18, Progress = level },
-	{ Title = "Unlock the Frozen Tundra", Reward = 5000, XP = 6000, Target = 1, Progress = unlocked("FROZEN_TUNDRA") },
-	{ Title = "Discover 4 Frozen Tundra species (cage them)", Reward = 6000, XP = 7000, Target = 4, Progress = discoveredIn("FROZEN_TUNDRA") },
-	{ Title = "Hatch 75 dinosaurs", Reward = 7000, XP = 7000, Target = 75, Progress = stat("TotalDinosaursIncubated") },
-	{ Title = "Reach level 25", Reward = 8000, XP = 8000, Target = 25, Progress = level },
-	{ Title = "Unlock the Volcanic Ridge", Reward = 10000, XP = 8000, Target = 1, Progress = unlocked("VOLCANIC_RIDGE") },
-	{ Title = "Discover 4 Volcanic Ridge species (cage them)", Reward = 12000, XP = 10000, Target = 4, Progress = discoveredIn("VOLCANIC_RIDGE") },
-	{ Title = "Complete the Dinosaur Index", Reward = 25000, XP = 15000, Target = allSpeciesCount(), Progress = totalDiscovered },
-} :: { Quest }
+local function cageLevel(data: any): number
+	return data.CageLevel or 1
+end
 
-function QuestConfig.getQuest(index: number): Quest?
-	return QuestConfig.Quests[index]
+--- What the cage pays per second (with the Park Hype upgrade), like the leaderboard.
+function QuestConfig.incomePerSecond(data: any): number
+	local ItemUtils = require(script.Parent.Parent.Modules.ItemUtils)
+	local UpgradeConfig = require(script.Parent.UpgradeConfig)
+	local total = 0
+	for _, item in cagedItems(data) do
+		total += ItemUtils.getDinosaurIncomePerSecond(item)
+	end
+	return math.floor(total * UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(data, "INCOME")))
+end
+
+local function objective(text: string, target: number, progress: (data: any) -> number): Objective
+	return { Text = text, Target = target, Progress = progress }
+end
+
+-------------------------------------------------------------------------
+-- Chains (NpcID → missions in order)
+-------------------------------------------------------------------------
+
+QuestConfig.Chains = {
+	PROF_CROC = {
+		{ Title = "First Steps", Reward = 150, XP = 150, Objectives = {
+			objective("Dig 3 fossils in the Beginner Site", 3, zoneDigs("BEGINNER_SITE")),
+			objective("Clean 3 fossils", 3, stat("TotalFossilsCleaned")),
+		} },
+		{ Title = "Life in the Park", Reward = 300, XP = 250, Objectives = {
+			objective("Extract DNA twice", 2, stat("TotalDNAExtracted")),
+			objective("Hatch 2 dinosaurs", 2, stat("TotalDinosaursIncubated")),
+			objective("Have 2 dinosaurs in your cage", 2, occupiedCages),
+		} },
+		{ Title = "Better Gear", Reward = 500, XP = 350, Objectives = {
+			objective("Buy a new tool or upgrade a machine", 1, betterGear),
+		} },
+		{ Title = "Variant Hunter", Reward = 900, XP = 500, Objectives = {
+			objective("Cage a Large+ or Silver+ dinosaur", 1, cagedWith(function(item: any): boolean
+				return sizeAtLeast("Large")(item) or skinAtLeast("Silver")(item)
+			end)),
+		} },
+		{ Title = "Genetic Experiment", Reward = 1800, XP = 800, Objectives = {
+			objective("Merge at the Merge Station", 1, stat("TotalMerges")),
+			objective("Unlock the Desert Canyon", 1, unlocked("DESERT_CANYON")),
+		} },
+	},
+	MAYA = {
+		{ Title = "Scorching Sands", Reward = 2500, XP = 1000, Objectives = {
+			objective("Dig 8 fossils in the Desert Canyon", 8, zoneDigs("DESERT_CANYON")),
+		} },
+		{ Title = "Agile Predator", Reward = 4000, XP = 1400, Objectives = {
+			objective("Cage a Velociraptor or Oviraptor", 1, species("VELOCIRAPTOR", "OVIRAPTOR")),
+		} },
+		{ Title = "Golden Relic", Reward = 7500, XP = 2000, Objectives = {
+			objective("Cage a Gold+ dinosaur", 1, cagedWith(skinAtLeast("Gold"))),
+		} },
+		{ Title = "Growing Park", Reward = 12000, XP = 2800, Objectives = {
+			objective("Upgrade your cage to level 2", 2, cageLevel),
+			objective("Earn $250/s", 250, QuestConfig.incomePerSecond),
+		} },
+		{ Title = "The Horned King", Reward = 22000, XP = 4000, Objectives = {
+			objective("Cage a Carnotaurus", 1, species("CARNOTAURUS")),
+		} },
+	},
+	DR_FROST = {
+		{ Title = "Glacial Dig", Reward = 8000, XP = 1500, Objectives = {
+			objective("Dig 15 fossils in the Frozen Tundra", 15, zoneDigs("FROZEN_TUNDRA")),
+		} },
+		{ Title = "Tough Ice", Reward = 12000, XP = 2000, Objectives = {
+			objective("Clean 10 Uncommon+ fossils", 10, stat("UncommonPlusCleaned")),
+		} },
+		{ Title = "Arctic Wings and Horns", Reward = 18000, XP = 2500, Objectives = {
+			objective("Cage a Pteranodon or Troodon", 1, species("PTERANODON", "TROODON")),
+		} },
+		{ Title = "Elite Merge", Reward = 25000, XP = 3200, Objectives = {
+			objective("Merge 3 times", 3, stat("TotalMerges")),
+			objective("Cage a Giant+ dinosaur", 1, cagedWith(sizeAtLeast("Giant"))),
+		} },
+		{ Title = "Polar Predator", Reward = 40000, XP = 4500, Objectives = {
+			objective("Cage a Nanuqsaurus", 1, species("NANUQSAURUS")),
+		} },
+	},
+	IGNIS = {
+		{ Title = "Walking on Ash", Reward = 55000, XP = 5500, Objectives = {
+			objective("Dig 25 fossils in the Volcanic Ridge", 25, zoneDigs("VOLCANIC_RIDGE")),
+		} },
+		{ Title = "Crystal Shine", Reward = 80000, XP = 7000, Objectives = {
+			objective("Cage a Diamond+ dinosaur", 1, cagedWith(skinAtLeast("Diamond"))),
+		} },
+		{ Title = "Land Titan", Reward = 120000, XP = 9000, Objectives = {
+			objective("Cage a Brachiosaurus", 1, species("BRACHIOSAURUS")),
+		} },
+		{ Title = "Colossal Proportions", Reward = 180000, XP = 12000, Objectives = {
+			objective("Cage a Titanic+ dinosaur", 1, cagedWith(sizeAtLeast("Titanic"))),
+			objective("Earn $5,000/s", 5000, QuestConfig.incomePerSecond),
+		} },
+		{ Title = "Legend of the Ancient Seas", Reward = 300000, XP = 18000, Objectives = {
+			objective("Cage a Mosasaurus", 1, species("MOSASAURUS")),
+		} },
+	},
+} :: { [string]: { Quest } }
+
+--- NPCs with missions, in the order the tracker lists them.
+QuestConfig.NpcOrder = { "PROF_CROC", "MAYA", "DR_FROST", "IGNIS" }
+
+function QuestConfig.getQuest(npcId: string, step: number): Quest?
+	local chain = QuestConfig.Chains[npcId]
+	return if chain then chain[step] else nil
+end
+
+function QuestConfig.chainLength(npcId: string): number
+	local chain = QuestConfig.Chains[npcId]
+	return if chain then #chain else 0
+end
+
+--- Each objective's { Text, Current (capped), Target }, and whether all are done.
+function QuestConfig.evaluate(quest: Quest, data: any): ({ { Text: string, Current: number, Target: number } }, boolean)
+	local rows = {}
+	local done = true
+	for _, o in quest.Objectives do
+		local current = math.min(math.floor(o.Progress(data)), o.Target)
+		if current < o.Target then done = false end
+		table.insert(rows, { Text = o.Text, Current = current, Target = o.Target })
+	end
+	return rows, done
 end
 
 return QuestConfig

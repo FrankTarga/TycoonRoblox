@@ -72,7 +72,14 @@ export type PlayerStatistics = {
 	TotalDNAExtracted: number,
 	TotalDinosaursIncubated: number,
 	TotalMoneyEarned: number,
+	ZoneDigs: { [string]: number },   -- ZoneID → fossils dug there (NPC missions)
+	UncommonPlusCleaned: number,      -- fossils of rarity Uncommon or better cleaned
+	TotalMerges: number,              -- merged dinosaurs collected at the Merge Station
 }
+
+--- One NPC's mission chain (QuestConfig.Chains[NpcID]): Step = the mission offered or
+--- in progress (past the end = chain finished), Accepted = taken from the NPC.
+export type NpcQuestState = { Step: number, Accepted: boolean }
 
 ----------------------------------------------------------------------
 -- Full player data (persisted to DataStore)
@@ -94,7 +101,8 @@ export type PlayerData = {
 	MachineStates: { [string]: MachineStateData }, -- MachineID → state
 	MachineUpgrades: { [string]: number },         -- MachineID → speed upgrade level (0 = none)
 	ParkUpgrades: { [string]: number },            -- Park Upgrades console: UpgradeID → level (UpgradeConfig)
-	QuestIndex: number,                            -- Current mission (index into QuestConfig.Quests)
+	QuestIndex: number,                            -- legacy (old automatic mission chain), ignored
+	NpcQuests: { [string]: NpcQuestState },        -- NPC missions: NpcID → step + accepted (QuestService)
 	DiscoveredDinosaurs: { [string]: boolean },    -- Dinosaur Index: DinosaurID → true once first placed in a cage (reward paid)
 	DiscoveredFossils: { [string]: boolean },      -- FossilID → true once dug (the first dig of each gets the big reveal)
 	IndexAlbum: { [string]: any },                 -- Variant Album: DinosaurID → { Sizes, Skins, Claimed } (AlbumConfig)
@@ -131,6 +139,7 @@ function Types.getDefaultPlayerData(): PlayerData
 		MachineUpgrades = { DNA_EXTRACTOR = 0, INCUBATOR = 0 },
 		ParkUpgrades = {},
 		QuestIndex = 1,
+		NpcQuests = {},
 		DiscoveredDinosaurs = {},
 		DiscoveredFossils = {},
 		IndexAlbum = {},
@@ -144,6 +153,9 @@ function Types.getDefaultPlayerData(): PlayerData
 			TotalDNAExtracted = 0,
 			TotalDinosaursIncubated = 0,
 			TotalMoneyEarned = 0,
+			ZoneDigs = {},
+			UncommonPlusCleaned = 0,
+			TotalMerges = 0,
 		},
 	}
 end

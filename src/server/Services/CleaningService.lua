@@ -199,6 +199,10 @@ local function completeCleaning(userId: number, item: Types.ItemData): Types.Ite
 		EconomyConfig.XPPerCleaning * require(ReplicatedStorage.Modules.ItemUtils).getZoneXPMultiplier(item))
 	if data.Statistics then
 		data.Statistics.TotalFossilsCleaned = (data.Statistics.TotalFossilsCleaned or 0) + 1
+		local rarity = require(ReplicatedStorage.Configurations.RarityConfig).Rarities[item.Rarity or ""]
+		if rarity and rarity.Order >= 2 then -- Uncommon or better (NPC missions)
+			data.Statistics.UncommonPlusCleaned = (data.Statistics.UncommonPlusCleaned or 0) + 1
+		end
 	end
 
 	local player = Players:GetPlayerByUserId(userId)

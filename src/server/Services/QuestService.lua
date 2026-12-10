@@ -1,9 +1,12 @@
 --!strict
 --[[
 	QuestService
-	  - Mission chain (QuestConfig): checks the current mission of every loaded player once
-	    a second, pays its reward when the goal is reached and moves to the next one.
-	    Progress is sent to the client (QuestUpdated) whenever it changes.
+	  - NPC missions (QuestConfig.Chains): talking to a zone NPC (its "TalkPrompt") sends
+	    the player a dialog (NpcDialog): offer, progress, ready to turn in, or done. The
+	    client answers with RemoteFunction NpcQuestAction(npcId, "Accept" | "Claim"),
+	    checked here (zone open, near the NPC, mission state). Turning in pays money + XP
+	    (bonus-capped). Accepted missions and their progress go to the tracker
+	    (QuestUpdated) whenever they change.
 	  - Level-up rewards: when a player's level goes up (any service can level them up),
 	    grants RewardConfig.getLevelReward(level) (money, plus fossils on even levels and
 	    every 5/10) and tells the client what the new level gave and unlocked.
@@ -21,6 +24,7 @@ local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
 local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig)
 local UpgradeConfig = require(ReplicatedStorage.Configurations.UpgradeConfig)
 local RewardConfig = require(ReplicatedStorage.Configurations.RewardConfig)
+local NpcConfig = require(ReplicatedStorage.Configurations.NpcConfig)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 
 local QuestService = {}
@@ -38,11 +42,17 @@ local function getRemote(name: string): RemoteEvent?
 	return if remote and remote:IsA("RemoteEvent") then remote else nil
 end
 
-local function fireMoney(player: Player, money: number)
-	local remote = getRemote("MoneyUpdated")
+--- Fires a RemoteEvent to a player (skipped for the specs' stand-in players).
+local function fire(player: Player, name: string, ...: any)
+	if typeof(player) ~= "Instance" then return end
+	local remote = getRemote(name)
 	if remote then
-		remote:FireClient(player, money)
+		remote:FireClient(player, ...)
 	end
+end
+
+local function fireMoney(player: Player, money: number)
+	fire(player, "MoneyUpdated", money)
 end
 
 -------------------------------------------------------------------------
@@ -51,10 +61,7 @@ end
 
 --- Sends a message to the player. kind: "LevelUp" | "Quest" | "Info" | "Error".
 function QuestService.notice(player: Player, kind: string, title: string, text: string?)
-	local remote = getRemote("ProgressNotice")
-	if remote then
-		remote:FireClient(player, { Kind = kind, Title = title, Text = text or "" })
-	end
+	fire(player, "ProgressNotice", { Kind = kind, Title = title, Text = text or "" })
 end
 
 -------------------------------------------------------------------------
@@ -101,35 +108,142 @@ end
 -- MISSIONS
 -------------------------------------------------------------------------
 
-local function sendQuest(player: Player, data: any)
-	local quest = QuestConfig.getQuest(data.QuestIndex)
-	local payload
-	if quest then
-		local current = math.min(quest.Progress(data), quest.Target)
-		payload = {
-			Index = data.QuestIndex,
-			Total = #QuestConfig.Quests,
-			Title = quest.Title,
-			Current = current,
-			Target = quest.Target,
-			Reward = quest.Reward,
-			XP = UpgradeConfig.scaleXP(data, quest.XP or 0), -- shown on the mission card
-		}
-	else
-		payload = { Index = data.QuestIndex, Total = #QuestConfig.Quests, Done = true }
+--- The player's state for one NPC's chain (created on first use).
+local function stateOf(data: any, npcId: string): { Step: number, Accepted: boolean }
+	data.NpcQuests = data.NpcQuests or {}
+	local state = data.NpcQuests[npcId]
+	if not state then
+		state = { Step = 1, Accepted = false }
+		data.NpcQuests[npcId] = state
 	end
+	return state
+end
 
-	local key = string.format("%s|%s|%s", tostring(payload.Index), tostring(payload.Current), tostring(payload.Done))
+local function zoneOpen(data: any, zoneId: string): boolean
+	local zone = ZoneConfig.getZone(zoneId)
+	if zone and zone.UnlockCost <= 0 then return true end
+	return table.find(data.UnlockedZones or {}, zoneId) ~= nil
+end
+
+--- What a mission looks like on the client (dialog and tracker).
+local function questView(data: any, npcId: string, quest: QuestConfig.Quest): any
+	local rows, done = QuestConfig.evaluate(quest, data)
+	local npc = NpcConfig.getNpc(npcId)
+	local state = stateOf(data, npcId)
+	return {
+		NpcID = npcId,
+		NpcName = if npc then npc.Name else npcId,
+		Step = state.Step,
+		Total = QuestConfig.chainLength(npcId),
+		Title = quest.Title,
+		Objectives = rows,
+		Complete = done,
+		Reward = quest.Reward,
+		XP = UpgradeConfig.scaleXP(data, quest.XP or 0), -- before the bonus cap
+	}
+end
+
+--- The dialog for talking to `npcId`: Mode "Locked" | "Offer" | "Progress" | "Ready" | "Done".
+function QuestService.getDialog(data: any, npcId: string): any
+	local npc = NpcConfig.getNpc(npcId)
+	if not npc then return nil end
+	if not zoneOpen(data, npc.ZoneID) then
+		return { NpcID = npcId, Mode = "Locked" }
+	end
+	local state = stateOf(data, npcId)
+	local quest = QuestConfig.getQuest(npcId, state.Step)
+	if not quest then
+		return { NpcID = npcId, Mode = "Done" }
+	end
+	local view = questView(data, npcId, quest)
+	view.Mode = if not state.Accepted then "Offer" elseif view.Complete then "Ready" else "Progress"
+	return view
+end
+
+--- Tracker payload: every accepted mission, in NPC order.
+local function sendQuests(player: Player, data: any)
+	local list = {}
+	local keyParts = {}
+	for _, npcId in QuestConfig.NpcOrder do
+		local state = data.NpcQuests and data.NpcQuests[npcId]
+		local quest = if state and state.Accepted then QuestConfig.getQuest(npcId, state.Step) else nil
+		if quest then
+			local view = questView(data, npcId, quest)
+			table.insert(list, view)
+			local counts = {}
+			for _, row in view.Objectives do table.insert(counts, tostring(row.Current)) end
+			table.insert(keyParts, npcId .. state.Step .. ":" .. table.concat(counts, ","))
+		end
+	end
+	-- marks over the NPCs: "!" = a mission to accept, "?" = one to turn in
+	local marks = {}
+	for _, npc in NpcConfig.Npcs do
+		local dialog = QuestService.getDialog(data, npc.NpcID)
+		local mark = if not dialog then nil elseif dialog.Mode == "Offer" then "!" elseif dialog.Mode == "Ready" then "?" else nil
+		if mark then
+			marks[npc.NpcID] = mark
+			table.insert(keyParts, npc.NpcID .. mark)
+		end
+	end
+	local key = table.concat(keyParts, "|")
 	if lastSent[player.UserId] == key then return end
 	lastSent[player.UserId] = key
 
-	local remote = getRemote("QuestUpdated")
-	if remote then
-		remote:FireClient(player, payload)
-	end
+	fire(player, "QuestUpdated", { Quests = list, Marks = marks })
 end
 
---- Completes every mission whose goal is already met (in order) and pays them.
+local function nearNpc(player: Player, npcId: string): boolean
+	local folder = workspace:FindFirstChild("Npcs")
+	local model = folder and folder:FindFirstChild(npcId)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not model or not model:IsA("Model") or not root then return false end
+	return (model:GetPivot().Position - root.Position).Magnitude <= NpcConfig.TalkDistance + 8
+end
+
+--- Accepts the NPC's current mission. → ok, message
+function QuestService.accept(player: Player, npcId: string): (boolean, string)
+	local data = DataService.getPlayerData(player.UserId) :: any
+	if not data then return false, "Data not loaded" end
+	local dialog = QuestService.getDialog(data, npcId)
+	if not dialog or dialog.Mode ~= "Offer" then return false, "Nothing to accept" end
+	stateOf(data, npcId).Accepted = true
+	lastSent[player.UserId] = nil
+	sendQuests(player, data)
+	return true, "Mission accepted!"
+end
+
+--- Turns in the NPC's finished mission: pays it and moves to the next. → ok, message
+function QuestService.claim(player: Player, npcId: string): (boolean, string)
+	local data = DataService.getPlayerData(player.UserId) :: any
+	if not data then return false, "Data not loaded" end
+	local dialog = QuestService.getDialog(data, npcId)
+	if not dialog or dialog.Mode ~= "Ready" then return false, "Mission not finished yet" end
+	local state = stateOf(data, npcId)
+	local quest = QuestConfig.getQuest(npcId, state.Step) :: QuestConfig.Quest
+	-- step first, so a repeated request can never pay twice
+	state.Step += 1
+	state.Accepted = false
+
+	data.Money += quest.Reward
+	data.Statistics.TotalMoneyEarned = (data.Statistics.TotalMoneyEarned or 0) + quest.Reward
+	-- a one-time bonus: shares the burst budget with discoveries (EconomyConfig.capBonusXP)
+	local xp = EconomyConfig.capBonusXP(data, UpgradeConfig.scaleXP(data, quest.XP or 0))
+	data.XP = (data.XP or 0) + xp
+	local leveled = EconomyConfig.syncLevel(data)
+
+	fireMoney(player, data.Money)
+	fire(player, "XPUpdated", data.XP)
+	if leveled then
+		fire(player, "LevelUpdated", data.Level)
+	end
+	QuestService.notice(player, "Quest", "Mission complete!",
+		string.format("%s  ·  +%s  ·  +%d XP", quest.Title, ItemUtils.formatMoney(quest.Reward), xp))
+	lastSent[player.UserId] = nil
+	sendQuests(player, data)
+	return true, "Mission complete!"
+end
+
+--- Level rewards and the tracker, once a second.
 function QuestService.check(player: Player)
 	local data = DataService.getPlayerData(player.UserId) :: any
 	if not data then return end
@@ -141,32 +255,7 @@ function QuestService.check(player: Player)
 	end
 	seenLevel[player.UserId] = data.Level
 
-	local paid = false
-	local leveled = false
-	while true do
-		local quest = QuestConfig.getQuest(data.QuestIndex)
-		if not quest or quest.Progress(data) < quest.Target then break end
-		data.Money += quest.Reward
-		-- a one-time bonus: shares the burst budget with discoveries (EconomyConfig.capBonusXP)
-		local xp = EconomyConfig.capBonusXP(data, UpgradeConfig.scaleXP(data, quest.XP or 0))
-		data.XP = (data.XP or 0) + xp
-		-- level now, so a "Reach level N" mission right after can complete in this loop
-		if EconomyConfig.syncLevel(data) then leveled = true end
-		data.QuestIndex += 1
-		paid = true
-		QuestService.notice(player, "Quest", "Mission complete!", string.format("%s  ·  +$%d  ·  +%d XP", quest.Title, quest.Reward, xp))
-	end
-	if paid then
-		fireMoney(player, data.Money)
-		local xpRemote = getRemote("XPUpdated")
-		if xpRemote then xpRemote:FireClient(player, data.XP) end
-		if leveled then
-			local levelRemote = getRemote("LevelUpdated")
-			if levelRemote then levelRemote:FireClient(player, data.Level) end
-		end
-	end
-
-	sendQuest(player, data)
+	sendQuests(player, data)
 end
 
 -------------------------------------------------------------------------
@@ -180,6 +269,48 @@ function QuestService.init()
 		lastSent[player.UserId] = nil
 		seenLevel[player.UserId] = nil
 	end)
+
+	-- Talking to an NPC (prompts made by NpcService) → the dialog for this player
+	local function hookPrompt(prompt: Instance)
+		if not prompt:IsA("ProximityPrompt") or prompt.Name ~= "TalkPrompt" then return end
+		local model = prompt:FindFirstAncestorWhichIsA("Model")
+		local npcId = if model then tostring(model:GetAttribute("NpcID") or model.Name) else ""
+		prompt.Triggered:Connect(function(player: Player)
+			local data = DataService.getPlayerData(player.UserId)
+			local dialog = if data then QuestService.getDialog(data, npcId) else nil
+			local remote = getRemote("NpcDialog")
+			if dialog and remote then remote:FireClient(player, dialog) end
+		end)
+	end
+	task.spawn(function()
+		local folder = workspace:WaitForChild("Npcs", 60)
+		if not folder then return end
+		folder.DescendantAdded:Connect(hookPrompt)
+		for _, d in folder:GetDescendants() do hookPrompt(d) end
+	end)
+
+	local functions = ReplicatedStorage:WaitForChild("RemoteFunctions", 10)
+	local action = functions and functions:WaitForChild("NpcQuestAction", 5) :: RemoteFunction?
+	if action then
+		action.OnServerInvoke = function(player: Player, npcId: any, kind: any)
+			if typeof(npcId) ~= "string" or not NpcConfig.getNpc(npcId) then
+				return { Success = false, Message = "Unknown NPC" }
+			end
+			if not nearNpc(player, npcId) then
+				return { Success = false, Message = "Walk closer to talk" }
+			end
+			local ok, message
+			if kind == "Accept" then
+				ok, message = QuestService.accept(player, npcId)
+			elseif kind == "Claim" then
+				ok, message = QuestService.claim(player, npcId)
+			else
+				return { Success = false, Message = "Unknown action" }
+			end
+			local data = DataService.getPlayerData(player.UserId)
+			return { Success = ok, Message = message, Dialog = if data then QuestService.getDialog(data, npcId) else nil }
+		end
+	end
 
 	task.spawn(function()
 		while true do
