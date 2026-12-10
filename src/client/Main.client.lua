@@ -135,6 +135,7 @@ local TeleportController = require(Controllers:WaitForChild("TeleportController"
 local ParkUpgradeController = require(Controllers:WaitForChild("ParkUpgradeController"))
 local BackpackController = require(Controllers:WaitForChild("BackpackController"))
 local ShopZoneController = require(Controllers:WaitForChild("ShopZoneController"))
+local NpcController = require(Controllers:WaitForChild("NpcController"))
 
 PromptUIController.init()
 PlotController.init()
@@ -167,6 +168,7 @@ TeleportController.init()
 ParkUpgradeController.init()
 BackpackController.init()
 ShopZoneController.init()
+NpcController.init()
 
 -- Controllers to be hooked in future phases:
 -- local UIController = require(Controllers.UIController)

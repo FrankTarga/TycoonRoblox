@@ -87,6 +87,7 @@ local VisitService         = require(Services.VisitService)
 local TradeService         = require(Services.TradeService)
 local MoundService         = require(Services.MoundService)
 local ParkUpgradeService   = require(Services.ParkUpgradeService)
+local NpcService           = require(Services.NpcService)
 
 DataService.init()
 InventoryService.init()
@@ -113,6 +114,7 @@ EventService.init()
 VisitService.init()
 TradeService.init()
 ParkUpgradeService.init()
+NpcService.init()
 
 print("[Server] Services initialized.")
 
