@@ -9,6 +9,7 @@
 	  UIKit.Colors / UIKit.Theme   palette and fonts
 	  UIKit.corner / stroke / textStroke / gradient
 	  UIKit.label / button / setButton / window
+	  UIKit.pressFeedback(btn, lip?)  hover grow + press sink
 	  UIKit.sideButton(...)       the big buttons on the screen edges:
 	                               "Left"  = wide (icon + name), left column
 	                               "Right" = square (icon + small name), right column
@@ -114,6 +115,43 @@ function UIKit.button(parent: Instance, text: string, color: Color3): TextButton
 	UIKit.stroke(b, UIKit.Theme.Outline, 2.5)
 	UIKit.gradient(b)
 	return b
+end
+
+--- Hover and press feedback: the button grows a little under the mouse and sinks
+--- while held (a UIScale, so it never changes the layout). `lip`: an optional frame
+--- drawn under the button as its 3D edge; the button slides down onto it when pressed.
+function UIKit.pressFeedback(b: GuiButton, lip: GuiObject?)
+	local TweenService = game:GetService("TweenService")
+	local scale = Instance.new("UIScale")
+	scale.Parent = b
+	local rest = b.Position
+	local depth = if lip then lip.Position.Y.Offset - rest.Y.Offset else 0
+	local quick = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local hovering, holding = false, false
+	local function update()
+		local active = b.Active
+		local target = if holding and active then 0.97 elseif hovering and active then 1.04 else 1
+		TweenService:Create(scale, quick, { Scale = target }):Play()
+		if lip then
+			local down = if holding and active then depth * 0.7 else 0
+			TweenService:Create(b, quick, { Position = rest + UDim2.fromOffset(0, down) }):Play()
+		end
+	end
+	b.MouseEnter:Connect(function() hovering = true; update() end)
+	b.MouseLeave:Connect(function() hovering = false; holding = false; update() end)
+	b.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			holding = true
+			update()
+		end
+	end)
+	b.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			holding = false
+			if input.UserInputType == Enum.UserInputType.Touch then hovering = false end
+			update()
+		end
+	end)
 end
 
 --- Sets a button's look for an enabled or disabled action.

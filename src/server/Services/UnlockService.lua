@@ -5,6 +5,8 @@
 	  - Machine speed upgrades: a physical console with a round button next to the DNA
 	    Extractor and Incubator of each plot, clicked or tapped (ClickDetector, tag
 	    UpgradeButton; MachineConfig.Upgrades, each level cuts the processing time).
+	  - Cage upgrade: the same console in front of the pen's right gate panel, selling the
+	    next cage level (CageService.upgradeCage, like the Cage Manager's header button).
 	  - Zone unlocks: a force-field barrier around every locked dig zone with an unlock
 	    console in front (tag UnlockButton; ProgressionService.unlockZone). Players see and
 	    bump into a barrier only until they unlock that zone (client ZoneBarrierController).
@@ -18,6 +20,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local CageConfig = require(ReplicatedStorage.Configurations.CageConfig)
 local MachineConfig = require(ReplicatedStorage.Configurations.MachineConfig)
 local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
 
@@ -27,6 +30,7 @@ local DataService = nil
 local PlotService = nil
 local ProgressionService = nil
 local QuestService = nil
+local CageService = nil
 
 local REACH = 14
 
@@ -193,10 +197,12 @@ local function consoleFrame(machine: Model): CFrame
 	return CFrame.lookAt(spot, spot + front)
 end
 
-local function buildButton(machine: Model): ButtonParts
+--- Builds the upgrade console (the "SPEED UP" pad look) standing at `base` (floor level,
+--- front = −Z towards the player) and parents it to `owner`. Shared by the machine
+--- consoles and the cage upgrade console.
+local function buildConsole(owner: Instance, base: CFrame, titleText: string): ButtonParts
 	local model = Instance.new("Model")
 	model.Name = "UpgradeButton"
-	local base = consoleFrame(machine)
 
 	local H = 3
 	local console = newPart(model, "Console", Vector3.new(2.2, H, 1.4), base * CFrame.new(0, H / 2, 0), CONSOLE_COLOR, Enum.Material.Metal)
@@ -219,7 +225,7 @@ local function buildButton(machine: Model): ButtonParts
 	gui.LightInfluence = 0.2
 	gui.Parent = console
 	local title = newLabel(gui, "Title", UDim2.fromScale(0.08, 0.08), UDim2.fromScale(0.84, 0.2), Enum.Font.GothamBlack, TRIM_COLOR)
-	title.Text = "SPEED UP"
+	title.Text = titleText
 	local price = newLabel(gui, "Price", UDim2.fromScale(0.06, 0.32), UDim2.fromScale(0.88, 0.32), Enum.Font.FredokaOne, BUTTON_GREEN)
 	local detail = newLabel(gui, "Detail", UDim2.fromScale(0.08, 0.7), UDim2.fromScale(0.84, 0.2), Enum.Font.GothamBold, Color3.fromRGB(235, 240, 245))
 
@@ -235,9 +241,13 @@ local function buildButton(machine: Model): ButtonParts
 	click.Parent = model
 	model.PrimaryPart = console
 	CollectionService:AddTag(model, "UpgradeButton")
-	model.Parent = machine
+	model.Parent = owner
 
 	return { Model = model, Button = button, Title = title, Price = price, Detail = detail, Rest = rest }
+end
+
+local function buildButton(machine: Model): ButtonParts
+	return buildConsole(machine, consoleFrame(machine), "SPEED UP")
 end
 
 local function refreshMachineButton(machine: Instance, ui: ButtonParts)
@@ -344,6 +354,146 @@ local function setupMachine(machine: Instance, tag: string)
 	machine.AncestryChanged:Connect(function()
 		if not machine:IsDescendantOf(workspace) then
 			machineButtons[machine] = nil
+		end
+	end)
+end
+
+-------------------------------------------------------------------------
+-- CAGE UPGRADE CONSOLE — the same console as the machines' "SPEED UP", standing in
+-- front of the pen's right-hand gate panel. It sells the next cage level through
+-- CageService.upgradeCage, the same path as the Cage Manager's header button.
+-------------------------------------------------------------------------
+
+local CAGE_TAG = "DinosaurCage"
+local CAGE_SIDE_OFFSET = 9      -- studs from the gate centre to the console (player's right)
+local CAGE_FRONT_OFFSET = 2.6   -- studs in front of the pen's front fence
+local CAGE_STRUCTURE_REACH = 40 -- ownership check against the (big) cage model; the
+                                -- console itself must be within REACH (checked below)
+
+local cageButtons: { [Instance]: ButtonParts } = {}
+
+--- 950 → "950", 20000 → "20K", 120000 → "120K", 1500000 → "1.5M"
+local function shortMoney(n: number): string
+	local units = { "", "K", "M", "B", "T" }
+	local i = 1
+	while math.abs(n) >= 1000 and i < #units do
+		n /= 1000
+		i += 1
+	end
+	if i == 1 then return tostring(math.floor(n)) end
+	return (string.format("%.1f", n):gsub("%.0$", "")) .. units[i]
+end
+
+--- In front of the pen's gate, on the player's right, facing the player. The cage pivot
+--- looks out of the gate (towards the plot's spawn pad).
+local function cageConsoleFrame(cage: Model): CFrame
+	local pivot = cage:GetPivot()
+	local front = (pivot.LookVector * Vector3.new(1, 0, 1)).Unit
+	local right = (-front):Cross(Vector3.yAxis).Unit -- the player's right while facing the pen
+	local entrance = cage:FindFirstChild("CageEntrance")
+	local gate = if entrance and entrance:IsA("BasePart") then entrance.Position else pivot.Position
+	-- the front fence line: the gate pillars (else the entrance itself)
+	local pillar = cage:FindFirstChild("GatePillar")
+	local fenceDepth = if pillar and pillar:IsA("BasePart") then (pillar.Position - gate):Dot(front) else 0
+	local spot = gate + right * CAGE_SIDE_OFFSET + front * (fenceDepth + CAGE_FRONT_OFFSET)
+
+	-- stand on whatever is below (the plot floor)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { cage }
+	local hit = workspace:Raycast(spot + Vector3.new(0, 20, 0), Vector3.new(0, -60, 0), params)
+	local floorY = if hit then hit.Position.Y else gate.Y
+	spot = Vector3.new(spot.X, floorY, spot.Z)
+	return CFrame.lookAt(spot, spot + front)
+end
+
+local function setDisabled(ui: ButtonParts, disabled: boolean)
+	ui.Model:SetAttribute("Disabled", disabled)
+	local detector = ui.Model:FindFirstChildOfClass("ClickDetector")
+	if detector then
+		detector.MaxActivationDistance = if disabled then 0 else REACH
+	end
+end
+
+local function refreshCageButton(cage: Instance, ui: ButtonParts)
+	local owner = PlotService.getOwnerOf(cage)
+	local data = if owner then DataService.getPlayerData(owner) :: any else nil
+	local level = CageConfig.getLevel(data)
+	local nextTier = CageConfig.getNextTier(level)
+	if nextTier then
+		local canPay = data ~= nil and data.Money >= nextTier.Cost
+		local color = if canPay then BUTTON_GREEN else BUTTON_RED
+		ui.Title.Text = "UPGRADE"
+		ui.Price.Text = "$" .. shortMoney(nextTier.Cost)
+		ui.Price.TextColor3 = color
+		ui.Button.Color = color
+		ui.Detail.Text = string.format("LV %d · %d SLOTS", nextTier.Level, nextTier.Capacity)
+		setDisabled(ui, false)
+	else
+		ui.Title.Text = "CAGE"
+		ui.Price.Text = "MAX"
+		ui.Price.TextColor3 = BUTTON_GREY
+		ui.Button.Color = BUTTON_GREY
+		ui.Detail.Text = string.format("LV %d · %d SLOTS", level, CageConfig.getCapacity(level))
+		setDisabled(ui, true)
+	end
+	ui.Model:SetAttribute("Level", level)
+end
+
+--- A press of the cage console (ClickDetector, or RequestMachineUpgrade while a tool is held).
+local function pressCageButton(player: Player, cage: Instance)
+	local ui = cageButtons[cage]
+	if not ui or busy[player] then return end
+	busy[player] = true
+	task.delay(0.3, function()
+		busy[player] = nil
+	end)
+
+	-- ownership of the cage (validateInteraction), then the reach to the console itself
+	local _, reason = PlotService.validateInteraction(player.UserId, ui.Model, "Cage", CAGE_STRUCTURE_REACH)
+	if not reason then
+		local character = player.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+		local console = ui.Model.PrimaryPart
+		if root and console and (root.Position - console.Position).Magnitude > REACH + 4 then
+			reason = "Too far away"
+		end
+	end
+	if reason then
+		feedback(player, false, "Can't upgrade", reason)
+		return
+	end
+
+	local data = DataService.getPlayerData(player.UserId) :: any
+	local nextTier = CageConfig.getNextTier(CageConfig.getLevel(data))
+	pressAnimation(ui)
+	local ok, message = CageService.upgradeCage(player.UserId)
+	if ok then
+		feedback(player, true, message)
+	elseif nextTier and data and data.Money < nextTier.Cost then
+		feedback(player, false, "Can't upgrade",
+			string.format("Not enough money: you need $%s", shortMoney(nextTier.Cost - data.Money)))
+	else
+		feedback(player, false, "Can't upgrade", message)
+	end
+	refreshCageButton(cage, ui)
+end
+
+local function setupCage(cage: Instance)
+	if cageButtons[cage] or not cage:IsDescendantOf(workspace) or not cage:IsA("Model") then return end
+	if cage:FindFirstChild("UpgradeButton") then return end
+	local ui = buildConsole(cage, cageConsoleFrame(cage), "UPGRADE")
+	cageButtons[cage] = ui
+	refreshCageButton(cage, ui)
+
+	local detector = ui.Model:FindFirstChildOfClass("ClickDetector") :: ClickDetector
+	detector.MouseClick:Connect(function(player: Player)
+		pressCageButton(player, cage)
+	end)
+
+	cage.AncestryChanged:Connect(function()
+		if not cage:IsDescendantOf(workspace) then
+			cageButtons[cage] = nil
 		end
 	end)
 end
@@ -572,6 +722,7 @@ function UnlockService.init()
 	PlotService = require(ServerScriptService.Services.PlotService)
 	ProgressionService = require(ServerScriptService.Services.ProgressionService)
 	QuestService = require(ServerScriptService.Services.QuestService)
+	CageService = require(ServerScriptService.Services.CageService)
 
 	for tag in MACHINES do
 		CollectionService:GetInstanceAddedSignal(tag):Connect(function(machine)
@@ -580,6 +731,11 @@ function UnlockService.init()
 		for _, machine in CollectionService:GetTagged(tag) do
 			setupMachine(machine, tag)
 		end
+	end
+
+	CollectionService:GetInstanceAddedSignal(CAGE_TAG):Connect(setupCage)
+	for _, cage in CollectionService:GetTagged(CAGE_TAG) do
+		setupCage(cage)
 	end
 
 	setupZoneBarriers()
@@ -598,7 +754,9 @@ function UnlockService.init()
 		upgradeRemote.OnServerEvent:Connect(function(player: Player, button: any)
 			if typeof(button) ~= "Instance" or not CollectionService:HasTag(button, "UpgradeButton") then return end
 			local machine = button.Parent
-			if machine then
+			if machine and cageButtons[machine] then
+				pressCageButton(player, machine)
+			elseif machine then
 				pressButton(player, machine)
 			end
 		end)
@@ -610,6 +768,9 @@ function UnlockService.init()
 			task.wait(1)
 			for machine, ui in machineButtons do
 				refreshMachineButton(machine, ui)
+			end
+			for cage, ui in cageButtons do
+				refreshCageButton(cage, ui)
 			end
 			refreshPlayerAttributes()
 		end

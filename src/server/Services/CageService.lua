@@ -374,7 +374,8 @@ local function cageBounds(cageInstance: Instance): (CFrame?, Vector3?)
 		end
 	end
 	for _, child in cageInstance:GetChildren() do
-		if string.sub(child.Name, 1, 19) ~= "CageDinosaurVisual_" then
+		-- (the upgrade console in front of the gate, UnlockService, is not part of the pen)
+		if string.sub(child.Name, 1, 19) ~= "CageDinosaurVisual_" and child.Name ~= "UpgradeButton" then
 			if child:IsA("BasePart") then add(child) end
 			for _, d in child:GetDescendants() do
 				if d:IsA("BasePart") then add(d) end

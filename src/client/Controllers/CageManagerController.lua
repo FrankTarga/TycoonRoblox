@@ -9,8 +9,11 @@
 	  - Header: "X/Y Active · Lv N" (dinosaurs caged / cage capacity / cage level) and
 	    "⬆ LV n · m SLOTS [$price]", which buys the next cage level (CageConfig;
 	    CageService.upgradeCage via UpgradeCage): more slots and a new skin.
-	  - "Equipar Melhores": the server fills the cage with the best earners among
-	    the caged and inventory dinosaurs (CageService.equipBestDinosaurs).
+	    The same upgrade is sold by the console in front of the pen (UnlockService).
+	  - "Equip Best" (bottom of the panel, with a backpack-count badge): the server fills
+	    the cage with the best earners among the caged and inventory dinosaurs
+	    (CageService.equipBestDinosaurs).
+	  - The panel sits above the event pill ("Meteors in …") and scales down to fit.
 	  - One row per caged dinosaur: model on a rarity-coloured tile, name, money per
 	    second, and a red "Vender" button (press twice: the first press asks to confirm).
 	    Empty slots show as "Empty Slot" at the end.
@@ -35,10 +38,16 @@ local player = Players.LocalPlayer
 
 local PANEL_W, PANEL_H = 370, 430
 local ROW_H = 74
+local EQUIP_H = 52           -- Equip Best button height
+local EQUIP_LIP = 5          -- its darker 3D edge showing below it
+local BOTTOM_AREA = 10 + EQUIP_H + EQUIP_LIP + 4 + 22 + 4 -- margin, button, lip, gap, status line, gap
+local TOP_MARGIN = 12
+local DEFAULT_BOTTOM = 16 + 44 + 12 -- the event pill (EventController) plus a gap
 local OUTLINE = Color3.fromRGB(12, 18, 32)
 local ORANGE = Color3.fromRGB(255, 140, 40)
 local RED = Color3.fromRGB(225, 40, 45)
 local GREEN = Color3.fromRGB(60, 190, 80)
+local GREEN_DARK = Color3.fromRGB(30, 110, 45)
 local WOOD = Color3.fromRGB(205, 160, 110)
 local SLIDE = TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
@@ -48,10 +57,12 @@ local panel: Frame? = nil
 local pawButton: TextButton? = nil
 local countLabel: TextLabel? = nil
 local buyButton: TextButton? = nil
-local equipButton: TextButton? = nil
+local equipBadge: TextLabel? = nil
+local panelBottom = DEFAULT_BOTTOM -- px kept free under the panel (the event pill)
 local list: ScrollingFrame? = nil
 local statusLabel: TextLabel? = nil
 
+local fitPanel: (() -> ())? = nil
 local isOpen = false
 local busy = false
 local state: any = nil
@@ -298,10 +309,9 @@ local function render()
 			buyButton.BackgroundColor3 = UIKit.Colors.Disabled
 		end
 	end
-	if equipButton then
-		equipButton.Text = if state.InventoryDinosaurs > 0
-			then string.format("⭐ Equip Best (%d in backpack)", state.InventoryDinosaurs)
-			else "⭐ Equip Best"
+	if equipBadge then
+		equipBadge.Visible = state.InventoryDinosaurs > 0
+		equipBadge.Text = string.format("%d in backpack", state.InventoryDinosaurs)
 	end
 end
 
@@ -342,7 +352,8 @@ function CageManagerController.open()
 	if not panel then return end
 	isOpen = true
 	panel.Visible = true
-	TweenService:Create(panel, SLIDE, { Position = UDim2.new(1, -12, 0.5, 0) }):Play()
+	if fitPanel then fitPanel() end
+	TweenService:Create(panel, SLIDE, { Position = UDim2.new(1, -12, 1, -panelBottom) }):Play()
 	-- the panel slides over the right column: hide the whole column meanwhile
 	local column = pawButton and pawButton.Parent
 	if column and column:IsA("GuiObject") then column.Visible = false end
@@ -352,7 +363,7 @@ end
 function CageManagerController.close()
 	if not panel then return end
 	isOpen = false
-	local tween = TweenService:Create(panel, SLIDE, { Position = UDim2.new(1, PANEL_W + 60, 0.5, 0) })
+	local tween = TweenService:Create(panel, SLIDE, { Position = UDim2.new(1, PANEL_W + 60, 1, -panelBottom) })
 	tween:Play()
 	tween.Completed:Once(function()
 		if not isOpen and panel then panel.Visible = false end
@@ -386,8 +397,9 @@ local function build()
 	-- Panel (starts off-screen to the right)
 	local frame = Instance.new("Frame")
 	frame.Name = "Panel"
-	frame.AnchorPoint = Vector2.new(1, 0.5)
-	frame.Position = UDim2.new(1, PANEL_W + 60, 0.5, 0)
+	-- anchored bottom-right, sitting just above the event pill ("Meteors in …")
+	frame.AnchorPoint = Vector2.new(1, 1)
+	frame.Position = UDim2.new(1, PANEL_W + 60, 1, -panelBottom)
 	frame.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
 	frame.BackgroundColor3 = Color3.fromRGB(34, 37, 46)
 	frame.BorderSizePixel = 0
@@ -397,18 +409,34 @@ local function build()
 	UIKit.stroke(frame, OUTLINE, 3)
 	panel = frame
 
+	-- Fit between the top of the screen and the event pill (scaled down on small
+	-- screens, e.g. phones); the UIScale shrinks it towards its bottom-right anchor.
 	local scale = Instance.new("UIScale")
 	scale.Parent = frame
+	local watchedPill: GuiObject? = nil
 	local function fit()
-		local camera = workspace.CurrentCamera
-		if not camera then return end
-		local v = camera.ViewportSize
-		scale.Scale = math.min(1, (v.Y - 24) / PANEL_H, (v.X - 80) / (PANEL_W + 50))
+		local screenSize = gui.AbsoluteSize
+		if screenSize.Y <= 0 then return end
+		local bottom = DEFAULT_BOTTOM
+		local eventGui = player.PlayerGui:FindFirstChild("EventGui")
+		local pill = if eventGui then eventGui:FindFirstChild("EventPill") :: GuiObject? else nil
+		if pill then
+			if pill ~= watchedPill then
+				watchedPill = pill
+				pill:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+				pill:GetPropertyChangedSignal("Visible"):Connect(fit)
+			end
+			if pill.Visible then
+				bottom = math.max(bottom, screenSize.Y - pill.AbsolutePosition.Y + 12)
+			end
+		end
+		panelBottom = bottom
+		scale.Scale = math.clamp(math.min((screenSize.Y - bottom - TOP_MARGIN) / PANEL_H, (screenSize.X - 80) / (PANEL_W + 50)), 0.3, 1)
+		frame.Position = UDim2.new(1, if isOpen then -12 else PANEL_W + 60, 1, -panelBottom)
 	end
-	fit()
-	if workspace.CurrentCamera then
-		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-	end
+	fitPanel = fit
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	task.defer(fit)
 
 	-- ">" collapse tab on the left edge
 	local collapse = chunkyButton(frame, ">", RED)
@@ -452,20 +480,122 @@ local function build()
 	end)
 	buyButton = buy
 
-	-- Equip best
-	local equip = chunkyButton(frame, "⭐ Equip Best", GREEN)
-	equip.Position = UDim2.fromOffset(10, 70)
-	equip.Size = UDim2.new(1, -20, 0, 42)
+	-- Equip best: at the bottom of the panel, a chunky green button on a darker lip
+	-- (its 3D edge) with a star, the name and a badge with the backpack count.
+	local lip = Instance.new("Frame")
+	lip.Name = "EquipBestLip"
+	lip.Position = UDim2.new(0, 10, 1, -10 - EQUIP_H)
+	lip.Size = UDim2.new(1, -20, 0, EQUIP_H)
+	lip.BackgroundColor3 = GREEN_DARK
+	lip.BorderSizePixel = 0
+	lip.Parent = frame
+	UIKit.corner(lip, 12)
+	UIKit.stroke(lip, OUTLINE, 3)
+
+	local equip = Instance.new("TextButton")
+	equip.Name = "EquipBest"
+	equip.AutoButtonColor = true
+	equip.Text = ""
+	equip.BackgroundColor3 = GREEN
+	equip.BorderSizePixel = 0
+	equip.Position = UDim2.new(0, 10, 1, -10 - EQUIP_H - EQUIP_LIP)
+	equip.Size = UDim2.new(1, -20, 0, EQUIP_H)
+	equip.ZIndex = 2
+	equip.Parent = frame
+	UIKit.corner(equip, 12)
+	UIKit.stroke(equip, OUTLINE, 3)
+	UIKit.gradient(equip, 0.3)
+
+	-- soft shine on the top half
+	local shine = Instance.new("Frame")
+	shine.Name = "Shine"
+	shine.Position = UDim2.fromOffset(6, 4)
+	shine.Size = UDim2.new(1, -12, 0.42, 0)
+	shine.BackgroundColor3 = Color3.new(1, 1, 1)
+	shine.BackgroundTransparency = 0.82
+	shine.BorderSizePixel = 0
+	shine.ZIndex = 2
+	shine.Parent = equip
+	UIKit.corner(shine, 8)
+
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.BackgroundTransparency = 1
+	content.Size = UDim2.fromScale(1, 1)
+	content.ZIndex = 3
+	content.Parent = equip
+	local contentPad = Instance.new("UIPadding")
+	contentPad.PaddingLeft = UDim.new(0, 12)
+	contentPad.PaddingRight = UDim.new(0, 10)
+	contentPad.PaddingTop = UDim.new(0, 7)
+	contentPad.PaddingBottom = UDim.new(0, 7)
+	contentPad.Parent = content
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.Padding = UDim.new(0, 8)
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Parent = content
+
+	local star = Instance.new("TextLabel")
+	star.Name = "Star"
+	star.LayoutOrder = 1
+	star.BackgroundTransparency = 1
+	star.Size = UDim2.new(0, 30, 1, 0)
+	star.Font = Enum.Font.GothamBold
+	star.TextScaled = true
+	star.Text = "⭐"
+	star.ZIndex = 3
+	star.Parent = content
+
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.LayoutOrder = 2
+	title.BackgroundTransparency = 1
+	title.AutomaticSize = Enum.AutomaticSize.X
+	title.Size = UDim2.new(0, 0, 1, 0)
+	title.Font = UIKit.Theme.Font
+	title.TextSize = 28
+	title.TextColor3 = Color3.new(1, 1, 1)
+	title.Text = "Equip Best"
+	title.ZIndex = 3
+	title.Parent = content
+	UIKit.textStroke(title, 2.5)
+
+	local badge = Instance.new("TextLabel")
+	badge.Name = "Badge"
+	badge.LayoutOrder = 3
+	badge.AutomaticSize = Enum.AutomaticSize.X
+	badge.Size = UDim2.new(0, 0, 0, 24)
+	badge.BackgroundColor3 = Color3.fromRGB(255, 205, 50)
+	badge.BorderSizePixel = 0
+	badge.Font = UIKit.Theme.Font
+	badge.TextSize = 15
+	badge.TextColor3 = Color3.new(1, 1, 1)
+	badge.Text = ""
+	badge.Visible = false
+	badge.ZIndex = 3
+	badge.Parent = content
+	UIKit.corner(badge, 12)
+	UIKit.stroke(badge, OUTLINE, 2)
+	UIKit.textStroke(badge, 1.5)
+	local badgePad = Instance.new("UIPadding")
+	badgePad.PaddingLeft = UDim.new(0, 8)
+	badgePad.PaddingRight = UDim.new(0, 8)
+	badgePad.Parent = badge
+	equipBadge = badge
+
+	UIKit.pressFeedback(equip, lip)
 	equip.Activated:Connect(function()
 		call("EquipBestDinosaurs")
 	end)
-	equipButton = equip
 
-	-- Rows
+	-- Rows (between the header and the bottom area: status line + Equip Best)
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "List"
-	scroll.Position = UDim2.fromOffset(8, 120)
-	scroll.Size = UDim2.new(1, -16, 1, -150)
+	scroll.Position = UDim2.fromOffset(8, 68)
+	scroll.Size = UDim2.new(1, -16, 1, -(68 + BOTTOM_AREA))
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 6
@@ -484,7 +614,7 @@ local function build()
 	list = scroll
 
 	local status = UIKit.label(frame, "", 14, UIKit.Colors.Money, Enum.Font.GothamBold)
-	status.Position = UDim2.new(0, 10, 1, -28)
+	status.Position = UDim2.new(0, 10, 1, -(BOTTOM_AREA - 2))
 	status.Size = UDim2.new(1, -20, 0, 22)
 	status.TextXAlignment = Enum.TextXAlignment.Center
 	status.TextTransparency = 1

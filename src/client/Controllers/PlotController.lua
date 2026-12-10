@@ -179,7 +179,8 @@ local function buttonAt(ray: Ray): Instance?
 	local node: Instance? = hit.Instance
 	while node and node ~= workspace do
 		if CollectionService:HasTag(node, "UpgradeButton") then
-			return if ownPlotOf(node) then node else nil
+			-- Disabled = the cage console at the max level (nothing left to buy)
+			return if ownPlotOf(node) and node:GetAttribute("Disabled") ~= true then node else nil
 		elseif CollectionService:HasTag(node, "UnlockButton") then
 			-- Zone unlock consoles are shared; hide them once the zone is unlocked.
 			local unlocked = string.split(tostring(player:GetAttribute("UnlockedZones") or ""), ",")
