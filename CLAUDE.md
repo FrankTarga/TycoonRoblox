@@ -43,8 +43,10 @@ Each species has exactly one fossil.
   - `Shovels.<EquipmentID>` (MeshPart `Handle`, attribute `GripY`; missing → BASIC_SHOVEL).
     Obsidian = Studio-only recolour of the Golden mesh.
   - `Items`, `DirtyFossils`, brush models: generated at runtime by `Modules/FossilAssets` (hand-placed ones are kept).
-- `ServerStorage.PlotTemplates`, `ServerStorage.MapAssets` (free Creator Store models), `ServerStorage.MoundPool`.
-- `Workspace`: `Plots/Plot1..4`, `DigZones` (one spot model per zone, mounds `DirtMound_<n>`), `ToolShop`,
+- `ServerStorage.PlotTemplates`, `ServerStorage.MapAssets` (free Creator Store models).
+- `Workspace`: `Plots/Plot1..4`, `DigZones` (one spot model per zone, mounds `DirtMound_<n>`; all slots stay in the
+  world, `MoundService` gives each player 4 of their own per zone via the attribute `ActiveMounds` and the client
+  hides the rest), `ToolShop`,
   `MergeStation`, `Leaderboards`, `Map/`, Terrain.
 - Map builders (Edit DM, then save the place):
   `local f = game.ServerScriptService.MapBuild:Clone(); for _, n in {"Terrain","Plaza","Zones","Nature","Plots"} do require(f[n]).build() end`

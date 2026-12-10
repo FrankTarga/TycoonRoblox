@@ -167,10 +167,10 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 		return
 	end
 
-	-- A mound someone just dug is gone (it vanishes a moment later)
+	-- Mounds are per player: only one of this player's active mounds can be dug
 	local MoundService = require(script.Parent.MoundService)
 	local onMound = spot.Parent ~= nil and spot.Parent:GetAttribute("DigMound") == true
-	if onMound and not MoundService.getAvailableMound(spot) then
+	if onMound and not MoundService.getAvailableMound(spot, player.UserId) then
 		if excavationResultRemote then
 			excavationResultRemote:FireClient(player, {
 				Success = false,
@@ -357,9 +357,9 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 		return
 	end
 
-	-- The dug mound vanishes and a new one appears elsewhere in the zone
+	-- The dug mound vanishes for this player and a new one appears for them elsewhere
 	if onMound then
-		MoundService.consume(spot)
+		MoundService.consume(spot, player.UserId)
 	end
 
 	-- First time this player digs this fossil type: the client plays the big reveal

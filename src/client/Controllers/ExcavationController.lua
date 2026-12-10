@@ -88,11 +88,15 @@ local function stopDigging(after: number)
 end
 
 -------------------------------------------------------------------------
--- DIRT MOUNDS (local only: the mound you dug sinks and puffs dirt, then
--- rises back when your cooldown ends; other players see it unchanged)
+-- DIRT MOUNDS (per player: the server picks this player's mounds and lists them
+-- in the "ActiveMounds" attribute, MoundService; every other mound slot is hidden
+-- on this client only. The mound you dig sinks and puffs dirt, then vanishes for
+-- you; other players keep their own mounds.)
 -------------------------------------------------------------------------
 
 local sunk: { [Model]: boolean } = {}
+local homeCFrames: { [BasePart]: CFrame } = {} -- where a sunk mound's parts stood
+local emitterOn: { [ParticleEmitter]: boolean } = {} -- each emitter's own Enabled
 
 local function moundOf(spot: Instance?): Model?
 	local m = spot and spot.Parent
@@ -118,8 +122,8 @@ local function puff(mound: Model)
 	task.delay(1.5, function() burst:Destroy() end)
 end
 
---- The dug mound sinks into the ground with a puff of dirt; the server removes it
---- (MoundService) about a second later and a new one appears elsewhere in the zone.
+--- The dug mound sinks into the ground with a puff of dirt; the server takes it off
+--- this player's list about a second later (it is hidden then) and gives them a new one.
 local function sinkMound(mound: Model)
 	if sunk[mound] then return end
 	sunk[mound] = true
@@ -127,25 +131,59 @@ local function sinkMound(mound: Model)
 	local down = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	for _, p in mound:GetDescendants() do
 		if p:IsA("BasePart") then
-			TweenService:Create(p, down, { CFrame = p.CFrame - Vector3.new(0, 2.2, 0) }):Play()
+			homeCFrames[p] = homeCFrames[p] or p.CFrame
+			TweenService:Create(p, down, { CFrame = homeCFrames[p] - Vector3.new(0, 2.2, 0) }):Play()
 		end
 	end
-	mound.AncestryChanged:Once(function()
-		sunk[mound] = nil
-	end)
 end
 
---- Mounds of zones the player has not unlocked stay visible but cannot be used.
+--- Shows or hides a mound on this client only (the server never moves mounds).
+local function setMoundShown(mound: Model, shown: boolean)
+	if not shown and sunk[mound] then
+		-- put a dug mound back in place while hidden, ready if it is picked again later
+		sunk[mound] = nil
+		for _, p in mound:GetDescendants() do
+			if p:IsA("BasePart") and homeCFrames[p] then
+				p.CFrame = homeCFrames[p]
+				homeCFrames[p] = nil
+			end
+		end
+	end
+	for _, d in mound:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.LocalTransparencyModifier = if shown then 0 else 1
+		elseif d:IsA("Decal") then
+			d.LocalTransparencyModifier = if shown then 0 else 1
+		elseif d:IsA("ParticleEmitter") then
+			if emitterOn[d] == nil then emitterOn[d] = d.Enabled end
+			d.Enabled = shown and emitterOn[d] == true
+		elseif d:IsA("BillboardGui") or d:IsA("SurfaceGui") then
+			d.Enabled = shown
+		end
+	end
+end
+
+--- Shows only this player's mounds; their prompts work in unlocked zones only.
 local function refreshMoundPrompts()
 	local zones = workspace:FindFirstChild("DigZones")
 	if not zones then return end
 	local unlocked = string.split(tostring(player:GetAttribute("UnlockedZones") or ""), ",")
+	local mine: { [string]: boolean } = {}
+	for _, key in string.split(tostring(player:GetAttribute("ActiveMounds") or ""), ",") do
+		if key ~= "" then mine[key] = true end
+	end
 	for _, spot in zones:GetChildren() do
 		local open = table.find(unlocked, tostring(spot:GetAttribute("ZoneID"))) ~= nil
-		for _, d in spot:GetDescendants() do
-			local mound = if d:IsA("ProximityPrompt") then moundOf(d.Parent) else nil
+		for _, child in spot:GetChildren() do
+			local mound = if child:IsA("Model") and child:GetAttribute("DigMound") then child else nil
 			if mound then
-				(d :: ProximityPrompt).Enabled = open and not mound:GetAttribute("Dug")
+				local shown = mine[spot.Name .. "/" .. mound.Name] == true
+				setMoundShown(mound, shown)
+				for _, d in mound:GetDescendants() do
+					if d:IsA("ProximityPrompt") then
+						d.Enabled = open and shown and not sunk[mound]
+					end
+				end
 			end
 		end
 	end
@@ -277,12 +315,22 @@ function ExcavationController.init()
 		end
 	end)
 
-	-- Mound prompts follow the zones the player has unlocked
+	-- Mounds follow this player's own list (ActiveMounds) and unlocked zones; a mound
+	-- streamed in later is hidden or shown as it arrives
 	player:GetAttributeChangedSignal("UnlockedZones"):Connect(refreshMoundPrompts)
-	local zones = workspace:FindFirstChild("DigZones")
+	player:GetAttributeChangedSignal("ActiveMounds"):Connect(refreshMoundPrompts)
+	local zones = workspace:WaitForChild("DigZones", 10)
 	if zones then
+		local queued = false
 		zones.DescendantAdded:Connect(function(d)
-			if d:IsA("ProximityPrompt") then task.defer(refreshMoundPrompts) end
+			if queued then return end
+			if d:IsA("ProximityPrompt") or d:IsA("BasePart") or d:IsA("Model") then
+				queued = true
+				task.defer(function()
+					queued = false
+					refreshMoundPrompts()
+				end)
+			end
 		end)
 	end
 	refreshMoundPrompts()
