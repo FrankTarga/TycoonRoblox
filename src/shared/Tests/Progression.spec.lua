@@ -44,7 +44,7 @@ return function(ProgressionService: any)
 		beforeEach(function()
 			DataService.removePlayerData(userId)
 			local data = DataService.initPlayerData({ UserId = userId, Name = "ProgPlayer1" } :: any)
-			data.Money = 500
+			data.Money = (EquipmentConfig.getEquipment("IRON_SHOVEL") :: any).Cost + 300
 			data.Level = 2
 		end)
 
@@ -69,7 +69,7 @@ return function(ProgressionService: any)
 
 		it("should reject purchasing if player has insufficient funds", function()
 			local data = DataService.getPlayerData(userId)
-			if data then data.Money = 50 end -- IRON_SHOVEL costs 250
+			if data then data.Money = (EquipmentConfig.getEquipment("IRON_SHOVEL") :: any).Cost - 1 end
 			local success, reason = ProgressionService.buyEquipment(userId, "IRON_SHOVEL")
 			expect(success).toBe(false)
 			expect(reason).toBe("Insufficient funds")
@@ -83,7 +83,7 @@ return function(ProgressionService: any)
 			expect(success).toBe(true)
 
 			if data then
-				expect(data.Money).toBe(startMoney - 250)
+				expect(data.Money).toBe(startMoney - (EquipmentConfig.getEquipment("IRON_SHOVEL") :: any).Cost)
 				expect(table.find(data.Equipment.OwnedEquipment, "IRON_SHOVEL")).toNotBeNil()
 				expect(data.Equipment.ActiveShovel).toBe("IRON_SHOVEL")
 			end
@@ -113,8 +113,8 @@ return function(ProgressionService: any)
 		beforeEach(function()
 			DataService.removePlayerData(userId)
 			local data = DataService.initPlayerData({ UserId = userId, Name = "ProgPlayer2" } :: any)
-			data.Money = 5000
-			data.Level = 8 -- DESERT_CANYON: level 8, $4000
+			data.Money = (ZoneConfig.getZone("DESERT_CANYON") :: any).UnlockCost + 1000
+			data.Level = 8 -- DESERT_CANYON needs level 8
 		end)
 
 		it("should reject unlocking unknown zone", function()
@@ -131,7 +131,7 @@ return function(ProgressionService: any)
 
 		it("should reject unlocking zone if player lacks funds", function()
 			local data = DataService.getPlayerData(userId)
-			if data then data.Money = 50 end -- DESERT_CANYON costs 4000
+			if data then data.Money = (ZoneConfig.getZone("DESERT_CANYON") :: any).UnlockCost - 1 end
 			local success, reason = ProgressionService.unlockZone(userId, "DESERT_CANYON")
 			expect(success).toBe(false)
 			expect(reason).toBe("Insufficient funds")
@@ -145,7 +145,7 @@ return function(ProgressionService: any)
 			expect(success).toBe(true)
 
 			if data then
-				expect(data.Money).toBe(startMoney - 4000)
+				expect(data.Money).toBe(startMoney - (ZoneConfig.getZone("DESERT_CANYON") :: any).UnlockCost)
 				expect(table.find(data.UnlockedZones, "DESERT_CANYON")).toNotBeNil()
 			end
 		end)

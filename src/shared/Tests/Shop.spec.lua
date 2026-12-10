@@ -19,6 +19,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local TestFramework    = require(ReplicatedStorage.Tests.TestFramework)
 local ItemUtils        = require(ReplicatedStorage.Modules.ItemUtils)
+local EquipmentConfig  = require(ReplicatedStorage.Configurations.EquipmentConfig)
 local DataService      = require(ServerScriptService.Services.DataService)
 local InventoryService = require(ServerScriptService.Services.InventoryService)
 
@@ -60,7 +61,8 @@ return function(ShopService: any, CarryingService: any)
 
 		it("should buy a tool through the shop, charging the price and equipping it", function()
 			local data = DataService.getPlayerData(BUYER.UserId)
-			data.Money = 1000
+			local price = (EquipmentConfig.getEquipment("IRON_SHOVEL") :: any).Cost
+			data.Money = price + 750
 			data.Level = 5
 
 			local success = ShopService.buy(BUYER.UserId, "IRON_SHOVEL")

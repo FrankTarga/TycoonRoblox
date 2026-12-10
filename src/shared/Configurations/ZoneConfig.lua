@@ -49,7 +49,7 @@ ZoneConfig.Zones = {
 		-- play with the XP curve in EconomyConfig); each price ≈ 10 min of the income a
 		-- player is expected to have at that level.
 		RequiredLevel = 8,
-		UnlockCost = 4000,
+		UnlockCost = 7000,
 		AvailableFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "ANKYLOSAURUS_CLUB", "PROTOCERATOPS_FRILL", "OVIRAPTOR_BEAK", "CARNOTAURUS_HORN", "GALLIMIMUS_FOOT", "OURANOSAURUS_SAIL" },
 		-- earlier areas fade out: the Beginner Site only via a rare T-Rex Tooth (3%)
 		FossilWeights = { RAPTOR_CLAW = 27, PROTOCERATOPS_FRILL = 19, GALLIMIMUS_FOOT = 17, ANKYLOSAURUS_CLUB = 13, OVIRAPTOR_BEAK = 11,
@@ -71,7 +71,7 @@ ZoneConfig.Zones = {
 		ZoneID = "FROZEN_TUNDRA",
 		Name = "Frozen Tundra",
 		RequiredLevel = 18,
-		UnlockCost = 15000,
+		UnlockCost = 22000,
 		-- no Beginner Site fossils; Desert Canyon ones are rare (5% together)
 		AvailableFossils = { "RAPTOR_CLAW", "TRICERATOPS_HORN", "ANKYLOSAURUS_CLUB", "PTERANODON_CREST", "PACHYRHINOSAURUS_BOSS", "TROODON_SKULL", "NANUQSAURUS_FANG",
 			"EDMONTOSAURUS_TEETH", "CRYOLOPHOSAURUS_CREST" },
@@ -94,7 +94,7 @@ ZoneConfig.Zones = {
 		ZoneID = "VOLCANIC_RIDGE",
 		Name = "Volcanic Ridge",
 		RequiredLevel = 25,
-		UnlockCost = 35000,
+		UnlockCost = 42000,
 		-- no Beginner Site or Desert Canyon fossils; Frozen Tundra ones are rare (6% together)
 		AvailableFossils = { "TRICERATOPS_HORN", "SPINOSAURUS_SPINE", "PTERANODON_CREST", "BRACHIOSAURUS_VERTEBRA", "MOSASAURUS_JAW",
 			"KENTROSAURUS_SPIKE", "ALLOSAURUS_SKULL", "THERIZINOSAURUS_CLAW", "GIGANOTOSAURUS_FEMUR" },
