@@ -93,7 +93,11 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
 
 ## Tests
 `.spec.lua` suites in `src/shared/Tests`, run automatically by `TestRunner.server.lua` when Play starts (output in the
-console). Write them for persistence, inventory/duplication and economy math; they must exercise the real Luau code.
+console). They must exercise the real Luau code.
+- **Write a new test only** when a change touches saved data (load/save/migration), items (inventory, trade, merge:
+  duplication or loss) or money/rewards paid to the player (e.g. a claim paying twice).
+- **No new tests** for tuning numbers (prices, XP, counts), UI, or content (texts, NPC lines): the owner checks those by playing.
+- Existing tests: fix one only when a change breaks it; read values from the configs instead of hard-coding them.
 
 ## Studio tool notes
 - `user_mouse_input` x/y are in GUI space (below the 58 px top bar); `GetMouseLocation` = GUI y + 58.
