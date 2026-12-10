@@ -2,8 +2,10 @@
 --[[
 	NpcService
 	Spawns the zone NPCs (NpcConfig) at server start: clones each model from
-	ReplicatedStorage.Assets.Npcs.<NpcID> into Workspace.Npcs at its fixed spot, standing
-	on the ground and facing the way players arrive. Nothing is saved in the map, so a
+	ReplicatedStorage.Assets.Npcs.<NpcID> into Workspace.Npcs, standing on the ground.
+	Its spot is the marker Workspace.NpcSpots.<NpcID> (a translucent box placed by hand in
+	Studio: its position, and its front face is where the NPC looks), or NpcConfig's
+	Position / Facing when there is no marker. The markers are removed at runtime. Nothing is saved in the map, so a
 	publish never duplicates them. Each gets a "Talk" ProximityPrompt; the dialogue,
 	name tag and lock marker are client-side (NpcController), since they are cosmetic
 	and per player (a zone NPC is locked until the player unlocks its zone).
@@ -16,6 +18,7 @@ local NpcConfig = require(ReplicatedStorage.Configurations.NpcConfig)
 local NpcService = {}
 
 local FOLDER_NAME = "Npcs"
+local MARKERS_NAME = "NpcSpots"
 
 --- Ground height under (x, z): the first hit going down, ignoring characters and NPCs.
 local function groundY(x: number, z: number, ignore: { Instance }): number
@@ -27,7 +30,19 @@ local function groundY(x: number, z: number, ignore: { Instance }): number
 	return if hit then hit.Position.Y else 0
 end
 
-local function spawnNpc(folder: Folder, npc: NpcConfig.NpcInfo, templates: Instance)
+--- Where an NPC stands: its marker in Workspace.NpcSpots (position and front face, set
+--- by hand in Studio) or, without one, NpcConfig's Position / Facing. Returns the X/Z
+--- spot and the flat direction it looks.
+local function spotOf(npc: NpcConfig.NpcInfo, markers: Instance?): (Vector3, Vector3)
+	local marker = if markers then markers:FindFirstChild(npc.NpcID) else nil
+	if marker and marker:IsA("BasePart") then
+		local look = marker.CFrame.LookVector * Vector3.new(1, 0, 1)
+		return marker.Position, if look.Magnitude > 1e-3 then look.Unit else Vector3.new(0, 0, -1)
+	end
+	return npc.Position, (npc.Facing * Vector3.new(1, 0, 1)).Unit
+end
+
+local function spawnNpc(folder: Folder, npc: NpcConfig.NpcInfo, templates: Instance, markers: Instance?)
 	local template = templates:FindFirstChild(npc.NpcID)
 	if not template or not template:IsA("Model") then
 		warn("[NpcService] ReplicatedStorage.Assets.Npcs." .. npc.NpcID .. " is missing.")
@@ -43,10 +58,11 @@ local function spawnNpc(folder: Folder, npc: NpcConfig.NpcInfo, templates: Insta
 		end
 	end
 
+	local spot, facing = spotOf(npc, markers)
 	local ignore: { Instance } = { folder }
-	local y = groundY(npc.Position.X, npc.Position.Z, ignore)
-	local feet = Vector3.new(npc.Position.X, y, npc.Position.Z)
-	local facing = (npc.Facing * Vector3.new(1, 0, 1)).Unit
+	if markers then table.insert(ignore, markers) end
+	local y = groundY(spot.X, spot.Z, ignore)
+	local feet = Vector3.new(spot.X, y, spot.Z)
 	model:PivotTo(CFrame.lookAt(feet, feet + facing))
 	model.Name = npc.NpcID
 	-- with streaming on, the client gets the whole model at once (name tag sizing)
@@ -75,16 +91,22 @@ function NpcService.init()
 	local folder = Instance.new("Folder")
 	folder.Name = FOLDER_NAME
 
+	-- the markers are only for placing the NPCs in Studio: read them, then remove them
+	local markers = workspace:FindFirstChild(MARKERS_NAME)
+	if markers then markers.Parent = nil end
+
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local templates = assets and assets:FindFirstChild("Npcs")
 	if not templates then
 		warn("[NpcService] ReplicatedStorage.Assets.Npcs is missing; no NPCs spawned.")
+		if markers then markers:Destroy() end
 		return
 	end
 	folder.Parent = workspace
 	for _, npc in NpcConfig.Npcs do
-		spawnNpc(folder, npc, templates)
+		spawnNpc(folder, npc, templates, markers)
 	end
+	if markers then markers:Destroy() end
 	print(string.format("[NpcService] Initialized (%d NPCs).", #folder:GetChildren()))
 end
 

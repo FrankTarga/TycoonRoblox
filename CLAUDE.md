@@ -32,10 +32,11 @@ Each species has exactly one fossil.
   - `Dinosaurs.<DinosaurID>`: AI-generated MeshPart models. Pivot at the feet, head towards −Z, PrimaryPart `Body`,
     parts `Head`, `Tail`, `Arms`, `LeftLeg`/`RightLeg` or `FrontLeftLeg`…`BackRightLeg`, all non-colliding, CanQuery off.
     Attribute `SourceAssetId` = published model, used for `DinosaurConfig.Icon` (`rbxthumb://type=Asset&id=…`).
-  - `Npcs.<NpcID>` (PROF_REX, MAYA, DR_FROST, IGNIS): AI-generated humanoids, pivot at the feet facing −Z,
+  - `Npcs.<NpcID>` (PROF_CROC, MAYA, DR_FROST, IGNIS): AI-generated humanoids, pivot at the feet facing −Z,
     PrimaryPart `Torso` (its PivotOffset holds the feet pivot), parts `Head`, `Torso`, `LeftArm`/`RightArm`,
     `LeftLeg`/`RightLeg`, `Hat` or `Hair`, `Accessory`; attribute `SourceAssetId`. Spawned by `NpcService`
-    at server start into `Workspace.Npcs` (spots in `NpcConfig`; never saved in the map).
+    at server start into `Workspace.Npcs` (never saved in the map). Spot = marker `Workspace.NpcSpots.<NpcID>`
+    (translucent box, front face = where the NPC looks; removed at runtime), else `NpcConfig` Position/Facing.
   - `Shovels.<EquipmentID>` (MeshPart `Handle`, attribute `GripY`; missing → BASIC_SHOVEL).
     Obsidian = Studio-only recolour of the Golden mesh.
   - `Items`, `DirtyFossils`, brush models: generated at runtime by `Modules/FossilAssets` (hand-placed ones are kept).

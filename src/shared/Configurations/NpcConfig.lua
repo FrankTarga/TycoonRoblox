@@ -6,8 +6,10 @@
 	feet, facing −Z, parts Head, Torso, LeftArm/RightArm, LeftLeg/RightLeg, Hat or Hair,
 	Accessory; attribute SourceAssetId = the published model.
 
-	NpcService (server) clones each one to its fixed spot in Workspace.Npcs at server
-	start (nothing is saved in the map). NpcController (client) adds the name tag, the
+	NpcService (server) clones each one into Workspace.Npcs at server start (nothing is
+	saved in the map). Its spot: the marker Workspace.NpcSpots.<NpcID> if the map has one
+	(drag and turn it in Studio; its front face is the way the NPC looks), else Position /
+	Facing below. NpcController (client) adds the name tag, the
 	lock marker and the speech bubble. A zone NPC is locked for a player until the zone is
 	in their UnlockedZones: it only says LockedGreeting.
 ]]
@@ -19,8 +21,8 @@ export type NpcInfo = {
 	Name: string,
 	Title: string,
 	ZoneID: string,
-	Position: Vector3, -- feet, X/Z (Y comes from the ground below)
-	Facing: Vector3,   -- the way the NPC looks (towards where players arrive)
+	Position: Vector3, -- feet, X/Z (Y comes from the ground below); fallback when the
+	Facing: Vector3,   -- the way the NPC looks;                    map has no marker
 	Color: Color3,     -- name tag accent, the NPC's main colour
 	Lines: { string },
 }
@@ -31,7 +33,7 @@ NpcConfig.LockedGreeting = "Unlock the %s first!"
 
 NpcConfig.Npcs = {
 	{
-		NpcID = "PROF_REX", Name = "Prof. Rex", Title = "Paleontologist", ZoneID = "BEGINNER_SITE",
+		NpcID = "PROF_CROC", Name = "Prof. Croc", Title = "Paleontologist", ZoneID = "BEGINNER_SITE",
 		-- at the camp's front, clear of the wheelbarrow, jeep and dirt mounds
 		Position = Vector3.new(2, 0, 49), Facing = Vector3.new(0, 0, -1),
 		Color = Color3.fromRGB(205, 180, 120),
