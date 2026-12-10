@@ -28,8 +28,9 @@ export type NpcInfo = {
 }
 
 NpcConfig.TalkDistance = 10
-NpcConfig.BubbleSeconds = 5
-NpcConfig.LockedGreeting = "Unlock the %s first!"
+NpcConfig.BubbleSeconds = 3
+-- %s = the zone's name; kept short like every line below (one glance to read)
+NpcConfig.LockedGreeting = "Unlock %s first!"
 
 NpcConfig.Npcs = {
 	{
@@ -38,11 +39,9 @@ NpcConfig.Npcs = {
 		Position = Vector3.new(2, 0, 49), Facing = Vector3.new(0, 0, -1),
 		Color = Color3.fromRGB(205, 180, 120),
 		Lines = {
-			"Welcome, young digger! Every fossil hides a dinosaur.",
-			"Dig a mound, then brush your fossil clean at the Cleaning Station.",
-			"Clean fossils go to the DNA Extractor, and the DNA goes to the Incubator.",
-			"Put your dinosaurs in the cage: they earn money even while you dig.",
-			"Rarer and bigger dinosaurs earn more. Keep digging!",
+			"Welcome, digger!",
+			"Dig, clean, hatch!",
+			"Caged dinos earn cash.",
 		},
 	},
 	{
@@ -51,9 +50,8 @@ NpcConfig.Npcs = {
 		Position = Vector3.new(-57.1, 0, 83.7), Facing = Vector3.new(0.965, 0, -0.262),
 		Color = Color3.fromRGB(230, 120, 50),
 		Lines = {
-			"The canyon wind uncovers new bones every day.",
-			"Desert species earn more than the ones back at camp.",
-			"Rare fossils are hard to find. A better shovel helps!",
+			"Welcome to the canyon!",
+			"Better shovel, rarer bones.",
 		},
 	},
 	{
@@ -62,9 +60,8 @@ NpcConfig.Npcs = {
 		Position = Vector3.new(7, 0, 124), Facing = Vector3.new(0, 0, -1),
 		Color = Color3.fromRGB(150, 210, 245),
 		Lines = {
-			"Careful. The ice keeps its secrets well.",
-			"Frozen fossils are rare, but worth the patience.",
-			"Three identical dinosaurs make a bigger one at the Merge Station.",
+			"Stay warm out here.",
+			"Merge 3 for a bigger one.",
 		},
 	},
 	{
@@ -73,9 +70,8 @@ NpcConfig.Npcs = {
 		Position = Vector3.new(59.7, 0, 71.9), Facing = Vector3.new(-0.965, 0, -0.262),
 		Color = Color3.fromRGB(255, 90, 40),
 		Lines = {
-			"Feel that heat? The best fossils are right here!",
-			"Volcanic dinosaurs are the top earners in any park.",
-			"Fill your cage with your best dinosaurs and watch the money roll in!",
+			"Feel that heat?",
+			"Volcanic dinos earn the most!",
 		},
 	},
 } :: { NpcInfo }

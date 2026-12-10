@@ -6,7 +6,8 @@
 	  - Locked zone NPCs (zone not in the player's UnlockedZones attribute, mirrored by
 	    UnlockService): the tag turns grey with a 🔒 marker, the prompt says "Locked" and
 	    talking only gives the short "Unlock the <zone> first!" greeting.
-	  - Talking (the "Talk" prompt) shows the NPC's next line in a speech bubble.
+	  - Talking (the "Talk" prompt) shows the NPC's next line in a small speech bubble
+	    for a few seconds (the lines are kept short on purpose).
 	Everything here is cosmetic; the NPCs hold no game state.
 ]]
 
@@ -146,8 +147,8 @@ local function setup(model: Instance)
 	local bubble = Instance.new("BillboardGui")
 	bubble.Name = "NpcBubble"
 	bubble.Adornee = torso
-	bubble.Size = UDim2.fromOffset(280, 84)
-	bubble.StudsOffset = Vector3.new(0, top + 3.6, 0)
+	bubble.Size = UDim2.fromOffset(200, 48) -- short lines (NpcConfig)
+	bubble.StudsOffset = Vector3.new(0, top + 3.1, 0)
 	bubble.MaxDistance = 60
 	bubble.LightInfluence = 0
 	bubble.Enabled = false
