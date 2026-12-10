@@ -5,13 +5,18 @@
 
 	Handles:
 	  1. CagePlacementPrompt: Validates carried dinosaur and fires RequestPlaceDinosaur.
+	     Eggs: a click on the player's own cage floor while holding one fires
+	     RequestPlaceEgg(cage, point); a ring on the floor shows the spot.
 	  2. CageCollectPrompt: Fires RequestCollectIncome.
 	  3. Listens to CageUpdated and MoneyUpdated events to provide player feedback.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local CageConfig = require(ReplicatedStorage.Configurations.CageConfig)
 
@@ -69,17 +74,21 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 
 		local carried = CarryController.getCarriedItem()
 		if not carried then
-			showCageFeedback(false, "Pick up a dinosaur or an egg from your inventory first.")
+			showCageFeedback(false, "Pick up a dinosaur from your inventory first.")
 			return
 		end
 
-		if carried.ItemType ~= "Dinosaur" and carried.ItemType ~= "Egg" then
-			showCageFeedback(false, "Only dinosaurs and eggs can be placed inside cages.")
+		if carried.ItemType == "Egg" then
+			showCageFeedback(false, "Click the cage floor to place your egg.")
 			return
 		end
 
-		-- eggs take no slot: only dinosaurs check the capacity
-		if carried.ItemType == "Dinosaur" and cageIsFull() then
+		if carried.ItemType ~= "Dinosaur" then
+			showCageFeedback(false, "Only dinosaurs can be placed inside cages.")
+			return
+		end
+
+		if cageIsFull() then
 			showCageFeedback(false, LIMIT_MESSAGE)
 			return
 		end
@@ -100,6 +109,116 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 		end
 		task.delay(1.5, function() pendingRequest = false end)
 	end
+end
+
+-------------------------------------------------------------------------
+-- EGGS: click the cage floor while holding an egg
+-- ClickDetectors don't fire while a Tool is held, so the click is raycast here and
+-- sent as RequestPlaceEgg(cage, point); the server checks the cage, the floor and reach.
+-- A ring on the floor shows where the egg will go.
+-------------------------------------------------------------------------
+
+local EGG_RAY_LENGTH = 120
+local MARKER_COLOR = Color3.fromRGB(255, 230, 120)
+
+local requestPlaceEggRemote: RemoteEvent? = nil
+local marker: BasePart? = nil
+
+local function holdingEgg(): boolean
+	local character = player.Character
+	local tool = if character then character:FindFirstChildOfClass("Tool") else nil
+	return tool ~= nil and tool:GetAttribute("ItemType") == "Egg"
+end
+
+local function isOwnCage(cage: Instance): boolean
+	local plot: Instance? = cage.Parent
+	while plot and plot ~= workspace and plot:GetAttribute("OwnerUserId") == nil do
+		plot = plot.Parent
+	end
+	return plot ~= nil and plot ~= workspace and plot:GetAttribute("OwnerUserId") == player.UserId
+end
+
+--- The player's own cage and the floor point under a screen ray (nil, nil if the ray
+--- does not land on the floor of their cage).
+local function cageFloorAt(ray: Ray): (Instance?, Vector3?)
+	local exclude: { Instance } = CollectionService:GetTagged("CageEgg")
+	if player.Character then table.insert(exclude, player.Character) end
+	if marker then table.insert(exclude, marker) end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = exclude
+	local hit = workspace:Raycast(ray.Origin, ray.Direction.Unit * EGG_RAY_LENGTH, params)
+	if not hit then return nil, nil end
+	local cage: Instance? = hit.Instance
+	while cage and cage ~= workspace and cage:GetAttribute("CageID") == nil do
+		cage = cage.Parent
+	end
+	if not cage or cage == workspace or not isOwnCage(cage) then return nil, nil end
+	local floor = cage:FindFirstChild("CageFloor")
+	if not floor or not floor:IsA("BasePart") then return nil, nil end
+	-- on the floor (or something lying on it), inside its edges; not the fence or the gate
+	local p = floor.CFrame:PointToObjectSpace(hit.Position)
+	if hit.Normal.Y < 0.6 or math.abs(p.X) > floor.Size.X / 2 or math.abs(p.Z) > floor.Size.Z / 2 or p.Y > 5 then
+		return nil, nil
+	end
+	-- the point on the floor's top under the click
+	local top = floor.CFrame * CFrame.new(p.X, floor.Size.Y / 2, p.Z)
+	return cage, top.Position
+end
+
+local function showMarker(pos: Vector3?)
+	if not pos then
+		if marker then marker.Parent = nil end
+		return
+	end
+	if not marker then
+		local m = Instance.new("Part")
+		m.Name = "EggPlaceMarker"
+		m.Shape = Enum.PartType.Cylinder
+		m.Size = Vector3.new(0.1, 3, 3)
+		m.Anchored = true
+		m.CanCollide = false
+		m.CanQuery = false
+		m.CanTouch = false
+		m.CastShadow = false
+		m.Material = Enum.Material.Neon
+		m.Color = MARKER_COLOR
+		m.Transparency = 0.45
+		marker = m
+	end
+	local m = marker :: BasePart
+	m.CFrame = CFrame.new(pos + Vector3.new(0, 0.06, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	m.Parent = workspace
+end
+
+local function setupEggPlacement()
+	RunService.RenderStepped:Connect(function()
+		local camera = workspace.CurrentCamera
+		if not camera or not UserInputService.MouseEnabled or not holdingEgg() then
+			showMarker(nil)
+			return
+		end
+		local mouse = UserInputService:GetMouseLocation() -- viewport space
+		local _, pos = cageFloorAt(camera:ViewportPointToRay(mouse.X, mouse.Y))
+		showMarker(pos)
+	end)
+
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if processed then return end
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		if not holdingEgg() or pendingRequest then return end
+		local camera = workspace.CurrentCamera
+		if not camera then return end
+		local cage, pos = cageFloorAt(camera:ScreenPointToRay(input.Position.X, input.Position.Y)) -- GUI space
+		if not cage or not pos then return end
+		pendingRequest = true
+		if requestPlaceEggRemote then
+			requestPlaceEggRemote:FireServer(cage, pos)
+		end
+		task.delay(0.6, function() pendingRequest = false end)
+	end)
 end
 
 local function onCageUpdated(payload: any)
@@ -129,6 +248,7 @@ function CageController.init()
 
 	if remoteEvents then
 		requestPlaceDinosaurRemote = remoteEvents:WaitForChild("RequestPlaceDinosaur", 5) :: RemoteEvent?
+		requestPlaceEggRemote      = remoteEvents:WaitForChild("RequestPlaceEgg", 5) :: RemoteEvent?
 		requestCollectIncomeRemote = remoteEvents:WaitForChild("RequestCollectIncome", 5) :: RemoteEvent?
 		cageUpdatedRemote          = remoteEvents:WaitForChild("CageUpdated", 5) :: RemoteEvent?
 		moneyUpdatedRemote         = remoteEvents:WaitForChild("MoneyUpdated", 5) :: RemoteEvent?
@@ -142,6 +262,7 @@ function CageController.init()
 	end
 
 	ProximityPromptService.PromptTriggered:Connect(onPromptTriggered)
+	setupEggPlacement()
 
 	print("[CageController] Initialized.")
 end

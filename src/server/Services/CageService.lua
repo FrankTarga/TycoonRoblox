@@ -59,6 +59,11 @@ local DEFAULT_CAGE_ID = "CAGE_1"
 local MAX_INTERACTION_DISTANCE = 16
 local CAGE_TAG = "DinosaurCage"
 
+-- Eggs: placed where the player clicks the cage floor (placeEggAt)
+local EGG_CLICK_MESSAGE = "Click the cage floor to place your egg"
+local EGG_CLICK_REACH = 30   -- studs from the character to the clicked point
+local EGG_FLOOR_MARGIN = 2.2 -- keep eggs this far inside the floor's edges (the fence)
+
 -- In-memory spawned visual models for dinosaurs inside cages
 -- UserId -> { [CageID]: Model }
 local cageVisualModels: { [number]: { [string]: Model } } = {}
@@ -587,14 +592,27 @@ function CageService.syncEggVisuals(userId: number)
 	if not cf or not size then return end
 	local EggVisuals = require(ReplicatedStorage.Modules.EggVisuals)
 	local list = {}
-	local count = #eggs
+	local floor = structure:FindFirstChild("CageFloor")
+	-- old saves (no Spot) keep the row along the back of the pen
+	local rowCount = 0
+	for _, entry in eggs do
+		if not entry.Spot then rowCount += 1 end
+	end
+	local rowIndex = 0
 	for i, entry in eggs do
 		local item = entry.Item
 		local model = EggVisuals.build(item)
 		model.Name = "CageEggVisual_" .. tostring(item.ItemUID)
-		-- spread across the back of the pen (local +Z), inside the fence
-		local x = if count == 1 then 0 else (i - 1) / (count - 1) - 0.5
-		local spot = cf * CFrame.new(x * size.X * 0.7, -size.Y / 2, size.Z * 0.32)
+		local spot: CFrame
+		if entry.Spot and floor and floor:IsA("BasePart") then
+			-- where the player clicked the floor (CageFloor local X/Z)
+			spot = floor.CFrame * CFrame.new(entry.Spot.X, 0, entry.Spot.Z)
+		else
+			-- spread across the back of the pen (local +Z), inside the fence
+			rowIndex += 1
+			local x = if rowCount == 1 then 0 else (rowIndex - 1) / (rowCount - 1) - 0.5
+			spot = cf * CFrame.new(x * size.X * 0.7, -size.Y / 2, size.Z * 0.32)
+		end
 		local floorY = floorBelow(structure, spot.Position, cf.Y + size.Y / 2)
 		model:PivotTo(CFrame.new(spot.X, floorY, spot.Z) * cf.Rotation * CFrame.Angles(0, math.rad((i * 53) % 60 - 30), 0))
 		model:SetAttribute("EggUID", item.ItemUID)
@@ -761,6 +779,40 @@ end
 -- PUBLIC API — GAMEPLAY ACTIONS
 -------------------------------------------------------------------------
 
+--- Places the egg the player holds where they clicked their cage floor (RequestPlaceEgg).
+--- The point must be on the CageFloor of a cage in their own plot and within reach; it
+--- is kept (CageFloor local X/Z, pulled inside the fence) so the egg shows right there.
+--- cageInstance nil = unit tests: no position.
+function CageService.placeEggAt(userId: number, cageInstance: Instance?, worldPos: any): (boolean, string)
+	if not CarryingService or not DataService then return false, "Services unavailable" end
+	local carried = CarryingService.getCarriedItem(userId)
+	if not carried or carried.ItemType ~= "Egg" then
+		return false, "Hold an egg to place it"
+	end
+	local spot: { X: number, Z: number }? = nil
+	if cageInstance then
+		if typeof(worldPos) ~= "Vector3" or worldPos ~= worldPos then return false, EGG_CLICK_MESSAGE end
+		if not PlotService then return false, "Services unavailable" end
+		local structure, reason = PlotService.resolveOwnedStructure(userId, cageInstance, "Cage")
+		if not structure then return false, reason or "Invalid structure" end
+		local floor = structure:FindFirstChild("CageFloor")
+		if not floor or not floor:IsA("BasePart") then return false, "Cage floor not found" end
+		local p = floor.CFrame:PointToObjectSpace(worldPos)
+		local halfX, halfZ = floor.Size.X / 2, floor.Size.Z / 2
+		if math.abs(p.X) > halfX or math.abs(p.Z) > halfZ or p.Y < -1 or p.Y > 5 then
+			return false, EGG_CLICK_MESSAGE
+		end
+		local player = Players:GetPlayerByUserId(userId)
+		local root = player and player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and (root.Position - worldPos).Magnitude > EGG_CLICK_REACH then
+			return false, "Too far away"
+		end
+		local mx, mz = math.max(0, halfX - EGG_FLOOR_MARGIN), math.max(0, halfZ - EGG_FLOOR_MARGIN)
+		spot = { X = math.clamp(p.X, -mx, mx), Z = math.clamp(p.Z, -mz, mz) }
+	end
+	return require(script.Parent.EggService).placeCarriedEgg(userId, spot)
+end
+
 --- Validates and places the player's carried dinosaur into the specified cage.
 function CageService.placeDinosaur(userId: number, cageId: string, cageInstance: Instance?): (boolean, string?)
 	if not CarryingService or not InventoryService or not DataService then
@@ -778,15 +830,13 @@ function CageService.placeDinosaur(userId: number, cageId: string, cageInstance:
 		return false, "Only dinosaurs and eggs can be placed in cages"
 	end
 
-	-- 2b. An egg hatches in the cage: no slot, no capacity check, no income (EggService)
+	-- 2b. An egg is placed by clicking the cage floor (placeEggAt), not by the prompt.
+	-- (cageInstance is nil only in unit tests.)
 	if carried.ItemType == "Egg" then
 		if cageInstance then
-			local structure, resolvedId, reason = resolveCage(userId, cageInstance)
-			if not structure or not resolvedId then
-				return false, reason
-			end
+			return false, EGG_CLICK_MESSAGE
 		end
-		return require(script.Parent.EggService).placeCarriedEgg(userId)
+		return CageService.placeEggAt(userId, nil, nil)
 	end
 
 	-- 3. The cage must be in this player's plot and within reach. The plot has one
@@ -1548,6 +1598,25 @@ function CageService.init()
 					return
 				end
 				local success, result = CageService.placeDinosaur(player.UserId, DEFAULT_CAGE_ID, cageInst)
+				if not success then fireCageError(player, result) end
+			end)
+		end
+
+		-- Eggs: the client raycasts the click on the cage floor (a held Tool stops
+		-- ClickDetectors) and sends the cage and the point; placeEggAt checks both.
+		local placeEggRemote = remoteEventsFolder:WaitForChild("RequestPlaceEgg", 5) :: RemoteEvent?
+		if placeEggRemote then
+			local lastEggClick: { [number]: number } = {}
+			Players.PlayerRemoving:Connect(function(p: Player) lastEggClick[p.UserId] = nil end)
+			placeEggRemote.OnServerEvent:Connect(function(player: Player, cageInst: any, pos: any)
+				local now = os.clock()
+				if now - (lastEggClick[player.UserId] or 0) < 0.3 then return end
+				lastEggClick[player.UserId] = now
+				if typeof(cageInst) ~= "Instance" then
+					fireCageError(player, "Invalid structure")
+					return
+				end
+				local success, result = CageService.placeEggAt(player.UserId, cageInst, pos)
 				if not success then fireCageError(player, result) end
 			end)
 		end

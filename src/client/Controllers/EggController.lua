@@ -249,7 +249,7 @@ function render()
 		emptyLabel.Visible = #eggs == 0
 		local inBackpack = if state then tonumber(state.InBackpack) or 0 else 0
 		emptyLabel.Text = if inBackpack > 0
-			then string.format("You have %d egg%s in your backpack. Place %s in your cage to hatch!", inBackpack, if inBackpack == 1 then "" else "s", if inBackpack == 1 then "it" else "them")
+			then string.format("You have %d egg%s in your backpack. Hold %s and click your cage floor to hatch!", inBackpack, if inBackpack == 1 then "" else "s", if inBackpack == 1 then "it" else "them")
 			else "No eggs yet. Put a clean fossil in your DNA Extractor to make one!"
 	end
 	if countLabel then

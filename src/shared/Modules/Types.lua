@@ -31,6 +31,7 @@ export type ItemData = {
 export type CageEggData = {
 	Item: ItemData,    -- the Egg item (ItemType "Egg", with HatchSeconds)
 	StartTime: number, -- os.time() when it was placed in the cage
+	Spot: { X: number, Z: number }?, -- where it was clicked, in the CageFloor's local space (nil: old saves, row at the back)
 }
 
 ----------------------------------------------------------------------

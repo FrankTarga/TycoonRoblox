@@ -134,7 +134,7 @@ local function onMachineStateUpdated(payload: MachineStatePayload)
 
 		elseif payload.State == "Idle" then
 			if payload.HasOutput == nil then
-				showMachineFeedback("DNA_EXTRACTOR", true, "Egg collected! Place it in your cage to hatch.")
+				showMachineFeedback("DNA_EXTRACTOR", true, "Egg collected! Click your cage floor to place it.")
 			else
 				showMachineFeedback("DNA_EXTRACTOR", true, "DNA Extractor is ready.")
 			end

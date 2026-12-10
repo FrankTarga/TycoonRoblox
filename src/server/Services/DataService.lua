@@ -218,7 +218,11 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 						if typeof(entry.Item.HatchSeconds) ~= "number" then
 							entry.Item.HatchSeconds = HatchConfig.getHatchSeconds(entry.Item.SizeTier, entry.Item.Rarity)
 						end
-						table.insert(eggs, { Item = entry.Item, StartTime = entry.StartTime })
+						local spot = entry.Spot
+						local validSpot = typeof(spot) == "table" and typeof(spot.X) == "number" and typeof(spot.Z) == "number"
+							and spot.X == spot.X and spot.Z == spot.Z and math.abs(spot.X) < 200 and math.abs(spot.Z) < 200
+						table.insert(eggs, { Item = entry.Item, StartTime = entry.StartTime,
+							Spot = if validSpot then { X = spot.X, Z = spot.Z } else nil })
 					end
 				end
 			end

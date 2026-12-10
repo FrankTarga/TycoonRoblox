@@ -32,6 +32,7 @@ Remotes.Events = {
 
 	-- Cages
 	RequestPlaceDinosaur = "RequestPlaceDinosaur", -- Client → Server
+	RequestPlaceEgg      = "RequestPlaceEgg",      -- Client → Server (cage, clicked floor point: CageService.placeEggAt)
 	CageUpdated          = "CageUpdated",          -- Server → Client
 
 	-- Economy & Progression

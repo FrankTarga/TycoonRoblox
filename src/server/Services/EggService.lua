@@ -6,7 +6,8 @@
 	  - The DNA Extractor makes Egg items (ItemUtils.createEggItem: same species, rarity,
 	    size and skin as the fossil; HatchSeconds fixed then, HatchConfig).
 	  - placeCarriedEgg: the egg in the player's hand goes into PlayerData.CageEggs with
-	    StartTime = now (CageService.placeDinosaur sends eggs here after checking the cage).
+	    StartTime = now and Spot = where the player clicked the cage floor (the player
+	    clicks the floor holding the egg; CageService.placeEggAt checks the click first).
 	    Eggs take no cage slot and earn nothing. Hatching runs on os.time, so it goes on
 	    while the player is offline; there is no cap.
 	  - open(uid) / openAll(): a ready egg becomes its dinosaur in the inventory. Only then
@@ -108,7 +109,8 @@ local function push(userId: number)
 end
 
 --- Puts the egg the player is holding in their cage; it starts hatching now.
-function EggService.placeCarriedEgg(userId: number): (boolean, string)
+--- `spot`: where on the cage floor (CageFloor local X/Z, checked by CageService.placeEggAt).
+function EggService.placeCarriedEgg(userId: number, spot: { X: number, Z: number }?): (boolean, string)
 	if not CarryingService or not DataService then return false, "Services unavailable" end
 	local data = DataService.getPlayerData(userId)
 	if not data then return false, "Player data not loaded" end
@@ -121,7 +123,7 @@ function EggService.placeCarriedEgg(userId: number): (boolean, string)
 	if typeof(egg.HatchSeconds) ~= "number" then
 		egg.HatchSeconds = HatchConfig.getHatchSeconds(ItemUtils.getSizeTier(egg), egg.Rarity)
 	end
-	table.insert(eggsOf(data), { Item = egg, StartTime = os.time() })
+	table.insert(eggsOf(data), { Item = egg, StartTime = os.time(), Spot = spot })
 	if CageService then CageService.syncEggVisuals(userId) end
 	push(userId)
 	print(string.format("[EggService] Player %d placed a %s in the cage (%ds).", userId, ItemUtils.getDisplayName(egg), egg.HatchSeconds))

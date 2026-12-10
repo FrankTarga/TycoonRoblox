@@ -76,7 +76,9 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   the NPC; collapsible tracker (QuestController). Counts use lifetime `Statistics` (incl. `ZoneDigs`,
   `UncommonPlusCleaned`, `TotalMerges`). The old automatic chain (`QuestIndex`) is gone. Also level rewards
   (`RewardConfig.getLevelReward`, paid through `RewardService.grant`).
-- `EggService` — eggs hatching in the cage (`PlayerData.CageEggs` = { Item, StartTime }; no slot, no income; hatch time
+- `EggService` — eggs hatching in the cage (`PlayerData.CageEggs` = { Item, StartTime, Spot? }; placed by clicking the
+  cage floor while holding the egg (not the E prompt): `CageController` raycasts → `RequestPlaceEgg(cage, point)` →
+  `CageService.placeEggAt` checks the `CageFloor` and reach, `Spot` = CageFloor-local X/Z where it shows; no slot, no income; hatch time
   `HatchConfig` 40 × size × rarity, fixed at creation; max 6 eggs incl. backpack and extractor slots; no trade/sale).
   Open → dinosaur + hatch XP + Index discovery. Window `EggController` ("Growing Eggs", Grow All = open the ready ones).
   The Incubator was removed; old DNA / incubator saves migrate to eggs in `DataService`.

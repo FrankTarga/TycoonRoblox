@@ -50,7 +50,7 @@ return function(CarryingService: any, EggService: any)
 		return data
 	end
 
-	--- Puts an egg in the player's hand and into the cage (as the cage prompt does).
+	--- Puts an egg in the player's hand and into the cage (as a click on the floor does).
 	local function placeEgg(egg: any): boolean
 		InventoryService.addItem(userId, egg)
 		CarryingService.setCarriedItem(userId, egg.ItemUID)
@@ -212,6 +212,32 @@ return function(CarryingService: any, EggService: any)
 			expect(left >= 19 and left <= 21).toBe(true)
 			expect(data.Statistics.TotalDinosaursHatched).toBe(7)
 			expect(data.Statistics.TotalDinosaursIncubated).toBeNil()
+		end)
+
+		it("keeps the floor spot of a placed egg and drops a broken one", function()
+			fresh()
+			local egg = makeEgg("TREX_TOOTH")
+			InventoryService.addItem(userId, egg)
+			CarryingService.setCarriedItem(userId, egg.ItemUID)
+			expect((EggService.placeCarriedEgg(userId, { X = 3.5, Z = -2 }))).toBe(true)
+			local data = DataService.getPlayerData(userId) :: any
+			expect(data.CageEggs[1].Spot.X).toBe(3.5)
+			expect(data.CageEggs[1].Spot.Z).toBe(-2)
+
+			local raw = Types.getDefaultPlayerData() :: any
+			raw.CageEggs = {
+				{ Item = makeEgg("TREX_TOOTH"), StartTime = os.time(), Spot = { X = 1, Z = 2 } },
+				{ Item = makeEgg("TREX_TOOTH"), StartTime = os.time(), Spot = { X = "a", Z = 0 } },
+				{ Item = makeEgg("TREX_TOOTH"), StartTime = os.time(), Spot = { X = 0 / 0, Z = 0 } },
+				{ Item = makeEgg("TREX_TOOTH"), StartTime = os.time() },
+			}
+			local migrated = DataService.validateAndMigrate(raw) :: any
+			expect(#migrated.CageEggs).toBe(4) -- no egg is lost
+			expect(migrated.CageEggs[1].Spot.X).toBe(1)
+			expect(migrated.CageEggs[1].Spot.Z).toBe(2)
+			expect(migrated.CageEggs[2].Spot).toBeNil()
+			expect(migrated.CageEggs[3].Spot).toBeNil()
+			expect(migrated.CageEggs[4].Spot).toBeNil()
 		end)
 
 		it("keeps every egg of a save over the limit", function()
