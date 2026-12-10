@@ -9,8 +9,9 @@
 	Works on models tagged "CageDinosaur" by CageService (species models from
 	ReplicatedStorage.Assets.Dinosaurs, see DinoModels). Attributes: Home (Vector3, the
 	ground point of its slot) and Roam (studs it may wander from Home). Body parts are
-	found by name: Head, Tail, Arms, *Leg* (the rest moves with the body). Each limb
-	rotates around the point of it nearest to the body.
+	found by name: Head, Jaw, Tail, Arms, *Leg* (the rest moves with the body). Each limb
+	rotates around the point of it nearest to the body; a Jaw (modelled closed) follows the
+	head and opens around its back-top edge every few seconds.
 	Only dinosaurs within ANIMATE_DISTANCE of the camera are animated.
 ]]
 
@@ -24,13 +25,44 @@ local TAG = "CageDinosaur"
 local ANIMATE_DISTANCE = 140
 local WALK_SPEED = 2.4 -- studs per second
 local TURN_SPEED = 3 -- radians per second
+local MOUTH_OPEN_ANGLE = 0.38 -- radians the jaw drops when the mouth opens
 
 type Limb = {
 	part: BasePart,
 	rest: CFrame, -- relative to the model pivot at rest
 	joint: Vector3, -- in pivot space
-	kind: string, -- "Body" | "Head" | "Tail" | "Arms" | "LegA" | "LegB"
+	kind: string, -- "Body" | "Head" | "Jaw" | "Tail" | "Arms" | "LegA" | "LegB"
 }
+
+--- Jaw hinge: the back-top edge of the (closed) jaw, in pivot space. Models face −Z,
+--- so the back is +Z.
+local function jawHinge(rest: CFrame, size: Vector3): Vector3
+	local half = size / 2
+	local maxY, maxZ, sumX = -math.huge, -math.huge, 0
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local p = rest:PointToWorldSpace(Vector3.new(half.X * sx, half.Y * sy, half.Z * sz))
+				maxY = math.max(maxY, p.Y)
+				maxZ = math.max(maxZ, p.Z)
+				sumX += p.X
+			end
+		end
+	end
+	return Vector3.new(sumX / 8, maxY, maxZ)
+end
+
+--- How far the mouth is open (0..1): closed most of the time, opening for about a
+--- second every few seconds (a different rhythm per dinosaur).
+local function mouthOpen(t: number, seed: number): number
+	local period = 5 + (seed % 3)
+	local phase = (t % period) / period
+	local window = 1.1 / period
+	if phase >= window then
+		return 0
+	end
+	return math.sin(phase / window * math.pi)
+end
 
 type Dino = {
 	model: Model,
@@ -48,6 +80,7 @@ type Dino = {
 	footLift: number, -- pivot height above the floor (set by CageService)
 	area: CFrame?, -- cage box; targets are kept within areaHalf of it
 	areaHalf: Vector3?,
+	headJoint: Vector3?, -- the jaw moves with the head
 }
 
 local dinos: { [Model]: Dino } = {}
@@ -69,7 +102,9 @@ end
 --- bipeds left/right; quadrupeds diagonal pairs (front-left with back-right).
 local function kindOf(name: string): string
 	local n = string.lower(name)
-	if string.find(n, "head") then
+	if string.find(n, "jaw") then
+		return "Jaw"
+	elseif string.find(n, "head") then
 		return "Head"
 	elseif string.find(n, "tail") then
 		return "Tail"
@@ -110,7 +145,10 @@ local function setup(model: Model)
 			table.insert(limbs, {
 				part = d,
 				rest = rest,
-				joint = if kind == "Body" then Vector3.zero else nearestPoint(rest, d.Size, bodyCenter),
+				joint = if kind == "Body"
+					then Vector3.zero
+					elseif kind == "Jaw" then jawHinge(rest, d.Size)
+					else nearestPoint(rest, d.Size, bodyCenter),
 				kind = kind,
 			})
 			table.insert(parts, d)
@@ -118,6 +156,13 @@ local function setup(model: Model)
 	end
 	if #limbs == 0 then
 		return
+	end
+	local headJoint: Vector3? = nil
+	for _, limb in limbs do
+		if limb.kind == "Head" then
+			headJoint = limb.joint
+			break
+		end
 	end
 
 	dinos[model] = {
@@ -136,6 +181,7 @@ local function setup(model: Model)
 		footLift = if typeof(model:GetAttribute("FootLift")) == "number" then model:GetAttribute("FootLift") :: number else 0,
 		area = if typeof(model:GetAttribute("AreaCFrame")) == "CFrame" then model:GetAttribute("AreaCFrame") :: CFrame else nil,
 		areaHalf = if typeof(model:GetAttribute("AreaHalf")) == "Vector3" then model:GetAttribute("AreaHalf") :: Vector3 else nil,
+		headJoint = headJoint,
 	}
 end
 
@@ -234,6 +280,9 @@ local function step(dino: Dino, dt: number, now: number)
 	dino.lookYaw += (lookTarget - dino.lookYaw) * math.min(1, dt * 3)
 
 	local pivot = CFrame.new(dino.position) * CFrame.Angles(0, dino.yaw, 0) * CFrame.new(0, bob, 0)
+	local headRotation = CFrame.Angles(math.sin(t * 2.2) * 0.05 + (if walking then swing * 0.05 else 0), dino.lookYaw, 0)
+	local headAnim = if dino.headJoint then rotateAbout(dino.headJoint, headRotation) else CFrame.identity
+	local jawAngle = mouthOpen(t, dino.seed) * MOUTH_OPEN_ANGLE
 	local cframes = table.create(#dino.limbs)
 	for i, limb in dino.limbs do
 		local anim: CFrame
@@ -247,7 +296,10 @@ local function step(dino: Dino, dt: number, now: number)
 			local sway = math.sin(t * (if walking then 5 else 1.6)) * (if walking then 0.2 else 0.12)
 			anim = rotateAbout(limb.joint, CFrame.Angles(math.sin(t * 1.1) * 0.04, sway, 0))
 		elseif limb.kind == "Head" then
-			anim = rotateAbout(limb.joint, CFrame.Angles(math.sin(t * 2.2) * 0.05 + (if walking then swing * 0.05 else 0), dino.lookYaw, 0))
+			anim = headAnim
+		elseif limb.kind == "Jaw" then
+			-- opens downwards around the hinge (−X rotation lowers the front, at −Z)
+			anim = headAnim * rotateAbout(limb.joint, CFrame.Angles(-jawAngle, 0, 0))
 		else
 			anim = CFrame.identity
 		end
