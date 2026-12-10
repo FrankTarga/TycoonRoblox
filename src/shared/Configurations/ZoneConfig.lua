@@ -70,7 +70,7 @@ ZoneConfig.Zones = {
 	FROZEN_TUNDRA = {
 		ZoneID = "FROZEN_TUNDRA",
 		Name = "Frozen Tundra",
-		RequiredLevel = 18,
+		RequiredLevel = 20,
 		UnlockCost = 22000,
 		-- no Beginner Site fossils; Desert Canyon ones are rare (5% together)
 		AvailableFossils = { "RAPTOR_CLAW", "TRICERATOPS_HORN", "ANKYLOSAURUS_CLUB", "PTERANODON_CREST", "PACHYRHINOSAURUS_BOSS", "TROODON_SKULL", "NANUQSAURUS_FANG",
@@ -93,7 +93,7 @@ ZoneConfig.Zones = {
 	VOLCANIC_RIDGE = {
 		ZoneID = "VOLCANIC_RIDGE",
 		Name = "Volcanic Ridge",
-		RequiredLevel = 25,
+		RequiredLevel = 32,
 		UnlockCost = 42000,
 		-- no Beginner Site or Desert Canyon fossils; Frozen Tundra ones are rare (6% together)
 		AvailableFossils = { "TRICERATOPS_HORN", "SPINOSAURUS_SPINE", "PTERANODON_CREST", "BRACHIOSAURUS_VERTEBRA", "MOSASAURUS_JAW",

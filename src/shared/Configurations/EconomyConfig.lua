@@ -69,7 +69,7 @@ end
 ---------- Leveling ----------
 -- Total XP to reach a level = BaseXPToLevel × (Level−1)^XPCurveExponent:
 -- level 2 = 300, 3 ≈ 850, 5 = 2 400, 8 ≈ 5 560 (Desert), 10 = 8 100 (Obsidian/Amber
--- tools), 18 ≈ 21 030 (Tundra), 25 ≈ 35 270 (Volcanic). Aim: a level about every 3–5
+-- tools), 20 ≈ 24 850 (Frozen Tundra), 32 ≈ 51 780 (Volcanic Ridge). Aim: a level about every 3–5
 -- minutes, each with a Level Reward (RewardConfig.getLevelReward). Was 150 × ^1.7 (level 5
 -- ≈ 1 580: the first levels went by in a minute or two), 150 × ^1.8 and ^2 before that.
 -- This one is steeper early and about the same from level 18 on.
