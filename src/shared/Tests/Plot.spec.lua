@@ -4,7 +4,7 @@
 	Tests for PlotService and plot ownership of machines, stations and cages.
 
 	Verifies that:
-	  1. Two players get different plots, each with its own DNA Extractor, Incubator,
+	  1. Two players get different plots, each with its own DNA Extractor,
 	     Cleaning Station and cage.
 	  2. A player cannot use another player's DNA Extractor, Cleaning Station or cage,
 	     and nothing is consumed when the attempt is rejected.
@@ -48,7 +48,7 @@ local function carryDinosaur(CarryingService: any, userId: number): string
 	local fossil = ItemUtils.createFossilItem("TREX_TOOTH")
 	assert(fossil, "could not create fossil")
 	fossil.IsCleaned = true
-	local dna = ItemUtils.createDNAItem(fossil)
+	local dna = ItemUtils.createEggItem(fossil)
 	assert(dna, "could not create DNA")
 	local dino = ItemUtils.createDinosaurItem(dna)
 	assert(dino, "could not create dinosaur")
@@ -100,7 +100,7 @@ return function(PlotService: any, CarryingService: any, DNAExtractorService: any
 			expect(plotB).toNotBeNil()
 			expect(plotA).toNotBe(plotB)
 
-			for _, kind in { "DNAExtractor", "Incubator", "CleaningStation" } do
+			for _, kind in { "DNAExtractor", "CleaningStation" } do
 				local mine = PlotService.findStructure(OWNER_A.UserId, kind)
 				local theirs = PlotService.findStructure(OWNER_B.UserId, kind)
 				expect(mine).toNotBeNil()

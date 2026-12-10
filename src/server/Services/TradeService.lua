@@ -1,7 +1,7 @@
 --!strict
 --[[
 	TradeService
-	Player-to-player trades of inventory items (fossils, DNA, dinosaurs), all on the server.
+	Player-to-player trades of inventory items (fossils, dinosaurs; never eggs), all on the server.
 
 	Flow:
 	  1. TradeRequest(targetUserId): invites a player (TradeInvite event to them). One open
@@ -221,8 +221,12 @@ function TradeService.setOffer(userId: number, uids: any): (boolean, string)
 	local seen: { [string]: boolean } = {}
 	for _, uid in uids do
 		if typeof(uid) ~= "string" or seen[uid] then continue end
-		if not InventoryService.getItem(userId, uid) then
+		local item = InventoryService.getItem(userId, uid)
+		if not item then
 			return false, "Item not found"
+		end
+		if not ItemUtils.isTradeable(item) then
+			return false, "Eggs cannot be traded"
 		end
 		seen[uid] = true
 		table.insert(offer, uid)

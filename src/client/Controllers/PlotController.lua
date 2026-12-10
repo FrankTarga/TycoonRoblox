@@ -7,9 +7,8 @@
 	  - On the player's own plot each action prompt only shows when it can be used:
 	      CleanPrompt             holding a fossil that is not clean yet
 	      ExtractorInsertPrompt   holding a clean fossil, extractor idle
-	      ExtractorCollectPrompt  extractor has DNA ready
-	      IncubatorInsertPrompt   holding DNA, incubator idle
-	      CagePlacementPrompt     holding a dinosaur
+	      ExtractorCollectPrompt  extractor has an egg ready
+	      CagePlacementPrompt     holding a dinosaur or an egg ("Place Egg")
 	      CageCollectPrompt       the cage has income waiting (shown on the collect pad)
 	It also highlights the physical buttons under the mouse (machine upgrades, tag
 	UpgradeButton, and zone unlock consoles, tag UnlockButton), and presses them through
@@ -94,12 +93,12 @@ local RULES: { [string]: (prompt: ProximityPrompt, plot: Instance) -> boolean } 
 		local hasOutput = machineAttribute(prompt, "HasOutput")
 		return if hasOutput ~= nil then hasOutput == true else machineState(prompt) == "OutputReady"
 	end,
-	IncubatorInsertPrompt = function(prompt)
+	CagePlacementPrompt = function(prompt)
 		local itemType = heldItem()
-		return itemType == "DNA" and machineState(prompt) == "Idle"
-	end,
-	CagePlacementPrompt = function()
-		return (heldItem()) == "Dinosaur"
+		-- an egg goes in the cage too (it hatches there)
+		local wanted = if itemType == "Egg" then "Place Egg" else "Place Dinosaur"
+		if prompt.ActionText ~= wanted then prompt.ActionText = wanted end
+		return itemType == "Dinosaur" or itemType == "Egg"
 	end,
 	CageCollectPrompt = function(_, plot)
 		return incomeWaiting(plot)

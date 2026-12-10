@@ -29,7 +29,7 @@ local beforeEach = TestFramework.beforeEach
 local function makeDino(fossilId: string?): any
 	local fossil = ItemUtils.createFossilItem(fossilId or "TREX_TOOTH") :: any
 	fossil.IsCleaned = true
-	local dna = ItemUtils.createDNAItem(fossil) :: any
+	local dna = ItemUtils.createEggItem(fossil) :: any
 	return ItemUtils.createDinosaurItem(dna)
 end
 

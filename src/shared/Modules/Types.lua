@@ -12,7 +12,7 @@ local Types = {}
 ----------------------------------------------------------------------
 export type ItemData = {
 	ItemUID: string,       -- Unique instance identifier (GUID)
-	ItemType: string,      -- "Fossil" | "DNA" | "Dinosaur"
+	ItemType: string,      -- "Fossil" | "Egg" | "Dinosaur" ("DNA" only in old saves: migrated to "Egg")
 	ConfigID: string,      -- References FossilConfig, DinosaurConfig key, etc.
 	DinosaurID: string,    -- Which dinosaur this item relates to
 	Rarity: string,        -- Rarity level name
@@ -21,7 +21,16 @@ export type ItemData = {
 	ObtainedAt: number,    -- os.time() timestamp
 	SizeTier: string?,     -- VariantConfig.Sizes key (nil in old saves = "Medium")
 	SkinTier: string?,     -- VariantConfig.Skins key (nil in old saves = "Normal")
-	ZoneID: string?,       -- zone the fossil was dug in (kept on its DNA); sets the zone XP bonus
+	ZoneID: string?,       -- zone the fossil was dug in (kept on its egg); sets the zone XP bonus
+	HatchSeconds: number?, -- eggs: hatch time, fixed when the egg is made (HatchConfig)
+}
+
+----------------------------------------------------------------------
+-- Egg hatching in the cage (PlayerData.CageEggs)
+----------------------------------------------------------------------
+export type CageEggData = {
+	Item: ItemData,    -- the Egg item (ItemType "Egg", with HatchSeconds)
+	StartTime: number, -- os.time() when it was placed in the cage
 }
 
 ----------------------------------------------------------------------
@@ -70,7 +79,7 @@ export type PlayerStatistics = {
 	TotalFossilsExcavated: number,
 	TotalFossilsCleaned: number,
 	TotalDNAExtracted: number,
-	TotalDinosaursIncubated: number,
+	TotalDinosaursHatched: number,    -- eggs opened (was TotalDinosaursIncubated)
 	TotalMoneyEarned: number,
 	ZoneDigs: { [string]: number },   -- ZoneID → fossils dug there (NPC missions)
 	UncommonPlusCleaned: number,      -- fossils of rarity Uncommon or better cleaned
@@ -98,6 +107,7 @@ export type PlayerData = {
 	PlotData: PlotData,
 	CageAssignments: { [string]: CageData }, -- CageID → CageData
 	CageLevel: number,                             -- cage upgrade level 1…CageConfig.MaxLevel (capacity + skin)
+	CageEggs: { CageEggData },                     -- eggs hatching in the cage (no slot, no income; EggService)
 	MachineStates: { [string]: MachineStateData }, -- MachineID → state
 	MachineUpgrades: { [string]: number },         -- MachineID → speed upgrade level (0 = none)
 	ParkUpgrades: { [string]: number },            -- Park Upgrades console: UpgradeID → level (UpgradeConfig)
@@ -135,8 +145,9 @@ function Types.getDefaultPlayerData(): PlayerData
 		},
 		CageAssignments = {},
 		CageLevel = 1,
+		CageEggs = {},
 		MachineStates = {},
-		MachineUpgrades = { DNA_EXTRACTOR = 0, INCUBATOR = 0 },
+		MachineUpgrades = { DNA_EXTRACTOR = 0 },
 		ParkUpgrades = {},
 		QuestIndex = 1,
 		NpcQuests = {},
@@ -151,7 +162,7 @@ function Types.getDefaultPlayerData(): PlayerData
 			TotalFossilsExcavated = 0,
 			TotalFossilsCleaned = 0,
 			TotalDNAExtracted = 0,
-			TotalDinosaursIncubated = 0,
+			TotalDinosaursHatched = 0,
 			TotalMoneyEarned = 0,
 			ZoneDigs = {},
 			UncommonPlusCleaned = 0,

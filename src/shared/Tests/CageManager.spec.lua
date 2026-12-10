@@ -30,7 +30,7 @@ local FOSSIL_OF = { TREX = "TREX_TOOTH", VELOCIRAPTOR = "RAPTOR_CLAW", TRICERATO
 local function makeDino(dinoId: string): any
 	local fossil = ItemUtils.createFossilItem(FOSSIL_OF[dinoId]) :: any
 	fossil.IsCleaned = true
-	local dna = ItemUtils.createDNAItem(fossil) :: any
+	local dna = ItemUtils.createEggItem(fossil) :: any
 	return ItemUtils.createDinosaurItem(dna)
 end
 

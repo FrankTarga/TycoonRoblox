@@ -61,7 +61,7 @@ return function(CarryingService: any, CleaningService: any)
 
 		it("should reject a non-fossil item (DNA)", function()
 			local fossil = ItemUtils.createFossilItem("TREX_TOOTH") :: any
-			carry(ItemUtils.createDNAItem(fossil))
+			carry(ItemUtils.createEggItem(fossil))
 			local ok, reason = CleaningService.startCleaning(testUserId)
 			expect(ok).toBe(false)
 			expect(reason).toBe("Only fossils can be cleaned")

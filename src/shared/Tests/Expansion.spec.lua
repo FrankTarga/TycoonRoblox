@@ -62,7 +62,7 @@ return function()
 				expect(fossilItem).toNotBeNil()
 				if fossilItem then
 					fossilItem.IsCleaned = true
-					local dnaItem = ItemUtils.createDNAItem(fossilItem)
+					local dnaItem = ItemUtils.createEggItem(fossilItem)
 					expect(dnaItem).toNotBeNil()
 					if dnaItem then
 						local dinoItem = ItemUtils.createDinosaurItem(dnaItem)
@@ -145,7 +145,7 @@ return function()
 			local function incomeOf(id: string): number
 				local fossil = ItemUtils.createFossilItem(FossilConfig.getFossilsByDinosaur(id)[1].FossilID, { SizeTier = "Medium", SkinTier = "Normal" }) :: any
 				fossil.IsCleaned = true
-				local dino = ItemUtils.createDinosaurItem(ItemUtils.createDNAItem(fossil) :: any) :: any
+				local dino = ItemUtils.createDinosaurItem(ItemUtils.createEggItem(fossil) :: any) :: any
 				return ItemUtils.getDinosaurIncomePerTick(dino) / ItemUtils.getVariantMultiplier(dino)
 			end
 			for _, e in new do

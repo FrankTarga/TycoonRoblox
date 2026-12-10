@@ -3,20 +3,25 @@
 	DNAExtractorService
 	Authoritative server service for the DNA Extractor machine.
 
+	Turns a cleaned fossil into a dinosaur Egg (same species, size, skin and rarity; the
+	egg hatches in the cage, EggService / HatchConfig).
+
 	State Machine (per player, per slot):
 	  Idle → (insertItem) → Processing → (timer completes) → OutputReady → (collectDNA) → Idle
+	A fossil is refused while the player has HatchConfig.MaxEggs eggs (backpack + cage +
+	extractor slots that will make one).
 
 	Slots: every extractor has slot 1. After the last speed upgrade the player can buy the
 	Dual DNA Extractor (UnlockService, MachineConfig.DualExtractorCost): a second slot and
 	a model with two tanks (PlotService.syncExtractor). Slot 1's state is saved in
 	PlayerData.MachineStates.DNA_EXTRACTOR, slot 2's in MachineStates.DNA_EXTRACTOR_2.
 	  - Insert Fossil (E) fills the first Idle slot.
-	  - Collect DNA (F) collects every slot that is ready.
+	  - Collect Egg (F) collects every slot that is ready.
 
-	Key Rules (from PROJECT_CONTEXT.txt §8):
+	Key Rules:
 	  1. Only cleaned fossils are accepted.
 	  2. The fossil is consumed from carrying state and inventory on insertion.
-	  3. DNA does NOT automatically enter the inventory — player must manually collect it.
+	  3. The egg does NOT automatically enter the inventory — player must manually collect it.
 	  4. A slot must be Idle before accepting a new fossil.
 
 	World: the machine gets attributes MachineState / EndsAt / Duration (slot 1),
@@ -211,14 +216,14 @@ function DNAExtractorService.resetMachine(userId: number)
 	end
 end
 
---- Moves a Processing slot to OutputReady, building the DNA from the saved input.
+--- Moves a Processing slot to OutputReady, building the egg from the saved input.
 local function finishProcessing(userId: number, slot: number)
 	cancelTimer(userId, slot)
 
 	local state = getState(userId, slot)
 	if state.State ~= MachineConfig.States.Processing then return end
 
-	local dnaItem = ItemUtils.createDNAItem({
+	local dnaItem = ItemUtils.createEggItem({
 		ItemUID = state.InputItemUID or ItemUtils.generateUID(),
 		ItemType = "Fossil",
 		ConfigID = "",
@@ -233,7 +238,7 @@ local function finishProcessing(userId: number, slot: number)
 	})
 	if not dnaItem then
 		-- Keep the slot Processing so the input is not silently destroyed.
-		warn("[DNAExtractorService] Failed to create DNA item for player", userId)
+		warn("[DNAExtractorService] Failed to create an egg for player", userId)
 		return
 	end
 
@@ -242,7 +247,7 @@ local function finishProcessing(userId: number, slot: number)
 	state.StartTime = nil
 
 	fireStateUpdate(userId, slot)
-	print(string.format("[DNAExtractorService] Player %d slot %d extraction complete — DNA ready!", userId, slot))
+	print(string.format("[DNAExtractorService] Player %d slot %d extraction complete — egg ready!", userId, slot))
 end
 
 --- Starts (or resumes) the completion timer for a Processing slot.
@@ -297,6 +302,11 @@ function DNAExtractorService.insertItem(userId: number, machine: Instance?): (bo
 	-- 3. Find a free slot (and check that player data is loaded)
 	if not DataService.getPlayerData(userId) then
 		return false, "Player data not loaded"
+	end
+	-- 3b. Egg limit: every slot in use will make an egg (old saves over it keep theirs)
+	local HatchConfig = require(ReplicatedStorage.Configurations.HatchConfig)
+	if HatchConfig.countEggs(DataService.getPlayerData(userId)) >= HatchConfig.MaxEggs then
+		return false, HatchConfig.LimitMessage
 	end
 	local slot: number? = nil
 	for s = 1, slotCount(userId) do
@@ -359,9 +369,9 @@ function DNAExtractorService.insertItem(userId: number, machine: Instance?): (bo
 	return true, "Processing started"
 end
 
---- Authoritatively collects the DNA of every ready slot.
--- The player must manually walk up and collect — DNA is NEVER auto-added to inventory.
--- Returns (true, first DNA item) or (false, reason).
+--- Authoritatively collects the egg of every ready slot.
+-- The player must manually walk up and collect — the egg is NEVER auto-added to inventory.
+-- Returns (true, first egg item) or (false, reason).
 function DNAExtractorService.collectDNA(userId: number, machine: Instance?): (boolean, any)
 	local ready: { number } = {}
 	for s = 1, slotCount(userId) do
@@ -371,7 +381,7 @@ function DNAExtractorService.collectDNA(userId: number, machine: Instance?): (bo
 		end
 	end
 	if #ready == 0 then
-		return false, "No DNA available to collect"
+		return false, "No egg to collect"
 	end
 
 	-- The machine must be the one in this player's plot, and within reach.
@@ -388,7 +398,7 @@ function DNAExtractorService.collectDNA(userId: number, machine: Instance?): (bo
 		local dnaItem = state.PendingOutputItem :: Types.ItemData
 		if not InventoryService.addItem(userId, dnaItem) then
 			if first then break end
-			return false, "Could not add DNA to inventory"
+			return false, "Could not add the egg to your inventory"
 		end
 		first = first or dnaItem
 		local data = DataService.getPlayerData(userId)
@@ -397,7 +407,7 @@ function DNAExtractorService.collectDNA(userId: number, machine: Instance?): (bo
 		end
 		setState(userId, slot, getDefaultState())
 		fireStateUpdate(userId, slot)
-		print(string.format("[DNAExtractorService] Player %d collected %s DNA from slot %d (UID: %s)",
+		print(string.format("[DNAExtractorService] Player %d collected a %s egg from slot %d (UID: %s)",
 			userId, dnaItem.DinosaurID, slot, dnaItem.ItemUID))
 	end
 
@@ -446,7 +456,7 @@ local function attachPromptsToMachine(machine: Instance)
 	if not collectPrompt then
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "ExtractorCollectPrompt"
-		prompt.ActionText = "Collect DNA"
+		prompt.ActionText = "Collect Egg"
 		prompt.ObjectText = "DNA Extractor"
 		prompt.HoldDuration = 0
 		prompt.MaxActivationDistance = 10

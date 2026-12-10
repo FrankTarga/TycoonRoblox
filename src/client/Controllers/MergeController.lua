@@ -487,7 +487,7 @@ local function build()
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroll
 
-	local empty = UIKit.label(left, "No dinosaurs here. Hatch DNA in your incubator!", 12, UIKit.Colors.SubText)
+	local empty = UIKit.label(left, "No dinosaurs here. Hatch eggs in your cage!", 12, UIKit.Colors.SubText)
 	empty.TextWrapped = true
 	empty.TextTruncate = Enum.TextTruncate.None
 	empty.TextXAlignment = Enum.TextXAlignment.Center

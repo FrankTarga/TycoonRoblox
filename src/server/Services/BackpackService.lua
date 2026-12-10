@@ -3,7 +3,7 @@
 	BackpackService
 	Shows the inventory in Roblox's own Backpack and hotbar.
 
-	Every item in PlayerData.Inventory (fossils, DNA, dinosaurs) is mirrored as a Tool
+	Every item in PlayerData.Inventory (fossils, eggs, dinosaurs) is mirrored as a Tool
 	in the player's Backpack, with attribute ItemUID. The inventory in PlayerData stays
 	the source of truth: Tools are rebuilt from it whenever it changes, when data loads
 	and after a respawn (Roblox empties the Backpack on respawn).
@@ -50,8 +50,8 @@ local CarryingService = nil
 local function nextStepText(item: Types.ItemData): string
 	if item.ItemType == "Fossil" then
 		return if item.IsCleaned then "Put it in your DNA Extractor" else "Clean it at your Cleaning Station"
-	elseif item.ItemType == "DNA" then
-		return "Put it in your Incubator"
+	elseif item.ItemType == "Egg" then
+		return "Place it in your cage to hatch"
 	elseif item.ItemType == "Dinosaur" then
 		return "Place it in your cage"
 	end
@@ -72,6 +72,9 @@ local function tooltipText(item: Types.ItemData): string
 	local income = ""
 	if item.ItemType == "Dinosaur" then
 		income = " · " .. ItemUtils.formatIncomePerSecond(ItemUtils.getDinosaurIncomePerSecond(item))
+	elseif item.ItemType == "Egg" and typeof(item.HatchSeconds) == "number" then
+		local s = math.floor(item.HatchSeconds)
+		income = string.format(" · hatches in %s", if s >= 60 then string.format("%dm %02ds", s // 60, s % 60) else s .. "s")
 	end
 	return string.format("%s%s%s%s — %s", item.Rarity, variant, state, income, nextStepText(item))
 end
@@ -108,10 +111,23 @@ local function buildHandle(item: Types.ItemData): BasePart
 		end
 	end
 
-	if dinoModel or fossilModel or (custom and custom:IsA("Model")) then
+	-- an egg is held as a small copy of its egg (size model + skin finish, EggVisuals)
+	local eggModel: Model? = nil
+	if item.ItemType == "Egg" then
+		local HatchConfig = require(ReplicatedStorage.Configurations.HatchConfig)
+		eggModel = require(ReplicatedStorage.Modules.EggVisuals).build(item, HatchConfig.HeldScale)
+	end
+
+	if dinoModel or fossilModel or eggModel or (custom and custom:IsA("Model")) then
 		handle.Transparency = 1
-		local model = dinoModel or fossilModel or (custom :: Model):Clone()
-		model:PivotTo(if dinoModel then handle.CFrame * CFrame.new(0, -0.4, 0) else handle.CFrame)
+		local model = dinoModel or fossilModel or eggModel or (custom :: Model):Clone()
+		if eggModel then
+			-- centred on the hand (the egg's pivot is its bottom)
+			local _, box = eggModel:GetBoundingBox()
+			model:PivotTo(handle.CFrame * CFrame.new(0, -box.Y / 2, 0))
+		else
+			model:PivotTo(if dinoModel then handle.CFrame * CFrame.new(0, -0.4, 0) else handle.CFrame)
+		end
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
 				part.Anchored = false

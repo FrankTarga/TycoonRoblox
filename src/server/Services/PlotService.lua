@@ -7,7 +7,6 @@
 	  Workspace.Plots.<PlotN>  Model with attribute PlotID, containing:
 	    PlotFloor               floor the structures stand on
 	    DNAExtractorAnchor      where the DNA Extractor goes
-	    IncubatorAnchor         where the Incubator goes
 	    CleaningStationAnchor   where the Cleaning Station goes
 	    CagesAnchor             centre of the row of cages
 	    SpawnPad                where the owner spawns
@@ -36,7 +35,7 @@ local STRUCTURES_FOLDER_NAME = "Structures"
 local OWNER_ATTRIBUTE = "OwnerUserId"
 local CAGE_GAP = 2 -- studs between cages in the row
 
-export type StructureKind = "DNAExtractor" | "Incubator" | "CleaningStation" | "Cage"
+export type StructureKind = "DNAExtractor" | "CleaningStation" | "Cage"
 
 type StructureSpec = {
 	Kind: StructureKind,
@@ -56,15 +55,6 @@ local STRUCTURES: { StructureSpec } = {
 		Legacy = { "Machines", "DNAExtractorMachine" },
 		Placeholder = { Size = Vector3.new(5, 4, 4), Color = Color3.fromRGB(0, 120, 180), Material = Enum.Material.Metal,
 			Attributes = { MachineID = "DNA_EXTRACTOR" } },
-	},
-	{
-		Kind = "Incubator",
-		Tag = "Incubator",
-		TemplateName = "IncubatorMachine",
-		Anchor = "IncubatorAnchor",
-		Legacy = { "Machines", "IncubatorMachine" },
-		Placeholder = { Size = Vector3.new(6, 5, 5), Color = Color3.fromRGB(0, 180, 120), Material = Enum.Material.Glass,
-			Attributes = { MachineID = "INCUBATOR" } },
 	},
 	{
 		Kind = "CleaningStation",
@@ -229,30 +219,17 @@ local function loadTemplates()
 		warn("[PlotService] DNAExtractorModel failed; keeping the old extractor template.", builder)
 	end
 
-	-- The Incubator too (MapBuild.IncubatorModel, same style, with a dinosaur egg inside).
-	local okInc, incBuilder = pcall(function()
-		return require(script.Parent.Parent:WaitForChild("MapBuild"):WaitForChild("IncubatorModel")) :: any
-	end)
-	if okInc and incBuilder then
-		local old = folder:FindFirstChild("IncubatorMachine")
-		if old then old:Destroy() end
-		local model = incBuilder.build()
-		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-		CollectionService:AddTag(model, "Incubator")
-		model.Parent = folder
-		templates.Incubator = model
-	else
-		warn("[PlotService] IncubatorModel failed; keeping the old incubator template.", incBuilder)
-	end
+	-- (The Incubator is gone: eggs hatch in the cage, EggService. Its old template in a
+	-- saved place is removed so no plot ever builds it.)
+	local oldIncubator = folder:FindFirstChild("IncubatorMachine")
+	if oldIncubator then oldIncubator:Destroy() end
 end
 
 -- Where the machines stand on every plot, relative to the PlotFloor (local X sideways,
 -- local −Z = front, where the spawn pad is), and the way their front faces. The DNA
--- Extractor and the Incubator stand along the +X side facing the middle, the Incubator
--- next to the cages (the step before them). The anchors in the place are moved here.
+-- Extractor stands on the +X side facing the middle. The anchors in the place are moved here.
 local ANCHOR_LAYOUT: { [string]: { Position: Vector3, Facing: Vector3 } } = {
 	DNAExtractorAnchor = { Position = Vector3.new(19.5, 0, -16.6), Facing = Vector3.new(-1, 0, 0) },
-	IncubatorAnchor = { Position = Vector3.new(19.5, 0, -4.3), Facing = Vector3.new(-1, 0, 0) },
 }
 
 local function applyLayout(plot: Model)
@@ -586,7 +563,6 @@ function PlotService.assignPlot(player: any): Model?
 	setSign(plot, player)
 
 	spawnStructure(plot, "DNAExtractor")
-	spawnStructure(plot, "Incubator")
 	spawnStructure(plot, "CleaningStation")
 	PlotService.syncCages(userId)
 

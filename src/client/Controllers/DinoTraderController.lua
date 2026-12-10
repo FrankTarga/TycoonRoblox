@@ -158,7 +158,7 @@ local function build()
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroll
 
-	local empty = UIKit.label(w.Body, "No dinosaurs in your backpack. Hatch some at the Incubator!", 14, UIKit.Colors.SubText, Enum.Font.GothamMedium)
+	local empty = UIKit.label(w.Body, "No dinosaurs in your backpack. Hatch eggs in your cage!", 14, UIKit.Colors.SubText, Enum.Font.GothamMedium)
 	empty.TextXAlignment = Enum.TextXAlignment.Center
 	empty.Position = UDim2.fromOffset(0, 120)
 	empty.Size = UDim2.new(1, 0, 0, 30)

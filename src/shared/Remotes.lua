@@ -49,6 +49,7 @@ Remotes.Events = {
 	PlotUpdated          = "PlotUpdated",           -- Server → Client
 	QuestUpdated         = "QuestUpdated",          -- Server → Client ({ Quests }: accepted NPC missions + progress)
 	NpcDialog            = "NpcDialog",             -- Server → Client (talked to an NPC: QuestService.getDialog)
+	EggsUpdated          = "EggsUpdated",           -- Server → Client (eggs hatching in the cage: EggService.getState)
 	ProgressNotice       = "ProgressNotice",        -- Server → Client (level up, mission done, purchase messages)
 	IndexUpdated         = "IndexUpdated",          -- Server -> Client (Dinosaur Index: { [DinosaurID] = true }, NewDinosaurID?, Reward?)
 	MergeStateUpdated    = "MergeStateUpdated",     -- Server -> Client (the player's own Merge Station state, see MergeService)
@@ -102,6 +103,11 @@ Remotes.Functions = {
 	-- Park Upgrades (ParkUpgradeService): → { Success, Message?, Money, Levels }
 	GetParkUpgrades = "GetParkUpgrades",
 	BuyParkUpgrade  = "BuyParkUpgrade",   -- (UpgradeID)
+
+	-- Eggs hatching in the cage (EggService): all → { Success, Message, State }
+	GetEggs     = "GetEggs",
+	OpenEgg     = "OpenEgg",      -- (egg ItemUID), a ready egg → its dinosaur in the inventory
+	OpenAllEggs = "OpenAllEggs",  -- "Grow All": every ready egg
 
 	-- Dino Trader tent (DinoTraderService): ({ ItemUID }) → { Success, Message, Money, Earned }
 	SellDinosaurs = "SellDinosaurs",

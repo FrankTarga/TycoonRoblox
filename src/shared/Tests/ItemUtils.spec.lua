@@ -39,10 +39,10 @@ return function()
 					expect(fossil.Rarity).toBe(info.Rarity)
 					expect(ItemUtils.getSellPrice(fossil)).toBeGreaterThan(0)
 					fossil.IsCleaned = true
-					local dna = ItemUtils.createDNAItem(fossil)
+					local dna = ItemUtils.createEggItem(fossil)
 					expect(dna).toNotBeNil()
 					if dna then
-						expect(dna.ConfigID).toBe(info.DinosaurID .. "_DNA")
+						expect(dna.ConfigID).toBe(info.DinosaurID .. "_EGG")
 					end
 				end
 			end
@@ -53,16 +53,18 @@ return function()
 			expect(fossil).toBeNil()
 		end)
 
-		it("should create a valid DNA item from a fossil item", function()
+		it("should create a valid Egg item from a fossil item", function()
 			local fossil = ItemUtils.createFossilItem("TREX_TOOTH")
 			expect(fossil).toNotBeNil()
 			if fossil then
-				local dna = ItemUtils.createDNAItem(fossil)
+				local dna = ItemUtils.createEggItem(fossil)
 				expect(dna).toNotBeNil()
 				if dna then
-					expect(dna.ItemType).toBe("DNA")
+					expect(dna.ItemType).toBe("Egg")
 					expect(dna.DinosaurID).toBe("TREX")
-					expect(dna.ConfigID).toBe("TREX_DNA")
+					expect(dna.ConfigID).toBe("TREX_EGG")
+					-- the hatch time is fixed now: 40 × size × rarity (HatchConfig)
+					expect(dna.HatchSeconds).toBe(require(game:GetService("ReplicatedStorage").Configurations.HatchConfig).getHatchSeconds(dna.SizeTier, "Common"))
 					expect(dna.Rarity).toBe("Common")
 					expect(typeof(dna.ItemUID)).toBe("string")
 					expect(dna.ItemUID).toNotBe(fossil.ItemUID)
@@ -70,10 +72,10 @@ return function()
 			end
 		end)
 
-		it("should create a valid Dinosaur item from a DNA item", function()
+		it("should create a valid Dinosaur item from an Egg item", function()
 			local fossil = ItemUtils.createFossilItem("TREX_TOOTH")
 			if fossil then
-				local dna = ItemUtils.createDNAItem(fossil)
+				local dna = ItemUtils.createEggItem(fossil)
 				if dna then
 					local dino = ItemUtils.createDinosaurItem(dna)
 					expect(dino).toNotBeNil()
@@ -108,32 +110,13 @@ return function()
 			end
 		end)
 
-		it("should accept DNA in Incubator", function()
-			local fossil = ItemUtils.createFossilItem("TREX_TOOTH")
-			if fossil then
-				local dna = ItemUtils.createDNAItem(fossil)
-				if dna then
-					local compatible = ItemUtils.isCompatibleWithMachine(dna, "INCUBATOR")
-					expect(compatible).toBe(true)
-				end
-			end
-		end)
-
-		it("should reject fossils in Incubator", function()
-			local fossil = ItemUtils.createFossilItem("TREX_TOOTH")
-			if fossil then
-				local compatible = ItemUtils.isCompatibleWithMachine(fossil, "INCUBATOR")
-				expect(compatible).toBe(false)
-			end
-		end)
-
-		it("should only allow dinosaurs to be placed in cages", function()
+		it("should only allow dinosaurs and eggs to be placed in cages", function()
 			local fossil = ItemUtils.createFossilItem("TREX_TOOTH")
 			if fossil then
 				expect(ItemUtils.canPlaceInCage(fossil)).toBe(false)
-				local dna = ItemUtils.createDNAItem(fossil)
+				local dna = ItemUtils.createEggItem(fossil)
 				if dna then
-					expect(ItemUtils.canPlaceInCage(dna)).toBe(false)
+					expect(ItemUtils.canPlaceInCage(dna)).toBe(true) -- an egg hatches in the cage
 					local dino = ItemUtils.createDinosaurItem(dna)
 					if dino then
 						expect(ItemUtils.canPlaceInCage(dino)).toBe(true)

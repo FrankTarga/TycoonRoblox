@@ -98,13 +98,13 @@ return function()
 			local f1 = ItemUtils.createFossilItem("TREX_TOOTH")
 			if f1 then
 				InventoryService.addItem(testUserId, f1)
-				local dna = ItemUtils.createDNAItem(f1)
+				local dna = ItemUtils.createEggItem(f1)
 				if dna then
 					InventoryService.addItem(testUserId, dna)
 
 					local inventory = InventoryService.getInventory(testUserId)
 					local fossils = ItemUtils.filterByType(inventory, "Fossil")
-					local dnas = ItemUtils.filterByType(inventory, "DNA")
+					local dnas = ItemUtils.filterByType(inventory, "Egg")
 					local dinos = ItemUtils.filterByType(inventory, "Dinosaur")
 
 					expect(#fossils).toBe(1)

@@ -1,9 +1,9 @@
 --!strict
 --[[
 	MachineStatusController
-	Shows the state of the DNA Extractor and Incubator in the player's own plot:
-	  - Processing: a progress bar with the seconds left ("Extracting DNA  12s").
-	  - DNA Extractor OutputReady: a bouncing "!" (DNA ready to collect with F).
+	Shows the state of the DNA Extractor in the player's own plot:
+	  - Processing: a progress bar with the seconds left ("Making egg  12s").
+	  - OutputReady: a bouncing "!" (an egg ready to collect with F).
 	The server publishes the state as attributes on each machine
 	(PlotService.setMachineStatus): MachineState, EndsAt (os.time), Duration.
 ]]
@@ -18,8 +18,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 
 local MACHINES = {
-	DNAExtractor = { Label = "Extracting DNA", ShowReady = true },
-	Incubator = { Label = "Incubating", ShowReady = false },
+	DNAExtractor = { Label = "Making egg", ShowReady = true },
 }
 
 type Display = {

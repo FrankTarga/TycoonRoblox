@@ -374,8 +374,10 @@ local function cageBounds(cageInstance: Instance): (CFrame?, Vector3?)
 		end
 	end
 	for _, child in cageInstance:GetChildren() do
-		-- (the upgrade console in front of the gate, UnlockService, is not part of the pen)
-		if string.sub(child.Name, 1, 19) ~= "CageDinosaurVisual_" and child.Name ~= "UpgradeButton" then
+		-- (the upgrade console in front of the gate, UnlockService, is not part of the pen;
+		-- nor are the dinosaurs and eggs shown in it)
+		if string.sub(child.Name, 1, 19) ~= "CageDinosaurVisual_" and string.sub(child.Name, 1, 14) ~= "CageEggVisual_"
+			and child.Name ~= "UpgradeButton" then
 			if child:IsA("BasePart") then add(child) end
 			for _, d in child:GetDescendants() do
 				if d:IsA("BasePart") then add(d) end
@@ -408,7 +410,7 @@ end
 local function floorBelow(cageInstance: Instance, pos: Vector3, top: number): number
 	local exclude: { Instance } = {}
 	for _, child in cageInstance:GetChildren() do
-		if string.sub(child.Name, 1, 19) == "CageDinosaurVisual_" then
+		if string.sub(child.Name, 1, 19) == "CageDinosaurVisual_" or string.sub(child.Name, 1, 14) == "CageEggVisual_" then
 			table.insert(exclude, child)
 		end
 	end
@@ -563,6 +565,70 @@ function CageService.getCageData(userId: number, cageId: string): Types.CageData
 	return getOrCreateCageData(userId, cageId)
 end
 
+-- Eggs hatching in the cage (PlayerData.CageEggs, EggService): userId → their models
+local eggVisualModels: { [number]: { Model } } = {}
+
+local EGG_TAG = "CageEgg"
+
+--- Shows the player's hatching eggs in their cage: a row along the back of the pen,
+--- each egg its size's model with its skin (EggVisuals). Attributes EggUID and EndsAt
+--- (os.time when it hatches) drive the countdown over it (EggController on clients).
+function CageService.syncEggVisuals(userId: number)
+	for _, m in eggVisualModels[userId] or {} do
+		m:Destroy()
+	end
+	eggVisualModels[userId] = nil
+	local data = DataService and DataService.getPlayerData(userId)
+	local structure = PlotService and PlotService.findStructure(userId, "Cage")
+	if not data or not structure then return end
+	local eggs = (data :: any).CageEggs or {}
+	if #eggs == 0 then return end
+	local cf, size = cageBounds(structure)
+	if not cf or not size then return end
+	local EggVisuals = require(ReplicatedStorage.Modules.EggVisuals)
+	local list = {}
+	local count = #eggs
+	for i, entry in eggs do
+		local item = entry.Item
+		local model = EggVisuals.build(item)
+		model.Name = "CageEggVisual_" .. tostring(item.ItemUID)
+		-- spread across the back of the pen (local +Z), inside the fence
+		local x = if count == 1 then 0 else (i - 1) / (count - 1) - 0.5
+		local spot = cf * CFrame.new(x * size.X * 0.7, -size.Y / 2, size.Z * 0.32)
+		local floorY = floorBelow(structure, spot.Position, cf.Y + size.Y / 2)
+		model:PivotTo(CFrame.new(spot.X, floorY, spot.Z) * cf.Rotation * CFrame.Angles(0, math.rad((i * 53) % 60 - 30), 0))
+		model:SetAttribute("EggUID", item.ItemUID)
+		model:SetAttribute("EndsAt", entry.StartTime + (item.HatchSeconds or 0))
+		model:SetAttribute("OwnerUserId", userId)
+		local _, box = model:GetBoundingBox()
+		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "EggTimer"
+		billboard.Size = UDim2.fromOffset(110, 30)
+		billboard.StudsOffsetWorldSpace = Vector3.new(0, box.Y + 0.9, 0)
+		billboard.MaxDistance = 45
+		billboard.LightInfluence = 0
+		billboard.Adornee = model.PrimaryPart
+		local label = Instance.new("TextLabel")
+		label.Name = "Time"
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 0.35
+		label.BackgroundColor3 = Color3.fromRGB(20, 22, 32)
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.Text = "🥚"
+		label.Parent = billboard
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = label
+		billboard.Parent = model
+		CollectionService:AddTag(model, EGG_TAG)
+		model.Parent = structure
+		table.insert(list, model)
+	end
+	eggVisualModels[userId] = list
+end
+
 --- Destroys a player's cage visuals only. Saved cage data is untouched.
 local function clearPlayerVisuals(userId: number)
 	if cageVisualModels[userId] then
@@ -571,6 +637,10 @@ local function clearPlayerVisuals(userId: number)
 		end
 		cageVisualModels[userId] = nil
 	end
+	for _, m in eggVisualModels[userId] or {} do
+		m:Destroy()
+	end
+	eggVisualModels[userId] = nil
 end
 
 --- TEST HELPER: wipes all cage data AND visuals for a player.
@@ -705,7 +775,18 @@ function CageService.placeDinosaur(userId: number, cageId: string, cageInstance:
 
 	-- 2. Validate item type
 	if not ItemUtils.canPlaceInCage(carried) then
-		return false, "Only dinosaurs can be placed in cages"
+		return false, "Only dinosaurs and eggs can be placed in cages"
+	end
+
+	-- 2b. An egg hatches in the cage: no slot, no capacity check, no income (EggService)
+	if carried.ItemType == "Egg" then
+		if cageInstance then
+			local structure, resolvedId, reason = resolveCage(userId, cageInstance)
+			if not structure or not resolvedId then
+				return false, reason
+			end
+		end
+		return require(script.Parent.EggService).placeCarriedEgg(userId)
 	end
 
 	-- 3. The cage must be in this player's plot and within reach. The plot has one
@@ -1126,6 +1207,7 @@ function CageService.onCapacityChanged(userId: number)
 			spawnCageVisual(userId, cageId, item, structure)
 		end
 	end
+	CageService.syncEggVisuals(userId)
 	local any = data.CageAssignments["CAGE_1"] or getOrCreateCageData(userId, "CAGE_1")
 	if any then
 		fireCageUpdate(userId, any, CageService.calculatePendingIncome(userId, any.CageID))

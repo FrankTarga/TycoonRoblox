@@ -69,16 +69,17 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 
 		local carried = CarryController.getCarriedItem()
 		if not carried then
-			showCageFeedback(false, "Pick up a dinosaur from your inventory first.")
+			showCageFeedback(false, "Pick up a dinosaur or an egg from your inventory first.")
 			return
 		end
 
-		if carried.ItemType ~= "Dinosaur" then
-			showCageFeedback(false, "Only dinosaurs can be placed inside cages.")
+		if carried.ItemType ~= "Dinosaur" and carried.ItemType ~= "Egg" then
+			showCageFeedback(false, "Only dinosaurs and eggs can be placed inside cages.")
 			return
 		end
 
-		if cageIsFull() then
+		-- eggs take no slot: only dinosaurs check the capacity
+		if carried.ItemType == "Dinosaur" and cageIsFull() then
 			showCageFeedback(false, LIMIT_MESSAGE)
 			return
 		end

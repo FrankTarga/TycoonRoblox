@@ -63,7 +63,7 @@ return function(CarryingService: any, DNAExtractorService: any)
 		it("should reject DNA items (wrong item type)", function()
 			local fossil = ItemUtils.createFossilItem("TREX_TOOTH")
 			if fossil then
-				local dna = ItemUtils.createDNAItem(fossil)
+				local dna = ItemUtils.createEggItem(fossil)
 				if dna then
 					InventoryService.addItem(userId, dna)
 					CarryingService.setCarriedItem(userId, dna.ItemUID)
@@ -78,7 +78,7 @@ return function(CarryingService: any, DNAExtractorService: any)
 		it("should reject dinosaur items (wrong item type)", function()
 			local fossil = ItemUtils.createFossilItem("TREX_TOOTH")
 			if fossil then
-				local dna = ItemUtils.createDNAItem(fossil)
+				local dna = ItemUtils.createEggItem(fossil)
 				if dna then
 					local dino = ItemUtils.createDinosaurItem(dna)
 					if dino then
@@ -208,7 +208,7 @@ return function(CarryingService: any, DNAExtractorService: any)
 				expect(dnaItem).toNotBeNil()
 
 				if dnaItem then
-					expect(dnaItem.ItemType).toBe("DNA")
+					expect(dnaItem.ItemType).toBe("Egg")
 					expect(dnaItem.DinosaurID).toBe("TREX")
 					-- DNA must be in inventory now
 					expect(InventoryService.hasItem(userId, dnaItem.ItemUID)).toBe(true)

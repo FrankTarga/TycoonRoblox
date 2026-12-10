@@ -4,7 +4,7 @@
 	lighting. Plot composition (positions, anchors, sizes) is unchanged.
 
 	ServerStorage.PlotTemplates:
-	  - DNAExtractorMachine, IncubatorMachine, BeginnerCleaningStation: every existing part
+	  - DNAExtractorMachine, BeginnerCleaningStation: every existing part
 	    keeps its name, place and prompts; they are recoloured and decoration is added
 	    (kept centred so PlotService.placeOnFloor still centres them on their anchors).
 	  - StarterCage: rebuilt as one big pen (capacity and skin per player: CageConfig,
@@ -87,42 +87,6 @@ local function extractor(t: Model)
 	Kit.cyl(d, "Gauge", 0.2, 1, at(-3, 4.4, -1.2) * CFrame.Angles(math.rad(90), 0, 0), Color3.fromRGB(240, 240, 240), Mat.SmoothPlastic, { CanCollide = false })
 end
 
--------------------------------------------------------------------------
--- Incubator: glass capsule with a glowing egg
--------------------------------------------------------------------------
-
-local function incubator(t: Model)
-	local pivot = t:GetPivot()
-	local d = decor(t)
-	local steel, dark, glow = Color3.fromRGB(70, 82, 98), Color3.fromRGB(38, 42, 50), Color3.fromRGB(120, 200, 255)
-	style(t:FindFirstChild("IncubatorBase"), dark, Mat.DiamondPlate)
-	for _, leg in t:GetChildren() do
-		if leg.Name == "SupportLeg" then style(leg, steel, Mat.Metal) end
-	end
-	style(t:FindFirstChild("CryoTank"), Color3.fromRGB(170, 225, 255), Mat.Glass, { Transparency = 0.55 })
-	style(t:FindFirstChild("AmberRing"), glow, Mat.Neon)
-	style(t:FindFirstChild("IncubatorTop"), steel, Mat.Metal)
-	style(t:FindFirstChild("MonitorStand"), dark, Mat.Metal)
-	style(t:FindFirstChild("MonitorScreen1"), Color3.fromRGB(80, 255, 170), Mat.Neon)
-	style(t:FindFirstChild("MonitorScreen2"), glow, Mat.Neon)
-
-	local function at(x, y, z) return pivot * CFrame.new(x, y, z) end
-	-- egg inside the capsule
-	local egg = Kit.part(d, "Egg", Vector3.new(1.5, 2, 1.5), at(0, 2.6, 0), Color3.fromRGB(240, 230, 200), Mat.SmoothPlastic, { Shape = Enum.PartType.Ball, CanCollide = false })
-	Kit.part(d, "EggSpot", Vector3.new(0.5, 0.5, 0.2), at(0.3, 2.9, -0.7), Color3.fromRGB(120, 160, 90), Mat.SmoothPlastic, { CanCollide = false })
-	local core = Kit.cyl(d, "Nest", 0.4, 2.2, at(0, 1.6, 0), glow, Mat.Neon, { CanCollide = false })
-	Kit.light(core, glow, 12, 1.6)
-	-- dome and top rings
-	Kit.cyl(d, "TopRing", 0.3, 3.9, at(0, 4.3, 0), glow, Mat.Neon, { CanCollide = false })
-	Kit.part(d, "Dome", Vector3.new(2.6, 1.4, 2.6), at(0, 5.9, 0), steel, Mat.Metal, { Shape = Enum.PartType.Ball, CanCollide = false })
-	Kit.cyl(d, "Beacon", 0.6, 0.6, at(0, 6.7, 0), Color3.fromRGB(255, 120, 200), Mat.Neon, { CanCollide = false })
-	-- cables to the monitor
-	Kit.rod(d, "Cable", at(-1.6, 1.2, 0.8).Position, at(-2.5, 1, 0.8).Position, 0.25, dark, Mat.Rubber, { CanCollide = false })
-	Kit.rod(d, "Cable", at(-1.6, 4.4, -0.6).Position, at(-2.5, 4.8, 0.6).Position, 0.25, dark, Mat.Rubber, { CanCollide = false })
-	-- a matching pipe on the right keeps the model centred
-	Kit.rod(d, "Pipe", at(2, 1, 0).Position, at(2.4, 1, 0).Position, 0.5, steel, Mat.Metal, { CanCollide = false })
-	Kit.rod(d, "Pipe", at(2.4, 1, 0).Position, at(2.4, 4, 0).Position, 0.5, steel, Mat.Metal, { CanCollide = false })
-end
 
 -------------------------------------------------------------------------
 -- Cleaning station: expedition lab tent over the work table
@@ -309,7 +273,6 @@ function Plots.build()
 	local templates = ServerStorage:FindFirstChild("PlotTemplates")
 	assert(templates, "ServerStorage.PlotTemplates is missing")
 	extractor(templates:FindFirstChild("DNAExtractorMachine"))
-	incubator(templates:FindFirstChild("IncubatorMachine"))
 	cleaning(templates:FindFirstChild("BeginnerCleaningStation"))
 	local oldCage = templates:FindFirstChild("StarterCage")
 	local newCage = cage(oldCage)

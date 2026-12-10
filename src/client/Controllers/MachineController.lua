@@ -2,7 +2,7 @@
 --[[
 	MachineController
 	Client-side controller for all physical machine interactions.
-	Handles DNA Extractor (Phase 5) and Incubator (Phase 6).
+	Handles the DNA Extractor (it turns a cleaned fossil into an egg).
 
 	For DNA Extractor:
 	  - "ExtractorInsertPrompt" → fires RequestUseMachine (machineInst, "DNA_EXTRACTOR")
@@ -36,6 +36,14 @@ local pendingMachineRequest = false
 local function showMachineFeedback(machineID: string, success: boolean, msg: string)
 	local tag = if success then "[Machine OK]" else "[Machine INFO]"
 	print(string.format("%s [%s] %s", tag, machineID, msg))
+end
+
+--- A refusal the player must see (e.g. the egg limit) goes to a HUD toast.
+local function showMachineError(msg: string)
+	local ok, hud = pcall(function() return require(script.Parent:WaitForChild("HUDController", 2)) :: any end)
+	if ok and hud and hud.notify then
+		hud.notify(msg, Color3.fromRGB(235, 60, 60))
+	end
 end
 
 -------------------------------------------------------------------------
@@ -77,7 +85,7 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 		task.delay(1.5, function() pendingMachineRequest = false end)
 
 	-- -----------------------------------------------------------
-	-- DNA EXTRACTOR — Collect DNA
+	-- DNA EXTRACTOR — Collect Egg
 	-- -----------------------------------------------------------
 	elseif prompt.Name == "ExtractorCollectPrompt" then
 		pendingMachineRequest = true
@@ -86,27 +94,6 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 		end
 		task.delay(1.5, function() pendingMachineRequest = false end)
 
-	-- -----------------------------------------------------------
-	-- DINOSAUR INCUBATOR — Insert DNA
-	-- -----------------------------------------------------------
-	elseif prompt.Name == "IncubatorInsertPrompt" then
-		if not CarryController then return end
-
-		local carried = CarryController.getCarriedItem()
-		if not carried then
-			showMachineFeedback("INCUBATOR", false, "Pick up a DNA item first.")
-			return
-		end
-		if carried.ItemType ~= "DNA" then
-			showMachineFeedback("INCUBATOR", false, "Incubator only accepts DNA items.")
-			return
-		end
-
-		pendingMachineRequest = true
-		if requestUseMachineRemote then
-			requestUseMachineRemote:FireServer(machine, "INCUBATOR")
-		end
-		task.delay(1.5, function() pendingMachineRequest = false end)
 	end
 end
 
@@ -130,6 +117,7 @@ type MachineStatePayload = {
 local function onMachineStateUpdated(payload: MachineStatePayload)
 	if payload.Error then
 		showMachineFeedback(payload.MachineID, false, payload.Error)
+		showMachineError(payload.Error)
 		pendingMachineRequest = false
 		return
 	end
@@ -138,34 +126,20 @@ local function onMachineStateUpdated(payload: MachineStatePayload)
 		if payload.State == "Processing" then
 			local dinoName = payload.InputDinosaurID or "Dinosaur"
 			showMachineFeedback("DNA_EXTRACTOR", true,
-				string.format("Extracting %s DNA... (%.0fs)", dinoName, payload.ProcessingTime or 15))
+				string.format("Making a %s egg... (%.0fs)", dinoName, payload.ProcessingTime or 15))
 
 		elseif payload.State == "OutputReady" then
 			showMachineFeedback("DNA_EXTRACTOR", true,
-				"DNA Extraction complete! Walk up and collect your DNA sample.")
+				"Your egg is ready! Collect it at the DNA Extractor.")
 
 		elseif payload.State == "Idle" then
 			if payload.HasOutput == nil then
-				showMachineFeedback("DNA_EXTRACTOR", true, "DNA collected and added to inventory!")
+				showMachineFeedback("DNA_EXTRACTOR", true, "Egg collected! Place it in your cage to hatch.")
 			else
 				showMachineFeedback("DNA_EXTRACTOR", true, "DNA Extractor is ready.")
 			end
 		end
 
-	elseif payload.MachineID == "INCUBATOR" then
-		if payload.State == "Processing" then
-			local dinoName = payload.InputDinosaurID or "Dinosaur"
-			showMachineFeedback("INCUBATOR", true,
-				string.format("Incubating %s... (%.0fs)", dinoName, payload.ProcessingTime or 30))
-
-		elseif payload.State == "Idle" then
-			if payload.CompletedDinosaurName then
-				showMachineFeedback("INCUBATOR", true,
-					string.format("Incubation complete! %s added to your inventory!", payload.CompletedDinosaurName))
-			else
-				showMachineFeedback("INCUBATOR", true, "Dinosaur Incubator is ready.")
-			end
-		end
 	end
 end
 

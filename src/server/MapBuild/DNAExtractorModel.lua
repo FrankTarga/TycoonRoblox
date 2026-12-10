@@ -336,7 +336,7 @@ function DNAExtractorModel.build(slots: number): Model
 	return model
 end
 
--- Pieces shared with the other machines in this style (MapBuild.IncubatorModel).
+-- Pieces shared with the other machines in this style.
 DNAExtractorModel.Kit = {
 	BASE_H = BASE_H,
 	Colors = { BRASS = BRASS, COPPER = COPPER, BRONZE = BRONZE, WOOD = WOOD, WOOD_DARK = WOOD_DARK, STONE = STONE, CANVAS = CANVAS, GLOW = GLOW, LAMP = LAMP },

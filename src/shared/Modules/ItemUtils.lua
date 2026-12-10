@@ -75,26 +75,40 @@ function ItemUtils.createFossilItem(fossilID: string, variants: { SizeTier: stri
 	}
 end
 
---- Creates a DNA item from a cleaned fossil item.
-function ItemUtils.createDNAItem(fossilItem: Types.ItemData): Types.ItemData?
+--- Creates an Egg item from a cleaned fossil (the DNA Extractor's output). The egg keeps
+--- the fossil's species, rarity, size and skin; its hatch time is fixed now (HatchConfig).
+function ItemUtils.createEggItem(fossilItem: Types.ItemData): Types.ItemData?
 	if fossilItem.ItemType ~= "Fossil" then
-		warn("[ItemUtils] Cannot create DNA from non-fossil item")
+		warn("[ItemUtils] Cannot create an egg from a non-fossil item")
 		return nil
 	end
-
+	local HatchConfig = require(ReplicatedStorage.Configurations.HatchConfig)
+	local size = ItemUtils.getSizeTier(fossilItem)
 	return {
 		ItemUID    = ItemUtils.generateUID(),
-		ItemType   = "DNA",
-		ConfigID   = fossilItem.DinosaurID .. "_DNA",
+		ItemType   = "Egg",
+		ConfigID   = fossilItem.DinosaurID .. "_EGG",
 		DinosaurID = fossilItem.DinosaurID,
 		Rarity     = fossilItem.Rarity,
 		Quality    = fossilItem.Quality,
 		IsCleaned  = false,
 		ObtainedAt = os.time(),
-		SizeTier   = ItemUtils.getSizeTier(fossilItem),
+		SizeTier   = size,
 		SkinTier   = ItemUtils.getSkinTier(fossilItem),
 		ZoneID     = fossilItem.ZoneID,
+		HatchSeconds = HatchConfig.getHatchSeconds(size, fossilItem.Rarity),
 	}
+end
+
+--- Turns an old save's DNA item into an Egg (same UID, species and variants). Returns
+--- true if it changed the item.
+function ItemUtils.migrateDNAToEgg(item: any): boolean
+	if typeof(item) ~= "table" or item.ItemType ~= "DNA" then return false end
+	local HatchConfig = require(ReplicatedStorage.Configurations.HatchConfig)
+	item.ItemType = "Egg"
+	item.ConfigID = tostring(item.DinosaurID) .. "_EGG"
+	item.HatchSeconds = HatchConfig.getHatchSeconds(ItemUtils.getSizeTier(item), item.Rarity)
+	return true
 end
 
 --- XP bonus of the zone an item came from (ZoneConfig XPMultiplier; 1 when unknown).
@@ -105,10 +119,10 @@ function ItemUtils.getZoneXPMultiplier(item: Types.ItemData?): number
 	return if zone and zone.XPMultiplier then zone.XPMultiplier else 1
 end
 
---- Creates a Dinosaur item from a DNA item.
+--- Creates a Dinosaur item from a hatched Egg (or an old save's DNA item).
 function ItemUtils.createDinosaurItem(dnaItem: Types.ItemData): Types.ItemData?
-	if dnaItem.ItemType ~= "DNA" then
-		warn("[ItemUtils] Cannot create dinosaur from non-DNA item")
+	if dnaItem.ItemType ~= "Egg" and dnaItem.ItemType ~= "DNA" then
+		warn("[ItemUtils] Cannot create a dinosaur from a non-egg item")
 		return nil
 	end
 
@@ -154,9 +168,15 @@ function ItemUtils.isCompatibleWithMachine(item: Types.ItemData, machineID: stri
 	return true
 end
 
---- Checks if a dinosaur item can be placed in a cage.
+--- Checks if an item can be placed in a cage: a dinosaur (takes a slot) or an egg
+--- (hatches there, takes no slot).
 function ItemUtils.canPlaceInCage(item: Types.ItemData): boolean
-	return item.ItemType == "Dinosaur"
+	return item.ItemType == "Dinosaur" or item.ItemType == "Egg"
+end
+
+--- Eggs and other items that never leave their owner (no trade, no sale).
+function ItemUtils.isTradeable(item: Types.ItemData): boolean
+	return item.ItemType ~= "Egg"
 end
 
 ----------------------------------------------------------------------
@@ -169,9 +189,9 @@ function ItemUtils.getBaseName(item: Types.ItemData): string
 		local info = FossilConfig.getFossil(item.ConfigID)
 		return if info then info.Name else "Unknown Fossil"
 
-	elseif item.ItemType == "DNA" then
+	elseif item.ItemType == "Egg" or item.ItemType == "DNA" then
 		local dinoInfo = DinosaurConfig.getDinosaur(item.DinosaurID)
-		return if dinoInfo then (dinoInfo.Name .. " DNA") else "Unknown DNA"
+		return if dinoInfo then (dinoInfo.Name .. " Egg") else "Unknown Egg"
 
 	elseif item.ItemType == "Dinosaur" then
 		local dinoInfo = DinosaurConfig.getDinosaur(item.ConfigID)

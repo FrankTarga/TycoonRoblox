@@ -137,6 +137,7 @@ local BackpackController = require(Controllers:WaitForChild("BackpackController"
 local ShopZoneController = require(Controllers:WaitForChild("ShopZoneController"))
 local NpcController = require(Controllers:WaitForChild("NpcController"))
 local DinoTraderController = require(Controllers:WaitForChild("DinoTraderController"))
+local EggController = require(Controllers:WaitForChild("EggController"))
 
 PromptUIController.init()
 PlotController.init()
@@ -171,6 +172,7 @@ BackpackController.init()
 ShopZoneController.init()
 NpcController.init()
 DinoTraderController.init()
+EggController.init()
 
 -- Controllers to be hooked in future phases:
 -- local UIController = require(Controllers.UIController)

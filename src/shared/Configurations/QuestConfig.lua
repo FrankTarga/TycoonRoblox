@@ -136,8 +136,8 @@ QuestConfig.Chains = {
 			objective("Clean 3 fossils", 3, stat("TotalFossilsCleaned")),
 		} },
 		{ Title = "Life in the Park", Reward = 300, XP = 250, Objectives = {
-			objective("Extract DNA twice", 2, stat("TotalDNAExtracted")),
-			objective("Hatch 2 dinosaurs", 2, stat("TotalDinosaursIncubated")),
+			objective("Make 2 eggs at the DNA Extractor", 2, stat("TotalDNAExtracted")),
+			objective("Hatch 2 eggs", 2, stat("TotalDinosaursHatched")),
 			objective("Have 2 dinosaurs in your cage", 2, occupiedCages),
 		} },
 		{ Title = "Better Gear", Reward = 500, XP = 350, Objectives = {

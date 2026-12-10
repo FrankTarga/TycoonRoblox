@@ -34,8 +34,8 @@ EconomyConfig.OfflineIncomeMaxSeconds = 2 * 3600
 
 ---------- First minutes (new players) ----------
 -- The first OnboardingDigs digs have their cooldown × OnboardingDigCooldownFactor and the
--- very first fossil is at least Large and Silver. A machine's first run ever (DNA
--- extractor, incubator) takes × OnboardingMachineTimeFactor of its time.
+-- very first fossil is at least Large and Silver. The DNA Extractor's first run ever
+-- takes × OnboardingMachineTimeFactor of its time.
 EconomyConfig.OnboardingDigs = 5
 EconomyConfig.OnboardingDigCooldownFactor = 0.5
 EconomyConfig.OnboardingMachineTimeFactor = 0.25
@@ -47,7 +47,7 @@ EconomyConfig.OnboardingMachineTimeFactor = 0.25
 EconomyConfig.XPPerExcavation     = 20 -- base, × XPRarityMultiplier × XPSizeMultiplier
 EconomyConfig.XPPerCleaning       = 10
 EconomyConfig.XPPerExtraction     = 30
-EconomyConfig.XPPerIncubation     = 40
+EconomyConfig.XPPerHatch          = 40 -- opening a hatched egg (EggService)
 EconomyConfig.XPPerDinosaurPlaced = 15 -- repeatable (swap dinosaurs in and out), so kept low
 EconomyConfig.XPPerMerge          = 40 -- collecting a dinosaur from the Merge Station
 EconomyConfig.IncomePerXP         = 100 -- cage income collected: 1 XP per $100 (CageService)

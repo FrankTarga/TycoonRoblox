@@ -5,7 +5,7 @@
 
 	Verifies that:
 	  1. Only Dinosaur items may be placed into a cage.
-	  2. Fossils, DNA, and carried-nothing are rejected.
+	  2. Fossils and carried-nothing are rejected; an egg goes in without taking a slot.
 	  3. Placing a dinosaur consumes it from carrying state and inventory.
 	  4. Cage assignment records the placed dinosaur (DinosaurID, ItemUID, LastCollectionTime).
 	  5. Placing a dinosaur awards EconomyConfig.XPPerDinosaurPlaced (10 XP).
@@ -39,7 +39,7 @@ local function makeDinosaur(dinoID: string): Types.ItemData?
 	local fossil = ItemUtils.createFossilItem("TREX_TOOTH")
 	if not fossil then return nil end
 	fossil.IsCleaned = true
-	local dna = ItemUtils.createDNAItem(fossil)
+	local dna = ItemUtils.createEggItem(fossil)
 	if not dna then return nil end
 	return ItemUtils.createDinosaurItem(dna)
 end
@@ -74,22 +74,26 @@ return function(CarryingService: any, CageService: any)
 
 				local success, reason = CageService.placeDinosaur(userId, cageId)
 				expect(success).toBe(false)
-				expect(reason).toBe("Only dinosaurs can be placed in cages")
+				expect(reason).toBe("Only dinosaurs and eggs can be placed in cages")
 			end
 		end)
 
-		it("should reject placement of a DNA item", function()
+		it("should take an egg into the cage without using a slot", function()
 			local fossil = ItemUtils.createFossilItem("TREX_TOOTH")
 			if fossil then
 				fossil.IsCleaned = true
-				local dna = ItemUtils.createDNAItem(fossil)
-				if dna then
-					InventoryService.addItem(userId, dna)
-					CarryingService.setCarriedItem(userId, dna.ItemUID)
+				local egg = ItemUtils.createEggItem(fossil)
+				if egg then
+					InventoryService.addItem(userId, egg)
+					CarryingService.setCarriedItem(userId, egg.ItemUID)
 
-					local success, reason = CageService.placeDinosaur(userId, cageId)
-					expect(success).toBe(false)
-					expect(reason).toBe("Only dinosaurs can be placed in cages")
+					local success = CageService.placeDinosaur(userId, cageId)
+					expect(success).toBe(true)
+					expect(InventoryService.getItem(userId, egg.ItemUID)).toBeNil()
+					expect(CageService.countDinosaurs(userId)).toBe(0) -- eggs take no slot
+					local data = DataService.getPlayerData(userId) :: any
+					expect(#data.CageEggs).toBe(1)
+					data.CageEggs = {}
 				end
 			end
 		end)

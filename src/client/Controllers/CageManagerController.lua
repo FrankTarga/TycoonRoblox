@@ -348,8 +348,18 @@ end
 -- OPEN / CLOSE
 -------------------------------------------------------------------------
 
+function CageManagerController.isOpen(): boolean
+	return isOpen
+end
+
 function CageManagerController.open()
 	if not panel then return end
+	-- the Growing Eggs window opens in the same place: close it first
+	local eggs = script.Parent:FindFirstChild("EggController")
+	if eggs then
+		local ok, ec = pcall(require, eggs)
+		if ok and ec and ec.isOpen and ec.isOpen() then ec.close() end
+	end
 	isOpen = true
 	panel.Visible = true
 	if fitPanel then fitPanel() end

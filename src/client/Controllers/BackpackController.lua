@@ -2,10 +2,10 @@
 --[[
 	BackpackController
 	The inventory window ("🎒 Backpack"): a sorted view next to Roblox's own hotbar/inventory
-	(both stay on; the hotbar lists every fossil, DNA and dinosaur mixed together).
+	(both stay on; the hotbar lists every fossil, egg and dinosaur mixed together).
 
 	  - A Backpack button in the left side column (with the item count) and the B key open it.
-	  - Three tabs: 🦴 Fossils, 🦖 Dinosaurs, 🧬 DNA, each with its count. Cards are sorted
+	  - Three tabs: 🦴 Fossils, 🦖 Dinosaurs, 🥚 Eggs, each with its count. Cards are sorted
 	    by rarity (best first), then size/skin; dirty fossils show "DIRTY", clean ones "CLEAN".
 	  - Clicking a card holds that item (RequestCarryItem, through CarryController);
 	    clicking the held item again puts it away. The held card has a green outline.
@@ -36,8 +36,8 @@ local HELD = Color3.fromRGB(90, 235, 110)
 type Tab = { Id: string, Icon: string, Name: string, Empty: string }
 local TABS: { Tab } = {
 	{ Id = "Fossil", Icon = "🦴", Name = "Fossils", Empty = "No fossils yet. Dig the dirt mounds in an excavation zone!" },
-	{ Id = "Dinosaur", Icon = "🦖", Name = "Dinosaurs", Empty = "No dinosaurs yet. Hatch DNA in your Incubator!" },
-	{ Id = "DNA", Icon = "🧬", Name = "DNA", Empty = "No DNA yet. Put a clean fossil in your DNA Extractor!" },
+	{ Id = "Dinosaur", Icon = "🦖", Name = "Dinosaurs", Empty = "No dinosaurs yet. Hatch eggs in your cage!" },
+	{ Id = "Egg", Icon = "🥚", Name = "Eggs", Empty = "No eggs yet. Put a clean fossil in your DNA Extractor!" },
 }
 
 local InventoryController = nil
@@ -85,7 +85,7 @@ local function itemsOf(kind: string): { any }
 	if not InventoryController then return {} end
 	if kind == "Fossil" then return InventoryController.getFossils() end
 	if kind == "Dinosaur" then return InventoryController.getDinosaurs() end
-	return InventoryController.getDNA()
+	return InventoryController.getEggs()
 end
 
 -------------------------------------------------------------------------
@@ -127,7 +127,7 @@ local function makeCard(parent: Instance, item: any, order: number, held: boolea
 		pic.Size = UDim2.fromOffset(56, 56)
 		pic.Parent = card
 	else
-		local emoji = if item.ItemType == "Fossil" then "🦴" elseif item.ItemType == "DNA" then "🧬" else "🦖"
+		local emoji = if item.ItemType == "Fossil" then "🦴" elseif item.ItemType == "Egg" then "🥚" else "🦖"
 		local icon = UIKit.label(card, emoji, 14, UIKit.Colors.Text, Enum.Font.GothamBold)
 		icon.TextScaled = true
 		icon.TextXAlignment = Enum.TextXAlignment.Center

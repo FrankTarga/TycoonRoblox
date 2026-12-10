@@ -28,8 +28,8 @@ local stripe: Frame? = nil
 local function nextStep(item: Types.ItemData): string
 	if item.ItemType == "Fossil" then
 		return if item.IsCleaned then "Next: put it in your DNA Extractor" else "Next: clean it at your Cleaning Station"
-	elseif item.ItemType == "DNA" then
-		return "Next: put it in your Incubator"
+	elseif item.ItemType == "Egg" then
+		return "Next: place it in your cage to hatch"
 	elseif item.ItemType == "Dinosaur" then
 		return "Next: place it in your cage"
 	end

@@ -1,7 +1,8 @@
 --!strict
 --[[
 	MachineConfig
-	Definitions for plot machines (DNA Extractor, Incubator).
+	Definitions for plot machines (the DNA Extractor; the Incubator was replaced by eggs
+	that hatch in the cage, HatchConfig).
 	Controls accepted item types, processing times, and output behavior.
 ]]
 
@@ -10,8 +11,8 @@ local MachineConfig = {}
 export type MachineInfo = {
 	MachineID: string,
 	Name: string,
-	AcceptedItemType: string,     -- "Fossil" | "DNA"
-	OutputItemType: string,       -- "DNA" | "Dinosaur"
+	AcceptedItemType: string,     -- "Fossil"
+	OutputItemType: string,       -- "Egg"
 	BaseProcessingTime: number,   -- Seconds
 	RequiresCleanedInput: boolean,
 	AutoCollectOutput: boolean,   -- false = player must manually collect
@@ -23,21 +24,11 @@ MachineConfig.Machines = {
 		MachineID = "DNA_EXTRACTOR",
 		Name = "DNA Extractor",
 		AcceptedItemType = "Fossil",
-		OutputItemType = "DNA",
+		OutputItemType = "Egg",
 		BaseProcessingTime = 15,
 		RequiresCleanedInput = true,  -- Fossil must be cleaned first
-		AutoCollectOutput = false,    -- Player must manually collect DNA
-		Description = "Extracts dinosaur DNA from cleaned fossils.",
-	},
-	INCUBATOR = {
-		MachineID = "INCUBATOR",
-		Name = "Dinosaur Incubator",
-		AcceptedItemType = "DNA",
-		OutputItemType = "Dinosaur",
-		BaseProcessingTime = 30,
-		RequiresCleanedInput = false,
-		AutoCollectOutput = true,     -- Dinosaur goes to inventory automatically
-		Description = "Incubates dinosaur DNA into a living dinosaur.",
+		AutoCollectOutput = false,    -- Player must manually collect the egg
+		Description = "Turns the DNA of a cleaned fossil into a dinosaur egg.",
 	},
 } :: { [string]: MachineInfo }
 
@@ -46,12 +37,12 @@ MachineConfig.States = {
 	Idle        = "Idle",
 	Processing  = "Processing",
 	OutputReady = "OutputReady",  -- Used by DNA Extractor (manual collection)
-	Completed   = "Completed",   -- Used by Incubator (auto-collect)
+	Completed   = "Completed",   -- (legacy)
 }
 
 -- Speed upgrades, bought with the round button on the console beside the machine (UnlockService). Level 0 = not upgraded.
 -- The time shrinks by the same factor each level, from BaseProcessingTime at level 0 down to
--- FastestTime at MaxLevel: DNA Extractor 15 → 12 → 10 → 8 → … → 2 s, Incubator 30 → 23 → 17 → … → 2 s.
+-- FastestTime at MaxLevel: DNA Extractor 15 → 12 → 10 → 8 → … → 2 s.
 -- Price of level n+1 = BaseCost × CostGrowth^n: $150, $263, $459 … $23 000 (≈ $53 000 in all).
 MachineConfig.Upgrades = {
 	MaxLevel = 10,

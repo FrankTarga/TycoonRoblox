@@ -1,7 +1,7 @@
 # Dinosaur Fossil Tycoon (Roblox, Luau)
 
 Tycoon / collection game. Loop: **dig** a fossil (dirt mounds in 4 zones) → **clean** it (brush minigame) →
-**DNA Extractor** → **Incubator** → **cage** (passive income) → buy tools, upgrades, zones. Later systems:
+**DNA Extractor** (makes an **egg**) → egg hatches in the **cage** → dinosaur in the **cage** (passive income) → buy tools, upgrades, zones. Later systems:
 Merge Station, Dinosaur Index + Variant Album, missions, level rewards, daily rewards/codes, events, trading,
 leaderboards, visits.
 
@@ -40,6 +40,8 @@ Each species has exactly one fossil.
   - `Npcs.DINO_TRADER`: the merchant of the Dino Trader tent (same conventions), cloned by `DinoTraderService`,
     which builds the tent at runtime into `Workspace.DinoTrader` on the marker `Workspace.DinoTraderSpot`
     (deck-sized box right of the leaderboards; front face = counter side; removed at runtime).
+  - `Eggs.<SizeTier>` (Small…Colossal): AI-generated egg MeshPart `Egg` (cream with green spots), pivot at the bottom,
+    height `HatchConfig.CageHeight`; attribute `SourceAssetId`. Built with the skin's shell by `Modules/EggVisuals`.
   - `Shovels.<EquipmentID>` (MeshPart `Handle`, attribute `GripY`; missing → BASIC_SHOVEL).
     Obsidian = Studio-only recolour of the Golden mesh.
   - `Items`, `DirtyFossils`, brush models: generated at runtime by `Modules/FossilAssets` (hand-placed ones are kept).
@@ -58,7 +60,7 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   `Types.getDefaultPlayerData` **and** sanitize them there). With Studio API access off it uses an unsaved default.
 - `InventoryService`, `CarryingService`, `BackpackService` — inventory is the source of truth; each item is a
   Backpack Tool; holding the tool = carrying the item.
-- `DiggingService` (+ `MoundService`), `CleaningService`, `DNAExtractorService` (dual slot), `IncubatorService`,
+- `DiggingService` (+ `MoundService`), `CleaningService`, `DNAExtractorService` (dual slot; its output is an Egg),
   `MergeService` — machine state lives in `PlayerData.MachineStates` and resumes offline.
 - `CageService` — one cage per plot, slots `CAGE_1…`; capacity/skin from `PlayerData.CageLevel` (`CageConfig`,
   4 levels: 6/9/12/15, sequential `upgradeCage`; skins applied by `CageSkins` with props from `MapAssets`;
@@ -69,6 +71,10 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   the NPC; collapsible tracker (QuestController). Counts use lifetime `Statistics` (incl. `ZoneDigs`,
   `UncommonPlusCleaned`, `TotalMerges`). The old automatic chain (`QuestIndex`) is gone. Also level rewards
   (`RewardConfig.getLevelReward`, paid through `RewardService.grant`).
+- `EggService` — eggs hatching in the cage (`PlayerData.CageEggs` = { Item, StartTime }; no slot, no income; hatch time
+  `HatchConfig` 40 × size × rarity, fixed at creation; max 6 eggs incl. backpack and extractor slots; no trade/sale).
+  Open → dinosaur + hatch XP + Index discovery. Window `EggController` ("Growing Eggs", Grow All = open the ready ones).
+  The Incubator was removed; old DNA / incubator saves migrate to eggs in `DataService`.
 - `DinoTraderService` — the Dino Trader tent buys hatched dinosaurs from the backpack (RemoteFunction
   `SellDinosaurs`, price `ItemUtils.getDinosaurSellPrice`); window `DinoTraderController`.
 - Others: `PlotService`, `ShopService`, `ProgressionService`, `UnlockService`, `ParkUpgradeService`, `TravelService`,
@@ -77,7 +83,7 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
 
 Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `ZoneConfig` (pools + `FossilWeights`),
 `EconomyConfig` (XP curve, rewards), `VariantConfig` (sizes/skins), `AlbumConfig`, `RewardConfig`, `EquipmentConfig`,
-`MachineConfig`, `UpgradeConfig`, `CageConfig`, `MergeConfig`, `QuestConfig`, `RarityConfig`, `EventConfig`.
+`MachineConfig`, `HatchConfig` (eggs), `UpgradeConfig`, `CageConfig`, `MergeConfig`, `QuestConfig`, `RarityConfig`, `EventConfig`.
 
 ## Design rules to keep
 - Each area drops its own species plus at most 6% (by weight) from the area just before it, never older ones

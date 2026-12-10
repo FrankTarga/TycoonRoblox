@@ -4,7 +4,7 @@
 	While the player holds an item, outlines where it goes next in their own plot:
 	  dirty fossil  → Cleaning Station
 	  clean fossil  → DNA Extractor
-	  DNA           → Incubator
+	  egg           → the cage (it hatches there)
 	  dinosaur      → every empty cage
 	Client-only Highlights (never replicated). Refreshed when the held item changes and
 	twice a second (cages fill up, machines stream in and out).
@@ -55,9 +55,7 @@ end
 local function targetTag(item: Types.ItemData): string?
 	if item.ItemType == "Fossil" then
 		return if item.IsCleaned then "DNAExtractor" else "CleaningStation"
-	elseif item.ItemType == "DNA" then
-		return "Incubator"
-	elseif item.ItemType == "Dinosaur" then
+	elseif item.ItemType == "Dinosaur" or item.ItemType == "Egg" then
 		return "DinosaurCage"
 	end
 	return nil
@@ -69,7 +67,8 @@ local function findTargets(): { Instance }
 	local targets = {}
 	if not tag then return targets end
 	for _, inst in CollectionService:GetTagged(tag) do
-		if isMine(inst) and (tag ~= "DinosaurCage" or isEmptyCage(inst)) then
+		-- (an egg needs no free slot)
+		if isMine(inst) and (tag ~= "DinosaurCage" or (item :: any).ItemType == "Egg" or isEmptyCage(inst)) then
 			table.insert(targets, inst)
 		end
 	end

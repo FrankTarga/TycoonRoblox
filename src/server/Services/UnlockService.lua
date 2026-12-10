@@ -3,7 +3,7 @@
 	UnlockService
 	In-world purchases for the progression that had no interface:
 	  - Machine speed upgrades: a physical console with a round button next to the DNA
-	    Extractor and Incubator of each plot, clicked or tapped (ClickDetector, tag
+	    Extractor of each plot, clicked or tapped (ClickDetector, tag
 	    UpgradeButton; MachineConfig.Upgrades, each level cuts the processing time).
 	  - Cage upgrade: the same console in front of the pen's right gate panel, selling the
 	    next cage level (CageService.upgradeCage, like the Cage Manager's header button).
@@ -37,7 +37,6 @@ local REACH = 14
 -- Tag → (MachineID, structure kind, display name)
 local MACHINES = {
 	DNAExtractor = { MachineID = "DNA_EXTRACTOR", Name = "DNA Extractor" },
-	Incubator = { MachineID = "INCUBATOR", Name = "Incubator" },
 }
 
 local REASONS = {
@@ -167,7 +166,7 @@ local function consoleFrame(machine: Model): CFrame
 	local pivot = machine:GetPivot()
 
 	-- The machine's own front: code-built machines (MapBuild.DNAExtractorModel /
-	-- IncubatorModel) face their pivot's LookVector; others are picked by the axis
+	-- ...) face their pivot's LookVector; others are picked by the axis
 	-- closest to the plot's front (plot centre → pad).
 	local codeBuilt = machine:FindFirstChild("Console") ~= nil
 	local toPad = if codeBuilt then pivot.LookVector

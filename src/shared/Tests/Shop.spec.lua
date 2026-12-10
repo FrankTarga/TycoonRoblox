@@ -86,7 +86,7 @@ return function(ShopService: any, CarryingService: any)
 			assert(clean and dirty, "could not create fossils")
 			clean.IsCleaned = true
 			clean.Quality = 80
-			local dna = ItemUtils.createDNAItem(clean)
+			local dna = ItemUtils.createEggItem(clean)
 			assert(dna, "could not create DNA")
 			InventoryService.addItem(BUYER.UserId, clean)
 			InventoryService.addItem(BUYER.UserId, dirty)

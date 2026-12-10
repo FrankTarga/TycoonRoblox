@@ -24,7 +24,7 @@ local function makeTRex()
 	local fossil = ItemUtils.createFossilItem("TREX_TOOTH")
 	if not fossil then return nil end
 	fossil.IsCleaned = true
-	local dna = ItemUtils.createDNAItem(fossil)
+	local dna = ItemUtils.createEggItem(fossil)
 	return if dna then ItemUtils.createDinosaurItem(dna) else nil
 end
 

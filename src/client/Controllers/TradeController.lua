@@ -107,7 +107,7 @@ local function itemRow(parent: Instance, item: any, order: number, onClick: (() 
 	name.Size = UDim2.new(1, -16, 0, 20)
 	local tags = ItemUtils.getVariantTags(item)
 	local value = ItemUtils.getSellPrice(item)
-	local info = UIKit.label(row, string.format("%s · %s · vale %s", item.ItemType, tostring(tags), ItemUtils.formatMoney(value)), 11, UIKit.Colors.SubText, Enum.Font.GothamMedium)
+	local info = UIKit.label(row, string.format("%s · %s · worth %s", item.ItemType, tostring(tags), ItemUtils.formatMoney(value)), 11, UIKit.Colors.SubText, Enum.Font.GothamMedium)
 	info.Position = UDim2.fromOffset(8, 21)
 	info.Size = UDim2.new(1, -16, 0, 16)
 	if onClick then
@@ -168,7 +168,9 @@ local function render()
 	local mine = columns.Mine
 	clear(mine)
 	for i, item in InventoryController.getInventory() do
-		itemRow(mine, item, i, function() toggleOffer(item.ItemUID) end, offered[item.ItemUID])
+		if ItemUtils.isTradeable(item) then -- eggs never leave their owner
+			itemRow(mine, item, i, function() toggleOffer(item.ItemUID) end, offered[item.ItemUID])
+		end
 	end
 
 	local my = columns.MyOffer

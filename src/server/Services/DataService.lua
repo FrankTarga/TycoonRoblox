@@ -29,6 +29,7 @@ local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
 local CageConfig = require(ReplicatedStorage.Configurations.CageConfig)
+local HatchConfig = require(ReplicatedStorage.Configurations.HatchConfig)
 
 local DataService = {}
 
@@ -202,6 +203,65 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 		end
 	end
 
+	-- Eggs (HatchConfig): DNA became eggs and the Incubator is gone.
+	--   DNA in the backpack or waiting in the DNA Extractor → an Egg with the same variant;
+	--   a DNA in the Incubator → an egg already hatching in the cage, ready when the
+	--   incubation would have ended (the time left is kept). Over the egg limit: all kept.
+	do
+		local eggs = {}
+		if typeof(raw.CageEggs) == "table" then
+			for _, entry in raw.CageEggs do
+				if typeof(entry) == "table" and typeof(entry.Item) == "table" and typeof(entry.StartTime) == "number" then
+					ItemUtils.migrateDNAToEgg(entry.Item)
+					ItemUtils.migrateVariants(entry.Item)
+					if entry.Item.ItemType == "Egg" then
+						if typeof(entry.Item.HatchSeconds) ~= "number" then
+							entry.Item.HatchSeconds = HatchConfig.getHatchSeconds(entry.Item.SizeTier, entry.Item.Rarity)
+						end
+						table.insert(eggs, { Item = entry.Item, StartTime = entry.StartTime })
+					end
+				end
+			end
+		end
+		raw.CageEggs = eggs
+		for _, item in raw.Inventory do
+			ItemUtils.migrateDNAToEgg(item)
+			if typeof(item) == "table" and item.ItemType == "Egg" and typeof(item.HatchSeconds) ~= "number" then
+				item.HatchSeconds = HatchConfig.getHatchSeconds(ItemUtils.getSizeTier(item), item.Rarity)
+			end
+		end
+		for _, machine in raw.MachineStates do
+			if typeof(machine) == "table" and typeof(machine.PendingOutputItem) == "table" then
+				ItemUtils.migrateDNAToEgg(machine.PendingOutputItem)
+			end
+		end
+		local incubator = raw.MachineStates.INCUBATOR
+		if typeof(incubator) == "table" and incubator.State == "Processing" and typeof(incubator.InputDinosaurID) == "string" then
+			local egg: any = {
+				ItemUID = if typeof(incubator.InputItemUID) == "string" then incubator.InputItemUID else ItemUtils.generateUID(),
+				ItemType = "DNA",
+				ConfigID = incubator.InputDinosaurID .. "_DNA",
+				DinosaurID = incubator.InputDinosaurID,
+				Rarity = if typeof(incubator.InputRarity) == "string" then incubator.InputRarity else "Common",
+				Quality = if typeof(incubator.InputQuality) == "number" then incubator.InputQuality else 80,
+				IsCleaned = false,
+				ObtainedAt = os.time(),
+				SizeTier = incubator.InputSizeTier,
+				SkinTier = incubator.InputSkinTier,
+			}
+			ItemUtils.migrateVariants(egg)
+			ItemUtils.migrateDNAToEgg(egg)
+			local endsAt = (if typeof(incubator.StartTime) == "number" then incubator.StartTime else os.time())
+				+ (if typeof(incubator.ProcessingTime) == "number" then incubator.ProcessingTime else 0)
+			-- ready at the same moment the incubation would have finished
+			table.insert(raw.CageEggs, { Item = egg, StartTime = endsAt - egg.HatchSeconds })
+		end
+		raw.MachineStates.INCUBATOR = nil
+		if typeof(raw.MachineUpgrades) == "table" then
+			raw.MachineUpgrades.INCUBATOR = nil -- the Incubator's speed levels (no refund)
+		end
+	end
+
 	-- Cage level (CageConfig): 1…MaxLevel; saves from before cage levels start at 1.
 	-- Their caged dinosaurs are kept even past the new capacity (CageService).
 	raw.CageLevel = CageConfig.sanitizeLevel(raw.CageLevel)
@@ -345,7 +405,12 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 		raw.Statistics.TotalFossilsExcavated = raw.Statistics.TotalFossilsExcavated or 0
 		raw.Statistics.TotalFossilsCleaned = raw.Statistics.TotalFossilsCleaned or 0
 		raw.Statistics.TotalDNAExtracted = raw.Statistics.TotalDNAExtracted or 0
-		raw.Statistics.TotalDinosaursIncubated = raw.Statistics.TotalDinosaursIncubated or 0
+		-- renamed: dinosaurs from the old Incubator count as hatched
+		if typeof(raw.Statistics.TotalDinosaursHatched) ~= "number" then
+			raw.Statistics.TotalDinosaursHatched = if typeof(raw.Statistics.TotalDinosaursIncubated) == "number"
+				then raw.Statistics.TotalDinosaursIncubated else 0
+		end
+		raw.Statistics.TotalDinosaursIncubated = nil
 		raw.Statistics.TotalMoneyEarned = raw.Statistics.TotalMoneyEarned or 0
 		local digs = {}
 		if typeof(raw.Statistics.ZoneDigs) == "table" then

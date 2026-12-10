@@ -5,7 +5,7 @@
 
 	Responsibilities:
 	  1. Maintains the client's local inventory cache updated via InventoryUpdated.
-	  2. Provides filtered queries for Fossils, DNA, and Dinosaurs.
+	  2. Provides filtered queries for Fossils, Eggs, and Dinosaurs.
 	  3. Facilitates selecting an item to carry via CarryController.
 ]]
 
@@ -44,9 +44,9 @@ function InventoryController.getFossils(): { Types.ItemData }
 	return ItemUtils.filterByType(localInventory, "Fossil")
 end
 
---- Returns all DNA items currently in inventory.
-function InventoryController.getDNA(): { Types.ItemData }
-	return ItemUtils.filterByType(localInventory, "DNA")
+--- Returns all Egg items currently in inventory.
+function InventoryController.getEggs(): { Types.ItemData }
+	return ItemUtils.filterByType(localInventory, "Egg")
 end
 
 --- Returns all Dinosaur items currently in inventory.
