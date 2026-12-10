@@ -37,6 +37,9 @@ Each species has exactly one fossil.
     `LeftLeg`/`RightLeg`, `Hat` or `Hair`, `Accessory`; attribute `SourceAssetId`. Spawned by `NpcService`
     at server start into `Workspace.Npcs` (never saved in the map). Spot = marker `Workspace.NpcSpots.<NpcID>`
     (translucent box, front face = where the NPC looks; removed at runtime), else `NpcConfig` Position/Facing.
+  - `Npcs.DINO_TRADER`: the merchant of the Dino Trader tent (same conventions), cloned by `DinoTraderService`,
+    which builds the tent at runtime into `Workspace.DinoTrader` on the marker `Workspace.DinoTraderSpot`
+    (deck-sized box right of the leaderboards; front face = counter side; removed at runtime).
   - `Shovels.<EquipmentID>` (MeshPart `Handle`, attribute `GripY`; missing → BASIC_SHOVEL).
     Obsidian = Studio-only recolour of the Golden mesh.
   - `Items`, `DirtyFossils`, brush models: generated at runtime by `Modules/FossilAssets` (hand-placed ones are kept).
@@ -64,6 +67,8 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   the NPC; collapsible tracker (QuestController). Counts use lifetime `Statistics` (incl. `ZoneDigs`,
   `UncommonPlusCleaned`, `TotalMerges`). The old automatic chain (`QuestIndex`) is gone. Also level rewards
   (`RewardConfig.getLevelReward`, paid through `RewardService.grant`).
+- `DinoTraderService` — the Dino Trader tent buys hatched dinosaurs from the backpack (RemoteFunction
+  `SellDinosaurs`, price `ItemUtils.getDinosaurSellPrice`); window `DinoTraderController`.
 - Others: `PlotService`, `ShopService`, `ProgressionService`, `UnlockService`, `ParkUpgradeService`, `TravelService`,
   `RewardService`, `AnnounceService`, `EventService`, `LeaderboardService`, `FriendService`, `VisitService`, `TradeService`.
 - UI is built in code (`src/client/UI/UIKit.lua` for windows, buttons, side buttons).

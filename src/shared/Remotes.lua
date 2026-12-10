@@ -103,6 +103,9 @@ Remotes.Functions = {
 	GetParkUpgrades = "GetParkUpgrades",
 	BuyParkUpgrade  = "BuyParkUpgrade",   -- (UpgradeID)
 
+	-- Dino Trader tent (DinoTraderService): ({ ItemUID }) → { Success, Message, Money, Earned }
+	SellDinosaurs = "SellDinosaurs",
+
 	-- NPC missions (QuestService): (NpcID, "Accept" | "Claim") → { Success, Message, Dialog }
 	NpcQuestAction = "NpcQuestAction",
 

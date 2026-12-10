@@ -165,7 +165,7 @@ QuestConfig.Chains = {
 		} },
 		{ Title = "Growing Park", Reward = 12000, XP = 2800, Objectives = {
 			objective("Upgrade your cage to level 2", 2, cageLevel),
-			objective("Earn $250/s", 250, QuestConfig.incomePerSecond),
+			objective("Earn $120/s", 120, QuestConfig.incomePerSecond),
 		} },
 		{ Title = "The Horned King", Reward = 22000, XP = 4000, Objectives = {
 			objective("Cage a Carnotaurus", 1, species("CARNOTAURUS")),

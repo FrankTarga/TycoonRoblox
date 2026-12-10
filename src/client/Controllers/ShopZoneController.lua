@@ -26,6 +26,7 @@ local YELLOW = Color3.fromRGB(255, 225, 40)
 local PROMPTS: { [string]: string } = {
 	ShopPrompt = "ShopController",
 	SellPrompt = "SellController",
+	DinoSellPrompt = "DinoTraderController", -- Dino Trader tent
 }
 
 type Zone = {
