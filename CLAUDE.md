@@ -35,6 +35,8 @@ Each species has exactly one fossil.
     Owner-made Blender models replace them one by one (TREX = brick style, asset 118316594436446): export a copy
     (studs simplified, ≤20k tris per part, colours as a small palette texture via UVs), upload to an approved folder
     (`Desktop/claude roblox/exports`), unlink the package, flatten to named MeshParts. Old models: `ServerStorage.DinoBackups`.
+    Optional part `Jaw`, exported **closed**: `CageDinoAnimator` moves it with the head and opens it around its
+    back-top edge every few seconds. Any later part re-export: include Body and align the new parts by it.
   - `Npcs.<NpcID>` (PROF_CROC, MAYA, DR_FROST, IGNIS): AI-generated humanoids, pivot at the feet facing −Z,
     PrimaryPart `Torso` (its PivotOffset holds the feet pivot), parts `Head`, `Torso`, `LeftArm`/`RightArm`,
     `LeftLeg`/`RightLeg`, `Hat` or `Hair`, `Accessory`; attribute `SourceAssetId`. Spawned by `NpcService`
