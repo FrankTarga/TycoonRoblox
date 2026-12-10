@@ -69,7 +69,8 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
   (test "Earlier areas fade out"). Newer areas' species out-earn older ones of the same rarity.
 - Colossal and Prismatic are 1% each, hard cap `VariantConfig.MaxTopTierChance`; luck upgrades raise fossil rarity
   only. More top tiers come from the Merge Station (3 identical → 1 tier up).
-- One-time XP bonuses never skip more than ~1.5 levels (`capBonusXP`). Aim: a level every 3–5 minutes.
+- One-time XP bonuses (discovery, Index milestones, album rows, missions) arriving within 15 s share one
+  budget of one level's XP (`capBonusXP`). Curve `300 × (L−1)^1.5`. Aim: a level every 3–5 minutes.
 - Server announcements: size Titanic/Colossal or Prismatic skin, and first discoveries of Rare+ fossils.
 
 ## Adding a dinosaur species

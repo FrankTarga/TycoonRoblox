@@ -147,7 +147,8 @@ function QuestService.check(player: Player)
 		local quest = QuestConfig.getQuest(data.QuestIndex)
 		if not quest or quest.Progress(data) < quest.Target then break end
 		data.Money += quest.Reward
-		local xp = UpgradeConfig.scaleXP(data, quest.XP or 0)
+		-- a one-time bonus: shares the burst budget with discoveries (EconomyConfig.capBonusXP)
+		local xp = EconomyConfig.capBonusXP(data, UpgradeConfig.scaleXP(data, quest.XP or 0))
 		data.XP = (data.XP or 0) + xp
 		-- level now, so a "Reach level N" mission right after can complete in this loop
 		if EconomyConfig.syncLevel(data) then leveled = true end

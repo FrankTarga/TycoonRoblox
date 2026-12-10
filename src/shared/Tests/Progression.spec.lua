@@ -12,6 +12,8 @@
 	  6. Expanding plot validates funds, deducts money, and increments ExpansionLevel.
 	  7. Purchasing cages validates funds, deducts money, and increments CageCount.
 	  8. Selling fossils removes item from inventory and awards cash based on FossilSellMultiplier.
+	  9. Each level costs more XP than the last; one-time bonuses arriving together share a
+	     budget of one level (EconomyConfig.capBonusXP).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -210,6 +212,45 @@ return function(ProgressionService: any)
 					expect(data.Money).toBeGreaterThan(startMoney)
 				end
 			end
+		end)
+	end)
+
+	-- =========================================================
+	-- SUITE: Leveling curve and the shared bonus-XP budget
+	-- =========================================================
+	describe("EconomyConfig - Leveling", function()
+		it("should make every level cost more XP than the one before", function()
+			local previousGap = 0
+			for level = 1, 40 do
+				local gap = EconomyConfig.getXPForLevel(level + 1) - EconomyConfig.getXPForLevel(level)
+				expect(gap).toBeGreaterThan(previousGap)
+				previousGap = gap
+			end
+			expect(EconomyConfig.getXPForLevel(2)).toBe(300)
+			expect(EconomyConfig.getXPForLevel(5)).toBe(2400)
+		end)
+
+		it("should cap a burst of bonuses (discovery + milestone + missions) at one level", function()
+			local data = { Level = 4, XP = EconomyConfig.getXPForLevel(4) }
+			local levelXP = EconomyConfig.getXPForLevel(5) - EconomyConfig.getXPForLevel(4)
+			local t = 1000
+			local total = 0
+			-- a Legendary discovery, an Index milestone and two missions, seconds apart
+			for i, xp in { 6000, 2000, 1000, 1200 } do
+				total += EconomyConfig.capBonusXP(data, xp, t + i)
+			end
+			expect(total).toBe(levelXP)
+			data.XP += total
+			EconomyConfig.syncLevel(data)
+			expect(data.Level).toBe(5)
+		end)
+
+		it("should give a new budget once the burst window is over", function()
+			local data = { Level = 3, XP = EconomyConfig.getXPForLevel(3) }
+			local levelXP = EconomyConfig.getXPForLevel(4) - EconomyConfig.getXPForLevel(3)
+			expect(EconomyConfig.capBonusXP(data, 99999, 50)).toBe(levelXP)
+			expect(EconomyConfig.capBonusXP(data, 99999, 51)).toBe(0)
+			expect(EconomyConfig.capBonusXP(data, 100, 50 + EconomyConfig.BonusWindowSeconds + 1)).toBe(100)
 		end)
 	end)
 

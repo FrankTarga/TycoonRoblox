@@ -107,14 +107,15 @@ local function bestUpgrade(data: any): number
 end
 
 QuestConfig.Quests = {
-	{ Title = "Dig up your first fossil", Reward = 50, XP = 100, Target = 1, Progress = stat("TotalFossilsExcavated") },
-	{ Title = "Clean a fossil at your Cleaning Station", Reward = 50, XP = 100, Target = 1, Progress = stat("TotalFossilsCleaned") },
-	{ Title = "Extract DNA from a fossil", Reward = 75, XP = 150, Target = 1, Progress = stat("TotalDNAExtracted") },
-	{ Title = "Hatch a dinosaur in the Incubator", Reward = 100, XP = 200, Target = 1, Progress = stat("TotalDinosaursIncubated") },
-	{ Title = "Put a dinosaur in your cage", Reward = 100, XP = 200, Target = 1, Progress = occupiedCages },
-	{ Title = "Earn $200 (dinosaurs and sales)", Reward = 100, XP = 250, Target = 200, Progress = stat("TotalMoneyEarned") },
-	{ Title = "Have 2 dinosaurs in your cage", Reward = 150, XP = 300, Target = 2, Progress = occupiedCages },
-	{ Title = "Upgrade a machine (R at a machine)", Reward = 150, XP = 350, Target = 1, Progress = bestUpgrade },
+	-- The first eight pay half the XP they used to (they made levels 1–5 fly by).
+	{ Title = "Dig up your first fossil", Reward = 50, XP = 50, Target = 1, Progress = stat("TotalFossilsExcavated") },
+	{ Title = "Clean a fossil at your Cleaning Station", Reward = 50, XP = 50, Target = 1, Progress = stat("TotalFossilsCleaned") },
+	{ Title = "Extract DNA from a fossil", Reward = 75, XP = 75, Target = 1, Progress = stat("TotalDNAExtracted") },
+	{ Title = "Hatch a dinosaur in the Incubator", Reward = 100, XP = 100, Target = 1, Progress = stat("TotalDinosaursIncubated") },
+	{ Title = "Put a dinosaur in your cage", Reward = 100, XP = 100, Target = 1, Progress = occupiedCages },
+	{ Title = "Earn $200 (dinosaurs and sales)", Reward = 100, XP = 125, Target = 200, Progress = stat("TotalMoneyEarned") },
+	{ Title = "Have 2 dinosaurs in your cage", Reward = 150, XP = 150, Target = 2, Progress = occupiedCages },
+	{ Title = "Upgrade a machine (R at a machine)", Reward = 150, XP = 175, Target = 1, Progress = bestUpgrade },
 	-- The rest of the chain keeps the player in the Beginner site until the Desert
 	-- Canyon opens at level 8 (see ZoneConfig).
 	{ Title = "Buy the Iron Shovel at the Tool Shop", Reward = 200, XP = 500, Target = 1, Progress = owns("IRON_SHOVEL") },

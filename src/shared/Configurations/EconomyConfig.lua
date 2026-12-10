@@ -68,12 +68,14 @@ end
 
 ---------- Leveling ----------
 -- Total XP to reach a level = BaseXPToLevel × (Level−1)^XPCurveExponent:
--- level 2 = 150, 5 ≈ 1 580, 8 ≈ 4 100 (Desert), 10 ≈ 6 280 (Obsidian/Amber tools),
--- 18 ≈ 18 500 (Tundra), 25 ≈ 33 300 (Volcanic). Aim: a level about every 3–5 minutes,
--- each with a Level Reward (RewardConfig.getLevelReward). Was 1.8 (8 ≈ 4 980, 18 ≈ 24 590)
--- and 2 before that. syncLevel never lowers a level, so old saves only move up.
-EconomyConfig.BaseXPToLevel    = 150
-EconomyConfig.XPCurveExponent  = 1.7
+-- level 2 = 300, 3 ≈ 850, 5 = 2 400, 8 ≈ 5 560 (Desert), 10 = 8 100 (Obsidian/Amber
+-- tools), 18 ≈ 21 030 (Tundra), 25 ≈ 35 270 (Volcanic). Aim: a level about every 3–5
+-- minutes, each with a Level Reward (RewardConfig.getLevelReward). Was 150 × ^1.7 (level 5
+-- ≈ 1 580: the first levels went by in a minute or two), 150 × ^1.8 and ^2 before that.
+-- This one is steeper early and about the same from level 18 on.
+-- syncLevel never lowers a level, so old saves only move up.
+EconomyConfig.BaseXPToLevel    = 300
+EconomyConfig.XPCurveExponent  = 1.5
 EconomyConfig.MaxLevel         = 100
 -- Level-up rewards: RewardConfig.getLevelReward (money + fossils, bigger every 5 / 10 levels)
 
@@ -129,15 +131,32 @@ function EconomyConfig.getLevelForXP(xp: number): number
 	return level
 end
 
---- Most XP a one-time bonus (species discovery, Index milestones) may give right now:
---- enough to finish the current level and go halfway into the next. A big boost at any
---- level, but never a 2 → 5 jump that skips the early level rewards.
-function EconomyConfig.capBonusXP(data: any, xp: number): number
-	local level = data.Level or 1
-	local nextAt = EconomyConfig.getXPForLevel(level + 1)
-	local afterAt = EconomyConfig.getXPForLevel(level + 2)
-	local cap = math.max(0, nextAt - (data.XP or 0)) + math.floor((afterAt - nextAt) * 0.5)
-	return math.min(xp, cap)
+--- One-time bonuses (species discovery, Index milestones, album rows, missions) often
+--- arrive together: caging a new species can pay a discovery, a milestone, an album
+--- row and two missions within seconds. They share one budget: everything paid within
+--- BonusWindowSeconds of the first one adds up to at most BonusBudgetLevels × the XP
+--- of the level the player was on when the burst started. So a burst is worth about
+--- one level, never a 2 → 6 jump.
+EconomyConfig.BonusWindowSeconds = 15
+EconomyConfig.BonusBudgetLevels = 1
+
+-- per PlayerData table (weak keys: nothing is saved, it ends with the session)
+local bonusWindows: { [any]: { Ends: number, Left: number } } = setmetatable({}, { __mode = "k" }) :: any
+
+--- Most XP a one-time bonus may give right now (see above); takes it from the budget.
+--- `now` is only passed by the tests.
+function EconomyConfig.capBonusXP(data: any, xp: number, now: number?): number
+	local clock = now or os.clock()
+	local window = bonusWindows[data]
+	if not window or clock > window.Ends then
+		local level = data.Level or 1
+		local levelXP = EconomyConfig.getXPForLevel(level + 1) - EconomyConfig.getXPForLevel(level)
+		window = { Ends = clock + EconomyConfig.BonusWindowSeconds, Left = math.floor(levelXP * EconomyConfig.BonusBudgetLevels) }
+		bonusWindows[data] = window
+	end
+	local given = math.clamp(math.floor(xp), 0, window.Left)
+	window.Left -= given
+	return given
 end
 
 --- Brings `data.Level` up to what its XP reaches (never lowers it: players who levelled
