@@ -26,7 +26,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 10,
 		IncubationTime = 30,
 		ModelName = "TRexModel",
-		Icon = "rbxthumb://type=Asset&id=78066477235250&w=150&h=150",
+		Icon = "rbxthumb://type=Asset&id=118316594436446&w=150&h=150",
 		Description = "The king of dinosaurs. Generates steady income.",
 	},
 	VELOCIRAPTOR = {
