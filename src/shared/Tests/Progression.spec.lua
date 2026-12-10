@@ -162,30 +162,33 @@ return function(ProgressionService: any)
 			end
 		end)
 
-		it("should sell one extra cage slot, deducting its price", function()
+		it("should buy the next cage level through the RequestBuyCage alias", function()
 			local data = DataService.getPlayerData(userId) :: any
-			local cost = EconomyConfig.getCageSlotCost(0)
-			data.Money = cost + 5
+			data.CageLevel = 1
+			data.Money = 20000 + 5
 
 			local success, _ = ProgressionService.buyCage(userId)
 			expect(success).toBe(true)
 			expect(data.Money).toBe(5)
-			expect(data.PlotData.ExtraCageSlots).toBe(1)
+			expect(data.CageLevel).toBe(2)
+			data.CageLevel = 1
 		end)
 
-		it("should reject a cage slot without funds or past the maximum", function()
+		it("should reject a cage upgrade without funds or past the max level", function()
 			local data = DataService.getPlayerData(userId) :: any
+			data.CageLevel = 1
 			data.Money = 0
 			local poor = ProgressionService.buyCage(userId)
 			expect(poor).toBe(false)
-			expect(data.PlotData.ExtraCageSlots).toBe(0)
+			expect(data.CageLevel).toBe(1)
 
 			data.Money = 10 ^ 9
-			data.PlotData.ExtraCageSlots = EconomyConfig.MaxExtraCageSlots
+			data.CageLevel = 4
 			local full, reason = ProgressionService.buyCage(userId)
 			expect(full).toBe(false)
-			expect(reason).toBe("Your cage is at its maximum size")
+			expect(reason).toBe("Your cage is at max level")
 			expect(data.Money).toBe(10 ^ 9)
+			data.CageLevel = 1
 		end)
 
 		it("should sell a fossil from inventory for cash", function()

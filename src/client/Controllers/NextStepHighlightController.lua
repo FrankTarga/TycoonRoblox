@@ -15,7 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Modules.Types)
-local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
+local CageConfig = require(ReplicatedStorage.Configurations.CageConfig)
 
 local NextStepHighlightController = {}
 
@@ -39,7 +39,7 @@ local function isMine(inst: Instance): boolean
 end
 
 --- True while the cage still has a free spot (capacity: the CageCapacity attribute
---- the server sets, which grows with slots bought in the Cage Manager).
+--- the server sets from the cage level, CageConfig).
 local function isEmptyCage(cage: Instance): boolean
 	local count = 0
 	for _, child in cage:GetChildren() do
@@ -48,7 +48,7 @@ local function isEmptyCage(cage: Instance): boolean
 		end
 	end
 	local capacity = Players.LocalPlayer:GetAttribute("CageCapacity")
-	return count < (if typeof(capacity) == "number" then capacity else EconomyConfig.DinosaursPerCage)
+	return count < (if typeof(capacity) == "number" then capacity else CageConfig.getCapacity(1))
 end
 
 --- Tag of the structure the item goes into next, if any.

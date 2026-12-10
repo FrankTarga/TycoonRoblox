@@ -51,10 +51,6 @@ local function level(data: any): number
 	return data.Level or 1
 end
 
-local function extraSlots(data: any): number
-	return if data.PlotData then (data.PlotData.ExtraCageSlots or 0) else 0
-end
-
 --- The species a zone can drop (unique DinosaurIDs of its fossil pool).
 local function zoneSpecies(zoneId: string): { string }
 	local ZoneConfig = require(script.Parent.ZoneConfig)
@@ -125,7 +121,8 @@ QuestConfig.Quests = {
 	{ Title = "Fill your cage (4 dinosaurs)", Reward = 250, XP = 600, Target = 4, Progress = occupiedCages },
 	{ Title = "Hatch 10 dinosaurs", Reward = 300, XP = 800, Target = 10, Progress = stat("TotalDinosaursIncubated") },
 	{ Title = "Reach level 5", Reward = 400, XP = 1000, Target = 5, Progress = level },
-	{ Title = "Buy a cage slot (Cage Manager)", Reward = 500, XP = 1200, Target = 1, Progress = extraSlots },
+	-- (was "Buy a cage slot": the cage now grows by levels, CageConfig; the first costs $20,000)
+	{ Title = "Fill your cage (6 dinosaurs)", Reward = 500, XP = 1200, Target = 6, Progress = occupiedCages },
 	{ Title = "Reach level 8", Reward = 600, XP = 1500, Target = 8, Progress = level },
 	{ Title = "Unlock the Desert Canyon", Reward = 800, XP = 2000, Target = 1, Progress = unlocked("DESERT_CANYON") },
 	-- After the Desert: goals up to the Volcanic Ridge, so there is always a next step.

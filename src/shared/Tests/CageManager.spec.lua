@@ -8,7 +8,7 @@
 	  3. "Equipar Melhores" swaps weaker caged dinosaurs for better inventory ones,
 	     returning the replaced ones to the inventory with no loss or duplicate.
 	  4. Caged dinosaurs that stay keep their pending income.
-	  5. Capacity grows with ExtraCageSlots.
+	  5. Capacity follows the cage level (CageConfig).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -110,8 +110,6 @@ return function(CarryingService: any, CageService: any)
 		beforeEach(reset)
 
 		it("should swap weaker caged dinosaurs for better inventory ones without loss or duplicates", function()
-			local data = DataService.getPlayerData(userId) :: any
-			data.PlotData.ExtraCageSlots = 0
 			local capacity = CageService.getCapacity(userId)
 
 			-- Fill the cage with T-Rexes (the weakest), keep 2 Spinosaurus in the inventory
@@ -175,14 +173,18 @@ return function(CarryingService: any, CageService: any)
 	describe("Cage Manager - Capacity", function()
 		beforeEach(reset)
 
-		it("should grow with ExtraCageSlots", function()
+		it("should follow the cage level, not the legacy ExtraCageSlots", function()
 			local data = DataService.getPlayerData(userId) :: any
-			expect(CageService.getCapacity(userId)).toBe(EconomyConfig.DinosaursPerCage)
-			data.PlotData.ExtraCageSlots = 2
-			expect(CageService.getCapacity(userId)).toBe(EconomyConfig.DinosaursPerCage + 2)
+			expect(CageService.getCapacity(userId)).toBe(6)
+			data.PlotData.ExtraCageSlots = 5 -- old "+1 slot" purchases are ignored
+			expect(CageService.getCapacity(userId)).toBe(6)
+			data.CageLevel = 2
+			expect(CageService.getCapacity(userId)).toBe(9)
 			local state = CageService.getManagerState(userId)
-			expect(state.Capacity).toBe(EconomyConfig.DinosaursPerCage + 2)
-			expect(state.SlotCost).toBe(EconomyConfig.getCageSlotCost(2))
+			expect(state.Capacity).toBe(9)
+			expect(state.CageLevel).toBe(2)
+			expect(state.UpgradeCost).toBe(120000)
+			expect(state.NextCapacity).toBe(12)
 		end)
 	end)
 end

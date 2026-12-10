@@ -50,7 +50,9 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   Backpack Tool; holding the tool = carrying the item.
 - `DiggingService` (+ `MoundService`), `CleaningService`, `DNAExtractorService` (dual slot), `IncubatorService`,
   `MergeService` — machine state lives in `PlayerData.MachineStates` and resumes offline.
-- `CageService` — one cage per plot, slots `CAGE_1…`; income, Index discovery (`registerDiscovery`),
+- `CageService` — one cage per plot, slots `CAGE_1…`; capacity/skin from `PlayerData.CageLevel` (`CageConfig`,
+  4 levels: 6/9/12/15, sequential `upgradeCage`; skins applied by `CageSkins` with props from `MapAssets`;
+  "Cage limit reached" on every add path; old saves over capacity keep all dinosaurs); income, Index discovery (`registerDiscovery`),
   Variant Album (`registerVariant`), bonus XP via `fireXPUpdate(…, bonus=true)` (capped by `EconomyConfig.capBonusXP`).
 - `QuestService` — missions (`QuestConfig`, append new ones at the end: saves store `QuestIndex`) and level rewards
   (`RewardConfig.getLevelReward`, paid through `RewardService.grant`).
@@ -60,7 +62,7 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
 
 Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `ZoneConfig` (pools + `FossilWeights`),
 `EconomyConfig` (XP curve, rewards), `VariantConfig` (sizes/skins), `AlbumConfig`, `RewardConfig`, `EquipmentConfig`,
-`MachineConfig`, `UpgradeConfig`, `MergeConfig`, `QuestConfig`, `RarityConfig`, `EventConfig`.
+`MachineConfig`, `UpgradeConfig`, `CageConfig`, `MergeConfig`, `QuestConfig`, `RarityConfig`, `EventConfig`.
 
 ## Design rules to keep
 - Each area drops its own species plus at most 6% (by weight) from the area just before it, never older ones

@@ -81,17 +81,8 @@ EconomyConfig.MaxLevel         = 100
 EconomyConfig.PlotExpansionBaseCost   = 500
 EconomyConfig.PlotExpansionScaling    = 2.0
 EconomyConfig.CageBaseCost            = 200 -- legacy: plots now have one big cage
--- Each plot has a single cage that holds this many dinosaurs at once.
--- Its slots are the CageAssignments keys "CAGE_1" … "CAGE_<n>".
--- Starts small: growing the cage is a mid-term goal (was 10 slots free).
-EconomyConfig.DinosaursPerCage        = 4
--- Cage Manager: extra slots bought for the same cage ("+1 JAULA").
--- Capacity = DinosaursPerCage + PlotData.ExtraCageSlots (at most MaxExtraCageSlots), max 20.
--- Price of the next slot = CageSlotBaseCost × CageSlotCostGrowth ^ (slots already bought):
--- $1 000, $1 300, $1 690 … the 16th ≈ $51 000.
-EconomyConfig.MaxExtraCageSlots  = 16
-EconomyConfig.CageSlotBaseCost   = 1000
-EconomyConfig.CageSlotCostGrowth = 1.3
+-- Each plot has a single cage; its slots are the CageAssignments keys "CAGE_1" … "CAGE_<n>".
+-- Capacity, upgrade prices and skins: CageConfig (PlayerData.CageLevel).
 
 ---------- Dinosaur selling (Cage Manager) ----------
 -- Sell price = BaseIncome × rarity ValueMultiplier × this ($200 for a common T-Rex).
@@ -158,11 +149,6 @@ function EconomyConfig.syncLevel(data: any): boolean
 		return true
 	end
 	return false
-end
-
---- Price of the next extra cage slot, given how many were already bought.
-function EconomyConfig.getCageSlotCost(extraSlotsOwned: number): number
-	return math.floor(EconomyConfig.CageSlotBaseCost * (EconomyConfig.CageSlotCostGrowth ^ extraSlotsOwned))
 end
 
 --- Returns the cost of expanding the plot to the next expansion level.

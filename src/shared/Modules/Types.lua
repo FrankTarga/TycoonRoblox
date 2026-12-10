@@ -60,7 +60,7 @@ export type MachineStateData = {
 export type PlotData = {
 	ExpansionLevel: number,
 	CageCount: number,       -- legacy, ignored (one cage per plot)
-	ExtraCageSlots: number,  -- Cage Manager: slots bought on top of EconomyConfig.DinosaursPerCage
+	ExtraCageSlots: number,  -- legacy, ignored (old "+1 slot" purchases; capacity now comes from CageLevel)
 }
 
 ----------------------------------------------------------------------
@@ -90,6 +90,7 @@ export type PlayerData = {
 	UnlockedZones: { string },      -- List of ZoneIDs
 	PlotData: PlotData,
 	CageAssignments: { [string]: CageData }, -- CageID → CageData
+	CageLevel: number,                             -- cage upgrade level 1…CageConfig.MaxLevel (capacity + skin)
 	MachineStates: { [string]: MachineStateData }, -- MachineID → state
 	MachineUpgrades: { [string]: number },         -- MachineID → speed upgrade level (0 = none)
 	ParkUpgrades: { [string]: number },            -- Park Upgrades console: UpgradeID → level (UpgradeConfig)
@@ -125,6 +126,7 @@ function Types.getDefaultPlayerData(): PlayerData
 			ExtraCageSlots = 0,
 		},
 		CageAssignments = {},
+		CageLevel = 1,
 		MachineStates = {},
 		MachineUpgrades = { DNA_EXTRACTOR = 0, INCUBATOR = 0 },
 		ParkUpgrades = {},

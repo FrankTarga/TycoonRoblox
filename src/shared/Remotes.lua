@@ -75,7 +75,7 @@ Remotes.Functions = {
 	GetCageManager     = "GetCageManager",
 	SellCagedDinosaur  = "SellCagedDinosaur",  -- CageID ("CAGE_n") of the player's own cage
 	EquipBestDinosaurs = "EquipBestDinosaurs",
-	BuyCageSlot        = "BuyCageSlot",        -- same as RequestBuyCage (ProgressionService.buyCage)
+	UpgradeCage        = "UpgradeCage",        -- next cage level (CageConfig); same as RequestBuyCage
 
 	-- Cleaning bench (CleaningService)
 	StartCleaning  = "StartCleaning",   -- station → { Success, Reason?, Session? { ItemUID, FossilID, Rarity, BrushID, Stats } }

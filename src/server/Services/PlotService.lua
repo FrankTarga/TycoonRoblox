@@ -532,7 +532,7 @@ end
 -------------------------------------------------------------------------
 
 --- Makes sure the player's plot has its cage. Each plot has exactly one big cage
--- (EconomyConfig.DinosaursPerCage dinosaurs); PlotData.CageCount is legacy and ignored.
+-- (capacity from the cage level, CageConfig); PlotData.CageCount is legacy and ignored.
 function PlotService.syncCages(userId: number)
 	local plot = plotsByOwner[userId]
 	if not plot then return end

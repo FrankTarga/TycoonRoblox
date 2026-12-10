@@ -10,7 +10,7 @@
 	     and nothing is consumed when the attempt is rejected.
 	  3. A player can use their own structures.
 	  4. The CageID comes from the cage instance, not from the caller.
-	  5. Each plot has one cage, holding up to DinosaursPerCage dinosaurs.
+	  5. Each plot has one cage, holding up to its level's capacity (CageConfig).
 	  6. Releasing a plot frees it and removes its structures.
 
 	Uses two stand-in players (no Player instance) and two free plots in Workspace.Plots.
@@ -179,10 +179,10 @@ return function(PlotService: any, CarryingService: any, DNAExtractorService: any
 			expect(countCages(plotA)).toBe(1)
 		end)
 
-		it("should hold up to DinosaursPerCage dinosaurs in the one cage", function()
+		it("should hold up to the cage level's capacity in the one cage", function()
 			local cageA = PlotService.findStructure(OWNER_A.UserId, "Cage", "CAGE_1")
 			CageService.resetPlayerCages(OWNER_A.UserId)
-			local capacity = EconomyConfig.DinosaursPerCage
+			local capacity = CageService.getCapacity(OWNER_A.UserId)
 			for _ = 1, capacity do
 				carryDinosaur(CarryingService, OWNER_A.UserId)
 				expect((CageService.placeDinosaur(OWNER_A.UserId, "CAGE_1", cageA))).toBe(true)

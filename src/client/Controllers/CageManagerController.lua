@@ -6,8 +6,9 @@
 
 	  - Paw button on the right edge of the screen. It slides the panel in from the
 	    right; the red ">" tab on the panel's left edge slides it back out.
-	  - Header: "X/Y Ativos" (dinosaurs caged / cage capacity) and "+1 JAULA [$price]",
-	    which buys one more slot (ProgressionService.buyCage via BuyCageSlot).
+	  - Header: "X/Y Active · Lv N" (dinosaurs caged / cage capacity / cage level) and
+	    "⬆ LV n · m SLOTS [$price]", which buys the next cage level (CageConfig;
+	    CageService.upgradeCage via UpgradeCage): more slots and a new skin.
 	  - "Equipar Melhores": the server fills the cage with the best earners among
 	    the caged and inventory dinosaurs (CageService.equipBestDinosaurs).
 	  - One row per caged dinosaur: model on a rarity-coloured tile, name, money per
@@ -285,14 +286,15 @@ local function render()
 	end
 
 	if countLabel then
-		countLabel.Text = string.format("%d/%d Active", state.Count, state.Capacity)
+		countLabel.Text = string.format("%d/%d Active · Lv %d", state.Count, state.Capacity, state.CageLevel or 1)
 	end
 	if buyButton then
-		if state.CanBuySlot then
-			buyButton.Text = string.format("+1 SLOT [$%s]", short(state.SlotCost))
-			buyButton.BackgroundColor3 = if state.Money >= state.SlotCost then RED else Color3.fromRGB(120, 60, 60)
+		if state.CanUpgrade then
+			-- e.g. "⬆ LV 2 · 9 SLOTS [$20K]"
+			buyButton.Text = string.format("⬆ LV %d · %d SLOTS [$%s]", (state.CageLevel or 1) + 1, state.NextCapacity, short(state.UpgradeCost))
+			buyButton.BackgroundColor3 = if state.Money >= state.UpgradeCost then RED else Color3.fromRGB(120, 60, 60)
 		else
-			buyButton.Text = "CAGE FULL"
+			buyButton.Text = "MAX LEVEL"
 			buyButton.BackgroundColor3 = UIKit.Colors.Disabled
 		end
 	end
@@ -439,13 +441,13 @@ local function build()
 	textStroke(count, 2.5)
 	countLabel = count
 
-	local buy = chunkyButton(header, "+1 SLOT", RED)
+	local buy = chunkyButton(header, "⬆ UPGRADE", RED)
 	buy.AnchorPoint = Vector2.new(1, 0.5)
 	buy.Position = UDim2.new(1, -10, 0.5, 0)
 	buy.Size = UDim2.new(0.55, -14, 0, 42)
 	buy.Activated:Connect(function()
-		if state and state.CanBuySlot then
-			call("BuyCageSlot")
+		if state and state.CanUpgrade then
+			call("UpgradeCage")
 		end
 	end)
 	buyButton = buy

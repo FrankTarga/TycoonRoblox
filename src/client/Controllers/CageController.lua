@@ -13,6 +13,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 
+local CageConfig = require(ReplicatedStorage.Configurations.CageConfig)
+
 local CageController = {}
 
 local player = Players.LocalPlayer
@@ -24,10 +26,26 @@ local cageUpdatedRemote: RemoteEvent? = nil
 local moneyUpdatedRemote: RemoteEvent? = nil
 
 local pendingRequest = false
+local HUDController = nil
 
+local LIMIT_MESSAGE = CageConfig.LimitMessage
+local DANGER = Color3.fromRGB(255, 90, 80)
+
+--- Failures (e.g. "Cage limit reached") show as a red toast; successes only in the log.
 local function showCageFeedback(success: boolean, msg: string)
 	local prefix = if success then "[Cage OK]" else "[Cage INFO]"
 	print(string.format("%s %s", prefix, msg))
+	if not success and HUDController and HUDController.notify then
+		HUDController.notify(msg, DANGER)
+	end
+end
+
+--- True when the server says the cage is at (or over) its capacity. The server checks
+--- again (CageService.placeDinosaur); this only answers without a round trip.
+local function cageIsFull(): boolean
+	local count = player:GetAttribute("CageCount")
+	local capacity = player:GetAttribute("CageCapacity")
+	return typeof(count) == "number" and typeof(capacity) == "number" and count >= capacity
 end
 
 local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Player)
@@ -57,6 +75,11 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 
 		if carried.ItemType ~= "Dinosaur" then
 			showCageFeedback(false, "Only dinosaurs can be placed inside cages.")
+			return
+		end
+
+		if cageIsFull() then
+			showCageFeedback(false, LIMIT_MESSAGE)
 			return
 		end
 
@@ -101,6 +124,7 @@ end
 function CageController.init()
 	local remoteEvents = ReplicatedStorage:WaitForChild("RemoteEvents", 10) :: Folder?
 	CarryController = require(script.Parent:WaitForChild("CarryController"))
+	HUDController = require(script.Parent:WaitForChild("HUDController"))
 
 	if remoteEvents then
 		requestPlaceDinosaurRemote = remoteEvents:WaitForChild("RequestPlaceDinosaur", 5) :: RemoteEvent?

@@ -7,7 +7,8 @@
 	  - DNAExtractorMachine, IncubatorMachine, BeginnerCleaningStation: every existing part
 	    keeps its name, place and prompts; they are recoloured and decoration is added
 	    (kept centred so PlotService.placeOnFloor still centres them on their anchors).
-	  - StarterCage: rebuilt as one big pen for EconomyConfig.DinosaursPerCage dinosaurs.
+	  - StarterCage: rebuilt as one big pen (capacity and skin per player: CageConfig,
+	    applied at runtime by Services/CageSkins, which reads the part names used here).
 	    Tag DinosaurCage and CageID stay; its PrimaryPart is now "CageEntrance" at the front,
 	    so CageService puts the prompts (and the reach check) where the player stands.
 	All four keep their tag, attributes and get ModelStreamingMode.Atomic.

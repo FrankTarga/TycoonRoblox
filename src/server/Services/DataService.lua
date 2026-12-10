@@ -28,6 +28,7 @@ local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
+local CageConfig = require(ReplicatedStorage.Configurations.CageConfig)
 
 local DataService = {}
 
@@ -200,6 +201,10 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 			end
 		end
 	end
+
+	-- Cage level (CageConfig): 1…MaxLevel; saves from before cage levels start at 1.
+	-- Their caged dinosaurs are kept even past the new capacity (CageService).
+	raw.CageLevel = CageConfig.sanitizeLevel(raw.CageLevel)
 
 	-- Park Upgrades (UpgradeConfig): keep only numeric levels
 	if typeof(raw.ParkUpgrades) ~= "table" then
