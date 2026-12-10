@@ -256,8 +256,11 @@ return function()
 		-- each area's own fossils (where the species first appears)
 		local home = {
 			TREX_TOOTH = 1, STEGOSAURUS_PLATE = 1, PARASAUROLOPHUS_CREST = 1, DILOPHOSAURUS_CREST = 1, PACHYCEPHALOSAURUS_DOME = 1,
+			IGUANODON_THUMB = 1, MAIASAURA_EGG = 1,
 			RAPTOR_CLAW = 2, ANKYLOSAURUS_CLUB = 2, PROTOCERATOPS_FRILL = 2, OVIRAPTOR_BEAK = 2, CARNOTAURUS_HORN = 2,
+			GALLIMIMUS_FOOT = 2, OURANOSAURUS_SAIL = 2,
 			TRICERATOPS_HORN = 3, PTERANODON_CREST = 3, PACHYRHINOSAURUS_BOSS = 3, TROODON_SKULL = 3, NANUQSAURUS_FANG = 3,
+			EDMONTOSAURUS_TEETH = 3, CRYOLOPHOSAURUS_CREST = 3,
 		}
 		local order = { "BEGINNER_SITE", "DESERT_CANYON", "FROZEN_TUNDRA", "VOLCANIC_RIDGE" }
 
@@ -276,6 +279,56 @@ return function()
 				end
 				expect(older / total <= 0.06).toBe(true)
 			end
+		end)
+	end)
+
+	-- =========================================================
+	-- SUITE 5c: two more species in each of the first three areas
+	-- =========================================================
+	describe("Expansion - Second wave species", function()
+		local new = {
+			{ Fossil = "IGUANODON_THUMB", Dino = "IGUANODON", Rarity = "Common", Zone = "BEGINNER_SITE" },
+			{ Fossil = "MAIASAURA_EGG", Dino = "MAIASAURA", Rarity = "Uncommon", Zone = "BEGINNER_SITE" },
+			{ Fossil = "GALLIMIMUS_FOOT", Dino = "GALLIMIMUS", Rarity = "Common", Zone = "DESERT_CANYON" },
+			{ Fossil = "OURANOSAURUS_SAIL", Dino = "OURANOSAURUS", Rarity = "Rare", Zone = "DESERT_CANYON" },
+			{ Fossil = "EDMONTOSAURUS_TEETH", Dino = "EDMONTOSAURUS", Rarity = "Uncommon", Zone = "FROZEN_TUNDRA" },
+			{ Fossil = "CRYOLOPHOSAURUS_CREST", Dino = "CRYOLOPHOSAURUS", Rarity = "Epic", Zone = "FROZEN_TUNDRA" },
+		}
+
+		it("should map each fossil to its dinosaur and drop it only in its own area", function()
+			for _, e in new do
+				local fossil = FossilConfig.getFossil(e.Fossil)
+				local dino = DinosaurConfig.getDinosaur(e.Dino)
+				expect(fossil).toNotBeNil()
+				expect(dino).toNotBeNil()
+				if fossil and dino then
+					expect(fossil.DinosaurID).toBe(e.Dino)
+					expect(fossil.Rarity).toBe(e.Rarity)
+					expect(dino.Rarity).toBe(e.Rarity)
+					expect(#FossilConfig.getFossilsByDinosaur(e.Dino)).toBe(1)
+				end
+				for zoneId, zone in ZoneConfig.Zones do
+					local listed = table.find(zone.AvailableFossils, e.Fossil) ~= nil
+					expect(listed).toBe(zoneId == e.Zone)
+					if listed then
+						expect(((zone :: any).FossilWeights[e.Fossil] or 0) > 0).toBe(true)
+					end
+				end
+			end
+		end)
+
+		it("should earn between the previous and the next area's species", function()
+			local function base(id: string): number
+				return (DinosaurConfig.getDinosaur(id) :: any).BaseIncome
+			end
+			expect(base("IGUANODON") < base("GALLIMIMUS")).toBe(true)
+			expect(base("MAIASAURA") < base("OVIRAPTOR")).toBe(true)
+			expect(base("GALLIMIMUS")).toBeGreaterThan(base("PROTOCERATOPS"))
+			expect(base("OURANOSAURUS")).toBeGreaterThan(base("CARNOTAURUS"))
+			expect(base("EDMONTOSAURUS")).toBeGreaterThan(base("PACHYRHINOSAURUS"))
+			expect(base("EDMONTOSAURUS") < base("KENTROSAURUS")).toBe(true)
+			expect(base("CRYOLOPHOSAURUS")).toBeGreaterThan(base("NANUQSAURUS"))
+			expect(base("CRYOLOPHOSAURUS") < base("SPINOSAURUS")).toBe(true)
 		end)
 	end)
 

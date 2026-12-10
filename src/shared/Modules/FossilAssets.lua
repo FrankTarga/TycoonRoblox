@@ -457,6 +457,75 @@ BUILDERS.GIGANOTOSAURUS_FEMUR = function(model)
 	newPart(model, "Groove", Vector3.new(0.5, 0.12, 0.12), CFrame.new(0, -1.25, 0), GROOVE)
 end
 
+-- Iguanodon thumb spike: a sharp cone on a short thumb bone.
+BUILDERS.IGUANODON_THUMB = function(model)
+	local base = CFrame.new(0, -1.1, 0)
+	newPart(model, "Bone", Vector3.new(0.7, 0.5, 0.55), base, ROOT)
+	newPart(model, "Knuckle", Vector3.new(0.55, 0.45, 0.5), base * CFrame.new(0, 0.4, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+	local tip = chain(model, "Spike", base * CFrame.new(0, 0.5, 0), 5, 0.36, 0.26, 0.04, math.rad(-4), IVORY)
+	newPart(model, "Tip", Vector3.new(0.09, 0.09, 0.09), tip, IVORY, nil, Enum.PartType.Ball)
+end
+
+-- Maiasaura egg: a round speckled egg half sunk in a nest of rock.
+BUILDERS.MAIASAURA_EGG = function(model)
+	newPart(model, "Nest", Vector3.new(1.9, 0.45, 1.6), CFrame.new(0, -0.85, 0), ROOT)
+	newPart(model, "Egg", Vector3.new(1.15, 1.45, 1.15), CFrame.new(0, 0, 0), IVORY, nil, Enum.PartType.Ball)
+	for i = 1, 9 do
+		local a = math.rad(i * 40)
+		local y = -0.35 + (i % 3) * 0.3
+		newPart(model, "Speckle", Vector3.new(0.14, 0.14, 0.14), CFrame.new(math.cos(a) * 0.55, y, math.sin(a) * 0.55), GROOVE, nil, Enum.PartType.Ball)
+	end
+	newPart(model, "Crack", Vector3.new(0.05, 0.5, 0.06), CFrame.new(0.2, 0.35, -0.56) * CFrame.Angles(0, 0, math.rad(25)), ROOT)
+end
+
+-- Gallimimus foot: three long, slim toes spreading from a light ankle bone.
+BUILDERS.GALLIMIMUS_FOOT = function(model)
+	local base = CFrame.new(0, -1.2, 0)
+	upCylinder(model, "Ankle", 1.4, 0.3, base * CFrame.new(0, 0.9, 0), IVORY)
+	newPart(model, "Heel", Vector3.new(0.45, 0.4, 0.45), base * CFrame.new(0, 0.2, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+	for _, angle in { -32, 0, 32 } do
+		local toe = base * CFrame.new(0, 0.15, 0) * CFrame.Angles(math.rad(angle), 0, math.rad(-80))
+		local tip = chain(model, "Toe", toe, 3, 0.3, 0.09, 0.05, math.rad(4), IVORY)
+		newPart(model, "Claw", Vector3.new(0.08, 0.16, 0.08), tip, IVORY_DARK)
+	end
+end
+
+-- Ouranosaurus sail: a row of tall flat spines on a strip of back vertebrae.
+BUILDERS.OURANOSAURUS_SAIL = function(model)
+	local base = CFrame.new(0, -1.3, 0)
+	newPart(model, "Backbone", Vector3.new(2.4, 0.3, 0.45), base, ROOT)
+	for i = 1, 7 do
+		local x = -1.05 + (i - 1) * 0.35
+		local height = 1.2 + math.sin((i - 1) / 6 * math.pi) * 1.3
+		newPart(model, "Vertebra", Vector3.new(0.3, 0.28, 0.4), base * CFrame.new(x, 0.25, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+		newPart(model, "Spine", Vector3.new(0.18, height, 0.12), base * CFrame.new(x, 0.3 + height / 2, 0), IVORY)
+	end
+end
+
+-- Edmontosaurus tooth battery: a jaw block packed with rows of small grinding teeth.
+BUILDERS.EDMONTOSAURUS_TEETH = function(model)
+	local base = CFrame.new(0, -0.7, 0)
+	newPart(model, "Jaw", Vector3.new(2.0, 0.7, 0.6), base, ROOT)
+	newPart(model, "Beak", Vector3.new(0.5, 0.5, 0.55), base * CFrame.new(-1.15, -0.05, 0), IVORY_DARK)
+	for row = 0, 2 do
+		for i = 0, 7 do
+			newPart(model, "Tooth", Vector3.new(0.18, 0.28, 0.14), base * CFrame.new(-0.7 + i * 0.22, 0.48 + row * 0.02, -0.18 + row * 0.18), if (i + row) % 2 == 0 then IVORY else IVORY_DARK)
+		end
+	end
+end
+
+-- Cryolophosaurus crest: a wavy, fan-shaped crest on a piece of skull roof.
+BUILDERS.CRYOLOPHOSAURUS_CREST = function(model)
+	local base = CFrame.new(0, -0.9, 0)
+	newPart(model, "SkullRoof", Vector3.new(1.9, 0.4, 0.8), base, ROOT)
+	for i = 1, 6 do
+		local x = -0.75 + (i - 1) * 0.3
+		local h = 0.6 + math.sin((i - 1) / 5 * math.pi) * 0.7
+		newPart(model, "Crest", Vector3.new(0.26, h, 0.1), base * CFrame.new(x, 0.2 + h / 2, 0) * CFrame.Angles(0, 0, math.rad((i - 3.5) * -6)), IVORY)
+		newPart(model, "Ridge", Vector3.new(0.06, h * 0.8, 0.12), base * CFrame.new(x + 0.13, 0.2 + h / 2, 0), GROOVE)
+	end
+end
+
 --- A generic bone for fossils without a builder (new FossilConfig entries).
 local function genericBone(model: Model)
 	upCylinder(model, "Shaft", 1.8, 0.4, CFrame.new(), IVORY)
