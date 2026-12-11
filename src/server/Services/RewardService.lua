@@ -70,7 +70,7 @@ local function fossilPool(data: Types.PlayerData): { string }
 		end
 	end
 	if #pool == 0 then
-		table.insert(pool, "TREX_TOOTH")
+		table.insert(pool, "IGUANODON_THUMB")
 	end
 	return pool
 end

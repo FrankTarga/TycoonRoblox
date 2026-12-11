@@ -167,8 +167,8 @@ QuestConfig.Chains = {
 			objective("Upgrade your cage to level 2", 2, cageLevel),
 			objective("Earn $120/s", 120, QuestConfig.incomePerSecond),
 		} },
-		{ Title = "The Horned King", Reward = 22000, XP = 4000, Objectives = {
-			objective("Cage a Carnotaurus", 1, species("CARNOTAURUS")),
+		{ Title = "The Scythe Claw", Reward = 22000, XP = 4000, Objectives = {
+			objective("Cage a Therizinosaurus", 1, species("THERIZINOSAURUS")),
 		} },
 	},
 	DR_FROST = {
@@ -178,8 +178,8 @@ QuestConfig.Chains = {
 		{ Title = "Tough Ice", Reward = 12000, XP = 2000, Objectives = {
 			objective("Clean 10 Uncommon+ fossils", 10, stat("UncommonPlusCleaned")),
 		} },
-		{ Title = "Arctic Wings and Horns", Reward = 18000, XP = 2500, Objectives = {
-			objective("Cage a Pteranodon or Troodon", 1, species("PTERANODON", "TROODON")),
+		{ Title = "Arctic Eyes and Horns", Reward = 18000, XP = 2500, Objectives = {
+			objective("Cage a Troodon or Pachyrhinosaurus", 1, species("TROODON", "PACHYRHINOSAURUS")),
 		} },
 		{ Title = "Elite Merge", Reward = 25000, XP = 3200, Objectives = {
 			objective("Merge 3 times", 3, stat("TotalMerges")),
@@ -196,15 +196,15 @@ QuestConfig.Chains = {
 		{ Title = "Crystal Shine", Reward = 80000, XP = 7000, Objectives = {
 			objective("Cage a Diamond+ dinosaur", 1, cagedWith(skinAtLeast("Diamond"))),
 		} },
-		{ Title = "Land Titan", Reward = 120000, XP = 9000, Objectives = {
-			objective("Cage a Brachiosaurus", 1, species("BRACHIOSAURUS")),
+		{ Title = "The Horned Hunter", Reward = 120000, XP = 9000, Objectives = {
+			objective("Cage a Carnotaurus", 1, species("CARNOTAURUS")),
 		} },
 		{ Title = "Colossal Proportions", Reward = 180000, XP = 12000, Objectives = {
 			objective("Cage a Titanic+ dinosaur", 1, cagedWith(sizeAtLeast("Titanic"))),
 			objective("Earn $5,000/s", 5000, QuestConfig.incomePerSecond),
 		} },
-		{ Title = "Legend of the Ancient Seas", Reward = 300000, XP = 18000, Objectives = {
-			objective("Cage a Mosasaurus", 1, species("MOSASAURUS")),
+		{ Title = "The Tyrant King", Reward = 300000, XP = 18000, Objectives = {
+			objective("Cage a Tyrannosaurus Rex", 1, species("TREX")),
 		} },
 	},
 } :: { [string]: { Quest } }
