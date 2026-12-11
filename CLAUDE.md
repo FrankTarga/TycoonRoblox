@@ -98,6 +98,10 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
 ## Design rules to keep
 - Each area drops its own species plus at most 6% (by weight) from the area just before it, never older ones
   (test "Earlier areas fade out"). Newer areas' species out-earn older ones of the same rarity.
+- Roster (owner's choice, `Expansion.spec` ROSTER): plant-eaters and lesser-known hunters in the first areas,
+  Velociraptor in area 2, Triceratops in area 3, T-Rex (Mythic) / Carnotaurus / Giganotosaurus only in the
+  Volcanic Ridge. Inside an area rarer species drop less and earn more. Saved items take their species' current
+  rarity on load (`ItemUtils.migrateVariants`); eggs keep their HatchSeconds.
 - Colossal and Prismatic are 1% each, hard cap `VariantConfig.MaxTopTierChance`; luck upgrades raise fossil rarity
   only. More top tiers come from the Merge Station (3 identical → 1 tier up).
 - One-time XP bonuses (discovery, Index milestones, album rows, missions) arriving within 15 s share one

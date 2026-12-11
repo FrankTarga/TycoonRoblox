@@ -1,39 +1,90 @@
 --!strict
 --[[
 	Expansion.spec
-	Unit tests for Phase 10 — Expansion and Polish.
+	The dinosaur roster: species, fossils, areas and rarities.
 
 	Verifies that:
-	  1. Expanded dinosaur roster (Velociraptor, Triceratops, Spinosaurus) is fully configured.
-	  2. Expanded fossil catalog maps correctly to each corresponding dinosaur.
-	  3. Full pipeline (Fossil -> Clean -> DNA -> Dinosaur -> Cage Income) works for all new dinosaurs.
-	  4. Expanded excavation zones (Frozen Tundra, Volcanic Ridge) have valid configurations and fossil pools.
-	  5. ItemUtils accurately formats display names, colors, and generates valid items for all tiers.
+	  1. The first dinosaur species are fully configured (income, rarity, fossil).
+	  2. Every fossil leads through ItemUtils to its own dinosaur.
+	  3. The 4 excavation zones have valid pools.
+	  4. The roster: plant-eaters and lesser-known hunters in the first areas, Velociraptor
+	     in area 2, Triceratops in area 3, T-Rex / Carnotaurus / Giganotosaurus only in the
+	     last one; each species with one fossil of its own rarity, dropping in its own area.
+	  5. Inside an area rarer species drop less often and earn more; a newer area's species
+	     out-earn older areas' species of the same rarity.
+	  6. Earlier areas fade out: only the previous area's fossils, at most 6% of the weight.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
 
 local TestFramework   = require(ReplicatedStorage.Tests.TestFramework)
 local ItemUtils       = require(ReplicatedStorage.Modules.ItemUtils)
 local DinosaurConfig  = require(ReplicatedStorage.Configurations.DinosaurConfig)
 local FossilConfig    = require(ReplicatedStorage.Configurations.FossilConfig)
 local ZoneConfig      = require(ReplicatedStorage.Configurations.ZoneConfig)
+local RarityConfig    = require(ReplicatedStorage.Configurations.RarityConfig)
 
 local describe = TestFramework.describe
 local it       = TestFramework.it
 local expect   = TestFramework.expect
 
+-- Area order and each area's own species (where they first appear)
+local ORDER = { "BEGINNER_SITE", "DESERT_CANYON", "FROZEN_TUNDRA", "VOLCANIC_RIDGE" }
+local ROSTER: { [string]: { { Fossil: string, Dino: string, Rarity: string } } } = {
+	BEGINNER_SITE = {
+		{ Fossil = "IGUANODON_THUMB", Dino = "IGUANODON", Rarity = "Common" },
+		{ Fossil = "MAIASAURA_EGG", Dino = "MAIASAURA", Rarity = "Common" },
+		{ Fossil = "PARASAUROLOPHUS_CREST", Dino = "PARASAUROLOPHUS", Rarity = "Common" },
+		{ Fossil = "PACHYCEPHALOSAURUS_DOME", Dino = "PACHYCEPHALOSAURUS", Rarity = "Uncommon" },
+		{ Fossil = "KENTROSAURUS_SPIKE", Dino = "KENTROSAURUS", Rarity = "Uncommon" },
+		{ Fossil = "STEGOSAURUS_PLATE", Dino = "STEGOSAURUS", Rarity = "Rare" },
+		{ Fossil = "DILOPHOSAURUS_CREST", Dino = "DILOPHOSAURUS", Rarity = "Epic" },
+	},
+	DESERT_CANYON = {
+		{ Fossil = "GALLIMIMUS_FOOT", Dino = "GALLIMIMUS", Rarity = "Common" },
+		{ Fossil = "PROTOCERATOPS_FRILL", Dino = "PROTOCERATOPS", Rarity = "Common" },
+		{ Fossil = "OVIRAPTOR_BEAK", Dino = "OVIRAPTOR", Rarity = "Uncommon" },
+		{ Fossil = "OURANOSAURUS_SAIL", Dino = "OURANOSAURUS", Rarity = "Uncommon" },
+		{ Fossil = "ANKYLOSAURUS_CLUB", Dino = "ANKYLOSAURUS", Rarity = "Rare" },
+		{ Fossil = "THERIZINOSAURUS_CLAW", Dino = "THERIZINOSAURUS", Rarity = "Rare" },
+		{ Fossil = "RAPTOR_CLAW", Dino = "VELOCIRAPTOR", Rarity = "Epic" },
+	},
+	FROZEN_TUNDRA = {
+		{ Fossil = "EDMONTOSAURUS_TEETH", Dino = "EDMONTOSAURUS", Rarity = "Common" },
+		{ Fossil = "PACHYRHINOSAURUS_BOSS", Dino = "PACHYRHINOSAURUS", Rarity = "Uncommon" },
+		{ Fossil = "TROODON_SKULL", Dino = "TROODON", Rarity = "Uncommon" },
+		{ Fossil = "NANUQSAURUS_FANG", Dino = "NANUQSAURUS", Rarity = "Rare" },
+		{ Fossil = "CRYOLOPHOSAURUS_CREST", Dino = "CRYOLOPHOSAURUS", Rarity = "Rare" },
+		{ Fossil = "TRICERATOPS_HORN", Dino = "TRICERATOPS", Rarity = "Epic" },
+		{ Fossil = "BRACHIOSAURUS_VERTEBRA", Dino = "BRACHIOSAURUS", Rarity = "Legendary" },
+	},
+	VOLCANIC_RIDGE = {
+		{ Fossil = "PTERANODON_CREST", Dino = "PTERANODON", Rarity = "Uncommon" },
+		{ Fossil = "ALLOSAURUS_SKULL", Dino = "ALLOSAURUS", Rarity = "Rare" },
+		{ Fossil = "CARNOTAURUS_HORN", Dino = "CARNOTAURUS", Rarity = "Epic" },
+		{ Fossil = "SPINOSAURUS_SPINE", Dino = "SPINOSAURUS", Rarity = "Epic" },
+		{ Fossil = "MOSASAURUS_JAW", Dino = "MOSASAURUS", Rarity = "Legendary" },
+		{ Fossil = "GIGANOTOSAURUS_FEMUR", Dino = "GIGANOTOSAURUS", Rarity = "Legendary" },
+		{ Fossil = "TREX_TOOTH", Dino = "TREX", Rarity = "Mythic" },
+	},
+}
+
+local function rarityOrder(name: string): number
+	local r = RarityConfig.Rarities[name] :: any
+	return if r then r.Order else 0
+end
+
+local function base(id: string): number
+	return (DinosaurConfig.getDinosaur(id) :: any).BaseIncome
+end
+
 return function()
 
-	-- =========================================================
-	-- SUITE 1: Expanded Dinosaurs & Fossils Catalog
-	-- =========================================================
 	describe("Expansion - Dinosaurs & Fossils Integrity", function()
 		local expectedDinos = { "TREX", "VELOCIRAPTOR", "TRICERATOPS", "SPINOSAURUS" }
 		local expectedFossils = { "TREX_TOOTH", "RAPTOR_CLAW", "TRICERATOPS_HORN", "SPINOSAURUS_SPINE" }
 
-		it("should configure all 4 dinosaur species with positive BaseIncome and IncubationTime", function()
+		it("should configure the first 4 dinosaur species with positive BaseIncome and IncubationTime", function()
 			for _, dinoId in expectedDinos do
 				local dino = DinosaurConfig.getDinosaur(dinoId)
 				expect(dino).toNotBeNil()
@@ -45,27 +96,16 @@ return function()
 			end
 		end)
 
-		it("should configure all 4 fossils mapping to their correct DinosaurID", function()
-			for _, fossilId in expectedFossils do
-				local fossil = FossilConfig.getFossil(fossilId)
-				expect(fossil).toNotBeNil()
-				if fossil then
-					expect(table.find(expectedDinos, fossil.DinosaurID)).toNotBeNil()
-					expect(fossil.Value).toBeGreaterThan(0)
-				end
-			end
-		end)
-
-		it("should produce valid DNA and Dinosaur items through ItemUtils for each new fossil", function()
+		it("should produce valid egg and dinosaur items through ItemUtils for each fossil", function()
 			for _, fossilId in expectedFossils do
 				local fossilItem = ItemUtils.createFossilItem(fossilId)
 				expect(fossilItem).toNotBeNil()
 				if fossilItem then
 					fossilItem.IsCleaned = true
-					local dnaItem = ItemUtils.createEggItem(fossilItem)
-					expect(dnaItem).toNotBeNil()
-					if dnaItem then
-						local dinoItem = ItemUtils.createDinosaurItem(dnaItem)
+					local egg = ItemUtils.createEggItem(fossilItem)
+					expect(egg).toNotBeNil()
+					if egg then
+						local dinoItem = ItemUtils.createDinosaurItem(egg)
 						expect(dinoItem).toNotBeNil()
 						if dinoItem then
 							expect(dinoItem.DinosaurID).toBe(fossilItem.DinosaurID)
@@ -77,201 +117,100 @@ return function()
 		end)
 	end)
 
-	-- =========================================================
-	-- SUITE 2: Expanded Excavation Zones
-	-- =========================================================
 	describe("Expansion - Zones Integrity", function()
-		local expectedZones = { "BEGINNER_SITE", "DESERT_CANYON", "FROZEN_TUNDRA", "VOLCANIC_RIDGE" }
-
 		it("should configure all 4 excavation zones with valid requirements and fossil pools", function()
-			for _, zoneId in expectedZones do
+			for _, zoneId in ORDER do
 				local zone = ZoneConfig.getZone(zoneId)
 				expect(zone).toNotBeNil()
 				if zone then
 					expect(zone.RequiredLevel).toBeGreaterThan(0)
 					expect(#zone.AvailableFossils).toBeGreaterThan(0)
-					-- Every available fossil must exist in FossilConfig
 					for _, fId in zone.AvailableFossils do
 						expect(FossilConfig.getFossil(fId)).toNotBeNil()
+						expect(((zone :: any).FossilWeights[fId] or 0) > 0).toBe(true)
 					end
 				end
 			end
 		end)
 	end)
 
-	-- =========================================================
-	-- SUITE 3: Beginner Excavation Site species
-	-- =========================================================
-	describe("Expansion - Beginner Site species", function()
-		local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
-		local new = {
-			{ Fossil = "STEGOSAURUS_PLATE", Dino = "STEGOSAURUS", Rarity = "Common" },
-			{ Fossil = "PARASAUROLOPHUS_CREST", Dino = "PARASAUROLOPHUS", Rarity = "Common" },
-			{ Fossil = "DILOPHOSAURUS_CREST", Dino = "DILOPHOSAURUS", Rarity = "Uncommon" },
-			{ Fossil = "PACHYCEPHALOSAURUS_DOME", Dino = "PACHYCEPHALOSAURUS", Rarity = "Rare" },
-		}
-
-		it("should map each new fossil to exactly one new dinosaur of the same rarity", function()
-			for _, e in new do
-				local fossil = FossilConfig.getFossil(e.Fossil)
-				local dino = DinosaurConfig.getDinosaur(e.Dino)
-				expect(fossil).toNotBeNil()
-				expect(dino).toNotBeNil()
-				if fossil and dino then
-					expect(fossil.DinosaurID).toBe(e.Dino)
-					expect(fossil.Rarity).toBe(e.Rarity)
-					expect(dino.Rarity).toBe(e.Rarity)
-					expect(#FossilConfig.getFossilsByDinosaur(e.Dino)).toBe(1)
-				end
-			end
-		end)
-
-		it("should put every new fossil in the Beginner Site pool with a weight", function()
-			local zone = ZoneConfig.getZone("BEGINNER_SITE")
-			expect(zone).toNotBeNil()
-			if zone then
-				local weights = zone.FossilWeights or {}
-				for _, e in new do
+	describe("Expansion - Roster by area", function()
+		it("should give every species one fossil of its rarity, dropping in its own area", function()
+			local count = 0
+			for _, zoneId in ORDER do
+				local zone = ZoneConfig.getZone(zoneId) :: any
+				for _, e in ROSTER[zoneId] do
+					count += 1
+					local fossil = FossilConfig.getFossil(e.Fossil)
+					local dino = DinosaurConfig.getDinosaur(e.Dino)
+					expect(fossil).toNotBeNil()
+					expect(dino).toNotBeNil()
+					if fossil and dino then
+						expect(fossil.DinosaurID).toBe(e.Dino)
+						expect(fossil.Rarity).toBe(e.Rarity)
+						expect(dino.Rarity).toBe(e.Rarity)
+						expect(#FossilConfig.getFossilsByDinosaur(e.Dino)).toBe(1)
+					end
 					expect(table.find(zone.AvailableFossils, e.Fossil)).toNotBeNil()
-					expect(weights[e.Fossil] or 0).toBeGreaterThan(0)
 				end
-				-- commons drop more often than the uncommon, the uncommon more than the rare
-				expect(weights.STEGOSAURUS_PLATE).toBeGreaterThan(weights.DILOPHOSAURUS_CREST)
-				expect(weights.DILOPHOSAURUS_CREST).toBeGreaterThan(weights.PACHYCEPHALOSAURUS_DOME)
 			end
+			-- every species of the game is in the roster
+			local all = 0
+			for _ in DinosaurConfig.Dinosaurs do all += 1 end
+			expect(count).toBe(all)
 		end)
 
-		it("should rank income Common < Uncommon < Rare and pay BaseIncome x global multiplier", function()
-			local function incomeOf(id: string): number
-				local fossil = ItemUtils.createFossilItem(FossilConfig.getFossilsByDinosaur(id)[1].FossilID, { SizeTier = "Medium", SkinTier = "Normal" }) :: any
-				fossil.IsCleaned = true
-				local dino = ItemUtils.createDinosaurItem(ItemUtils.createEggItem(fossil) :: any) :: any
-				return ItemUtils.getDinosaurIncomePerTick(dino) / ItemUtils.getVariantMultiplier(dino)
-			end
-			for _, e in new do
-				expect(incomeOf(e.Dino)).toBe(DinosaurConfig.getDinosaur(e.Dino).BaseIncome * EconomyConfig.GlobalIncomeMultiplier)
-			end
-			expect(incomeOf("STEGOSAURUS") < incomeOf("DILOPHOSAURUS")).toBe(true)
-			expect(incomeOf("PARASAUROLOPHUS") < incomeOf("DILOPHOSAURUS")).toBe(true)
-			expect(incomeOf("DILOPHOSAURUS") < incomeOf("PACHYCEPHALOSAURUS")).toBe(true)
-		end)
-	end)
-
-	-- =========================================================
-	-- SUITE 4: Desert Canyon species
-	-- =========================================================
-	describe("Expansion - Desert Canyon species", function()
-		local new = {
-			{ Fossil = "PROTOCERATOPS_FRILL", Dino = "PROTOCERATOPS", Rarity = "Common" },
-			{ Fossil = "OVIRAPTOR_BEAK", Dino = "OVIRAPTOR", Rarity = "Uncommon" },
-			{ Fossil = "CARNOTAURUS_HORN", Dino = "CARNOTAURUS", Rarity = "Rare" },
-		}
-
-		it("should map each new fossil to exactly one new dinosaur of the same rarity", function()
-			for _, e in new do
-				local fossil = FossilConfig.getFossil(e.Fossil)
-				local dino = DinosaurConfig.getDinosaur(e.Dino)
-				expect(fossil).toNotBeNil()
-				expect(dino).toNotBeNil()
-				if fossil and dino then
-					expect(fossil.DinosaurID).toBe(e.Dino)
-					expect(fossil.Rarity).toBe(e.Rarity)
-					expect(dino.Rarity).toBe(e.Rarity)
-					expect(#FossilConfig.getFossilsByDinosaur(e.Dino)).toBe(1)
+		it("should keep the apex predators for the last area only", function()
+			for _, fossilId in { "TREX_TOOTH", "CARNOTAURUS_HORN", "GIGANOTOSAURUS_FEMUR" } do
+				for zoneId, zone in ZoneConfig.Zones do
+					expect(table.find(zone.AvailableFossils, fossilId) ~= nil).toBe(zoneId == "VOLCANIC_RIDGE")
 				end
 			end
 		end)
 
-		it("should put every new fossil in the Desert Canyon pool, rarer ones less often", function()
-			local zone = ZoneConfig.getZone("DESERT_CANYON") :: any
-			local w = zone.FossilWeights
-			for _, e in new do
-				expect(table.find(zone.AvailableFossils, e.Fossil)).toNotBeNil()
-				expect(w[e.Fossil] or 0).toBeGreaterThan(0)
-			end
-			expect(w.PROTOCERATOPS_FRILL).toBeGreaterThan(w.OVIRAPTOR_BEAK)
-			expect(w.OVIRAPTOR_BEAK).toBeGreaterThan(w.CARNOTAURUS_HORN)
-		end)
-
-		it("should out-earn the Beginner Site species of the same rarity", function()
-			local function base(id: string): number
-				return (DinosaurConfig.getDinosaur(id) :: any).BaseIncome
-			end
-			expect(base("PROTOCERATOPS")).toBeGreaterThan(base("PARASAUROLOPHUS"))
-			expect(base("OVIRAPTOR")).toBeGreaterThan(base("DILOPHOSAURUS"))
-			expect(base("CARNOTAURUS")).toBeGreaterThan(base("PACHYCEPHALOSAURUS"))
-		end)
-	end)
-
-	-- =========================================================
-	-- SUITE 5: Frozen Tundra species
-	-- =========================================================
-	describe("Expansion - Frozen Tundra species", function()
-		local new = {
-			{ Fossil = "PACHYRHINOSAURUS_BOSS", Dino = "PACHYRHINOSAURUS", Rarity = "Uncommon" },
-			{ Fossil = "TROODON_SKULL", Dino = "TROODON", Rarity = "Rare" },
-			{ Fossil = "NANUQSAURUS_FANG", Dino = "NANUQSAURUS", Rarity = "Epic" },
-		}
-
-		it("should map each new fossil to exactly one new dinosaur of the same rarity", function()
-			for _, e in new do
-				local fossil = FossilConfig.getFossil(e.Fossil)
-				local dino = DinosaurConfig.getDinosaur(e.Dino)
-				expect(fossil).toNotBeNil()
-				expect(dino).toNotBeNil()
-				if fossil and dino then
-					expect(fossil.DinosaurID).toBe(e.Dino)
-					expect(fossil.Rarity).toBe(e.Rarity)
-					expect(dino.Rarity).toBe(e.Rarity)
-					expect(#FossilConfig.getFossilsByDinosaur(e.Dino)).toBe(1)
+		it("should drop rarer species less often and pay them more inside an area", function()
+			for _, zoneId in ORDER do
+				local w = (ZoneConfig.getZone(zoneId) :: any).FossilWeights
+				for _, a in ROSTER[zoneId] do
+					for _, b in ROSTER[zoneId] do
+						if rarityOrder(a.Rarity) < rarityOrder(b.Rarity) then
+							expect(w[a.Fossil] > w[b.Fossil]).toBe(true)
+							expect(base(a.Dino) < base(b.Dino)).toBe(true)
+						end
+					end
 				end
 			end
 		end)
 
-		it("should put every new fossil in the Frozen Tundra pool, rarer ones less often", function()
-			local zone = ZoneConfig.getZone("FROZEN_TUNDRA") :: any
-			local w = zone.FossilWeights
-			for _, e in new do
-				expect(table.find(zone.AvailableFossils, e.Fossil)).toNotBeNil()
-				expect(w[e.Fossil] or 0).toBeGreaterThan(0)
+		it("should make a newer area's species out-earn older ones of the same rarity", function()
+			for i, older in ORDER do
+				for j = i + 1, #ORDER do
+					for _, a in ROSTER[older] do
+						for _, b in ROSTER[ORDER[j]] do
+							if a.Rarity == b.Rarity then
+								expect(base(a.Dino) < base(b.Dino)).toBe(true)
+							end
+						end
+					end
+				end
 			end
-			expect(w.PACHYRHINOSAURUS_BOSS).toBeGreaterThan(w.TROODON_SKULL)
-			expect(w.TROODON_SKULL).toBeGreaterThan(w.NANUQSAURUS_FANG)
-		end)
-
-		it("should sit between the Desert Canyon and Volcanic Ridge species in income", function()
-			local function base(id: string): number
-				return (DinosaurConfig.getDinosaur(id) :: any).BaseIncome
-			end
-			expect(base("PACHYRHINOSAURUS")).toBeGreaterThan(base("OVIRAPTOR"))
-			expect(base("TROODON")).toBeGreaterThan(base("CARNOTAURUS"))
-			expect(base("NANUQSAURUS") < base("SPINOSAURUS")).toBe(true)
 		end)
 	end)
 
-	-- =========================================================
-	-- SUITE 5b: earlier areas fade out in higher ones
-	-- =========================================================
 	describe("Expansion - Earlier areas fade out", function()
-		-- each area's own fossils (where the species first appears)
-		local home = {
-			TREX_TOOTH = 1, STEGOSAURUS_PLATE = 1, PARASAUROLOPHUS_CREST = 1, DILOPHOSAURUS_CREST = 1, PACHYCEPHALOSAURUS_DOME = 1,
-			IGUANODON_THUMB = 1, MAIASAURA_EGG = 1,
-			RAPTOR_CLAW = 2, ANKYLOSAURUS_CLUB = 2, PROTOCERATOPS_FRILL = 2, OVIRAPTOR_BEAK = 2, CARNOTAURUS_HORN = 2,
-			GALLIMIMUS_FOOT = 2, OURANOSAURUS_SAIL = 2,
-			TRICERATOPS_HORN = 3, PTERANODON_CREST = 3, PACHYRHINOSAURUS_BOSS = 3, TROODON_SKULL = 3, NANUQSAURUS_FANG = 3,
-			EDMONTOSAURUS_TEETH = 3, CRYOLOPHOSAURUS_CREST = 3,
-		}
-		local order = { "BEGINNER_SITE", "DESERT_CANYON", "FROZEN_TUNDRA", "VOLCANIC_RIDGE" }
-
 		it("should drop only the previous area's fossils, at most 6% of the weight, and nothing older", function()
-			for index, zoneId in order do
+			local home: { [string]: number } = {}
+			for index, zoneId in ORDER do
+				for _, e in ROSTER[zoneId] do home[e.Fossil] = index end
+			end
+			for index, zoneId in ORDER do
 				local zone = ZoneConfig.getZone(zoneId) :: any
 				local total, older = 0, 0
 				for _, fossilId in zone.AvailableFossils do
 					local w = zone.FossilWeights[fossilId] or 0
 					total += w
 					local from = home[fossilId] or index
+					expect(from <= index).toBe(true) -- never a later area's species
 					if from < index then
 						expect(from).toBe(index - 1) -- never two or more areas back
 						older += w
@@ -282,104 +221,4 @@ return function()
 		end)
 	end)
 
-	-- =========================================================
-	-- SUITE 5c: two more species in each of the first three areas
-	-- =========================================================
-	describe("Expansion - Second wave species", function()
-		local new = {
-			{ Fossil = "IGUANODON_THUMB", Dino = "IGUANODON", Rarity = "Common", Zone = "BEGINNER_SITE" },
-			{ Fossil = "MAIASAURA_EGG", Dino = "MAIASAURA", Rarity = "Uncommon", Zone = "BEGINNER_SITE" },
-			{ Fossil = "GALLIMIMUS_FOOT", Dino = "GALLIMIMUS", Rarity = "Common", Zone = "DESERT_CANYON" },
-			{ Fossil = "OURANOSAURUS_SAIL", Dino = "OURANOSAURUS", Rarity = "Rare", Zone = "DESERT_CANYON" },
-			{ Fossil = "EDMONTOSAURUS_TEETH", Dino = "EDMONTOSAURUS", Rarity = "Uncommon", Zone = "FROZEN_TUNDRA" },
-			{ Fossil = "CRYOLOPHOSAURUS_CREST", Dino = "CRYOLOPHOSAURUS", Rarity = "Epic", Zone = "FROZEN_TUNDRA" },
-		}
-
-		it("should map each fossil to its dinosaur and drop it only in its own area", function()
-			for _, e in new do
-				local fossil = FossilConfig.getFossil(e.Fossil)
-				local dino = DinosaurConfig.getDinosaur(e.Dino)
-				expect(fossil).toNotBeNil()
-				expect(dino).toNotBeNil()
-				if fossil and dino then
-					expect(fossil.DinosaurID).toBe(e.Dino)
-					expect(fossil.Rarity).toBe(e.Rarity)
-					expect(dino.Rarity).toBe(e.Rarity)
-					expect(#FossilConfig.getFossilsByDinosaur(e.Dino)).toBe(1)
-				end
-				for zoneId, zone in ZoneConfig.Zones do
-					local listed = table.find(zone.AvailableFossils, e.Fossil) ~= nil
-					expect(listed).toBe(zoneId == e.Zone)
-					if listed then
-						expect(((zone :: any).FossilWeights[e.Fossil] or 0) > 0).toBe(true)
-					end
-				end
-			end
-		end)
-
-		it("should earn between the previous and the next area's species", function()
-			local function base(id: string): number
-				return (DinosaurConfig.getDinosaur(id) :: any).BaseIncome
-			end
-			expect(base("IGUANODON") < base("GALLIMIMUS")).toBe(true)
-			expect(base("MAIASAURA") < base("OVIRAPTOR")).toBe(true)
-			expect(base("GALLIMIMUS")).toBeGreaterThan(base("PROTOCERATOPS"))
-			expect(base("OURANOSAURUS")).toBeGreaterThan(base("CARNOTAURUS"))
-			expect(base("EDMONTOSAURUS")).toBeGreaterThan(base("PACHYRHINOSAURUS"))
-			expect(base("EDMONTOSAURUS") < base("KENTROSAURUS")).toBe(true)
-			expect(base("CRYOLOPHOSAURUS")).toBeGreaterThan(base("NANUQSAURUS"))
-			expect(base("CRYOLOPHOSAURUS") < base("SPINOSAURUS")).toBe(true)
-		end)
-	end)
-
-	-- =========================================================
-	-- SUITE 6: Volcanic Ridge species
-	-- =========================================================
-	describe("Expansion - Volcanic Ridge species", function()
-		local new = {
-			{ Fossil = "KENTROSAURUS_SPIKE", Dino = "KENTROSAURUS", Rarity = "Uncommon" },
-			{ Fossil = "ALLOSAURUS_SKULL", Dino = "ALLOSAURUS", Rarity = "Rare" },
-			{ Fossil = "THERIZINOSAURUS_CLAW", Dino = "THERIZINOSAURUS", Rarity = "Epic" },
-			{ Fossil = "GIGANOTOSAURUS_FEMUR", Dino = "GIGANOTOSAURUS", Rarity = "Legendary" },
-		}
-
-		it("should map each new fossil to exactly one new dinosaur of the same rarity", function()
-			for _, e in new do
-				local fossil = FossilConfig.getFossil(e.Fossil)
-				local dino = DinosaurConfig.getDinosaur(e.Dino)
-				expect(fossil).toNotBeNil()
-				expect(dino).toNotBeNil()
-				if fossil and dino then
-					expect(fossil.DinosaurID).toBe(e.Dino)
-					expect(fossil.Rarity).toBe(e.Rarity)
-					expect(dino.Rarity).toBe(e.Rarity)
-					expect(#FossilConfig.getFossilsByDinosaur(e.Dino)).toBe(1)
-				end
-			end
-		end)
-
-		it("should put every new fossil in the Volcanic Ridge pool, rarer ones less often", function()
-			local zone = ZoneConfig.getZone("VOLCANIC_RIDGE") :: any
-			local w = zone.FossilWeights
-			for _, e in new do
-				expect(table.find(zone.AvailableFossils, e.Fossil)).toNotBeNil()
-				expect(w[e.Fossil] or 0).toBeGreaterThan(0)
-			end
-			expect(w.KENTROSAURUS_SPIKE).toBeGreaterThan(w.ALLOSAURUS_SKULL)
-			expect(w.ALLOSAURUS_SKULL).toBeGreaterThan(w.THERIZINOSAURUS_CLAW)
-			expect(w.THERIZINOSAURUS_CLAW).toBeGreaterThan(w.GIGANOTOSAURUS_FEMUR)
-		end)
-
-		it("should be the best earners of their rarity", function()
-			local function base(id: string): number
-				return (DinosaurConfig.getDinosaur(id) :: any).BaseIncome
-			end
-			expect(base("KENTROSAURUS")).toBeGreaterThan(base("PACHYRHINOSAURUS"))
-			expect(base("ALLOSAURUS")).toBeGreaterThan(base("TROODON"))
-			expect(base("THERIZINOSAURUS")).toBeGreaterThan(base("SPINOSAURUS"))
-			expect(base("GIGANOTOSAURUS")).toBeGreaterThan(base("BRACHIOSAURUS"))
-		end)
-	end)
-
 end
-

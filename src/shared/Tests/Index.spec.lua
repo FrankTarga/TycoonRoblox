@@ -139,7 +139,7 @@ return function(CarryingService: any, CageService: any)
 			end
 		end)
 
-		it("should show 5 species under the Beginner Excavation Site", function()
+		it("should show 7 species under the Beginner Excavation Site", function()
 			local seen = {}
 			local count = 0
 			for _, fossilId in (ZoneConfig.getZone("BEGINNER_SITE") :: any).AvailableFossils do
@@ -149,8 +149,8 @@ return function(CarryingService: any, CageService: any)
 					count += 1
 				end
 			end
-			expect(count).toBe(5)
-			for _, id in { "TREX", "STEGOSAURUS", "PARASAUROLOPHUS", "DILOPHOSAURUS", "PACHYCEPHALOSAURUS" } do
+			expect(count).toBe(7)
+			for _, id in { "IGUANODON", "MAIASAURA", "PARASAUROLOPHUS", "PACHYCEPHALOSAURUS", "KENTROSAURUS", "STEGOSAURUS", "DILOPHOSAURUS" } do
 				expect(seen[id]).toBe(true)
 			end
 		end)

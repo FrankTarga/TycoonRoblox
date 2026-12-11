@@ -49,6 +49,13 @@ function ItemUtils.migrateVariants(item: any): boolean
 		item.SkinTier = VariantConfig.DefaultSkin
 		changed = true
 	end
+	-- a species' rarity can be retuned (roster rework): saved items follow their species
+	-- (an egg keeps the HatchSeconds it was made with)
+	local species = if typeof(item.DinosaurID) == "string" then DinosaurConfig.getDinosaur(item.DinosaurID) else nil
+	if species and item.Rarity ~= species.Rarity then
+		item.Rarity = species.Rarity
+		changed = true
+	end
 	return changed
 end
 

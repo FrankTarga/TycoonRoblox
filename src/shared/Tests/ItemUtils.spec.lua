@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TestFramework = require(ReplicatedStorage.Tests.TestFramework)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
+local TREX_RARITY = (require(ReplicatedStorage.Configurations.DinosaurConfig).getDinosaur("TREX") :: any).Rarity
 
 local describe = TestFramework.describe
 local it = TestFramework.it
@@ -21,7 +22,7 @@ return function()
 				expect(fossil.ItemType).toBe("Fossil")
 				expect(fossil.ConfigID).toBe("TREX_TOOTH")
 				expect(fossil.DinosaurID).toBe("TREX")
-				expect(fossil.Rarity).toBe("Common")
+				expect(fossil.Rarity).toBe(TREX_RARITY)
 				expect(fossil.IsCleaned).toBe(false)
 				expect(fossil.Quality).toBe(0)
 				expect(typeof(fossil.ItemUID)).toBe("string")
@@ -64,8 +65,8 @@ return function()
 					expect(dna.DinosaurID).toBe("TREX")
 					expect(dna.ConfigID).toBe("TREX_EGG")
 					-- the hatch time is fixed now: 40 × size × rarity (HatchConfig)
-					expect(dna.HatchSeconds).toBe(require(game:GetService("ReplicatedStorage").Configurations.HatchConfig).getHatchSeconds(dna.SizeTier, "Common"))
-					expect(dna.Rarity).toBe("Common")
+					expect(dna.HatchSeconds).toBe(require(game:GetService("ReplicatedStorage").Configurations.HatchConfig).getHatchSeconds(dna.SizeTier, TREX_RARITY))
+					expect(dna.Rarity).toBe(TREX_RARITY)
 					expect(typeof(dna.ItemUID)).toBe("string")
 					expect(dna.ItemUID).toNotBe(fossil.ItemUID)
 				end
@@ -83,7 +84,7 @@ return function()
 						expect(dino.ItemType).toBe("Dinosaur")
 						expect(dino.DinosaurID).toBe("TREX")
 						expect(dino.ConfigID).toBe("TREX")
-						expect(dino.Rarity).toBe("Common")
+						expect(dino.Rarity).toBe(TREX_RARITY)
 					end
 				end
 			end

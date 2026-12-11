@@ -28,6 +28,7 @@ local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
+local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
 local CageConfig = require(ReplicatedStorage.Configurations.CageConfig)
 local HatchConfig = require(ReplicatedStorage.Configurations.HatchConfig)
 
@@ -200,6 +201,9 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 				machine.InputSizeTier = VariantConfig.getSize(machine.InputSizeTier).Name
 				machine.InputSkinTier = VariantConfig.getSkin(machine.InputSkinTier).Name
 			end
+			-- the species' current rarity (see ItemUtils.migrateVariants)
+			local species = if typeof(machine.InputDinosaurID) == "string" then DinosaurConfig.getDinosaur(machine.InputDinosaurID) else nil
+			if species then machine.InputRarity = species.Rarity end
 		end
 	end
 
