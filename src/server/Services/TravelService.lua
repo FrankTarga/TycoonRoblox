@@ -89,7 +89,11 @@ function TravelService.getZoneArrival(zoneId: string): CFrame?
 	if not spot then return nil end
 	local centre = spot:GetPivot().Position
 	local flat = Vector3.new(centre.X, 0, centre.Z)
-	local toHub = if flat.Magnitude > 1 then -flat.Unit else Vector3.new(0, 0, -1)
+	local zone = ZoneConfig.getZone(zoneId)
+	local world = if zone then ZoneConfig.Worlds[ZoneConfig.getWorldOf(zone)] else nil
+	local hub = if world then Vector3.new(world.Hub.X, 0, world.Hub.Z) else Vector3.zero
+	local fromHub = flat - hub
+	local toHub = if fromHub.Magnitude > 1 then -fromHub.Unit else Vector3.new(0, 0, -1)
 	local radius = spot:GetAttribute("AreaRadius")
 	local inset = if typeof(radius) == "number" then math.min(ZONE_ARRIVAL_INSET, radius * 0.5) else ZONE_ARRIVAL_INSET
 	-- ground height: terrain only (a sign post or mound must not lift the arrival)

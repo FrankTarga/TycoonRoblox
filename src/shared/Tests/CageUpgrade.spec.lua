@@ -118,9 +118,10 @@ return function(CarryingService: any, CageService: any)
 
 	describe("Cage Upgrade - Tiers and prices", function()
 		it("should define the four tiers with their cost, capacity and skin", function()
-			expect(CageConfig.MaxLevel).toBe(4)
+			expect(CageConfig.MaxLevel).toBe(6)
 			local expected = {
 				{ 0, 6, "DEFAULT" }, { 20000, 9, "DESERT" }, { 120000, 12, "TUNDRA" }, { 250000, 15, "VOLCANO" },
+				{ 2000000, 18, "LAGOON" }, { 8000000, 21, "SKY" },
 			}
 			for level, row in expected do
 				local tier = CageConfig.getTier(level)
@@ -133,7 +134,8 @@ return function(CarryingService: any, CageService: any)
 			expect(CageConfig.getUpgradeCost(1)).toBe(20000)
 			expect(CageConfig.getUpgradeCost(2)).toBe(120000)
 			expect(CageConfig.getUpgradeCost(3)).toBe(250000)
-			expect(CageConfig.getUpgradeCost(4)).toBeNil()
+			expect(CageConfig.getUpgradeCost(5)).toBe(8000000)
+			expect(CageConfig.getUpgradeCost(6)).toBeNil()
 		end)
 	end)
 
@@ -176,12 +178,12 @@ return function(CarryingService: any, CageService: any)
 
 		it("should refuse past the max level", function()
 			local data = DataService.getPlayerData(userId) :: any
-			data.CageLevel = 4
+			data.CageLevel = CageConfig.MaxLevel
 			data.Money = 10 ^ 9
 			local ok, message = CageService.upgradeCage(userId)
 			expect(ok).toBe(false)
 			expect(message).toBe("Your cage is at max level")
-			expect(data.CageLevel).toBe(4)
+			expect(data.CageLevel).toBe(CageConfig.MaxLevel)
 			expect(data.Money).toBe(10 ^ 9)
 		end)
 

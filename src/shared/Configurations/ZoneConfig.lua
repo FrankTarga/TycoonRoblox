@@ -19,7 +19,22 @@ export type ZoneInfo = {
 	XPMultiplier: number,                 -- × XP for digging, cleaning and extracting this zone's fossils
 	FossilWeights: { [string]: number }?, -- FossilID → base roll weight (replaces the rarity weight); each zone favours its new dinosaur
 	Description: string,
+	World: number?,                       -- 1 (default) or 2, see ZoneConfig.Worlds
+	RequiresZones: { string }?,           -- zones the player must have unlocked first (besides level and money)
 }
+
+export type WorldInfo = {
+	Name: string,
+	Hub: Vector3,   -- centre of the world's ground: the teleport menu drops players a few studs from a zone's centre towards it
+	Camp: Vector3?, -- where the unlock consoles face (nil: the Beginner Excavation Site)
+}
+
+-- World 1 sits around the origin; World 2 (seas and skies) is an island 700 studs east,
+-- laid out like World 1 (see MapBuild.Kit.Zones).
+ZoneConfig.Worlds = {
+	[1] = { Name = "World 1", Hub = Vector3.new(0, 0, 0) },
+	[2] = { Name = "World 2 · Seas & Skies", Hub = Vector3.new(700, 0, 0), Camp = Vector3.new(700, 0, 62) },
+} :: { [number]: WorldInfo }
 
 ZoneConfig.Zones = {
 	BEGINNER_SITE = {
@@ -118,11 +133,111 @@ ZoneConfig.Zones = {
 		XPMultiplier = 3,
 		Description = "Magmatic thermal ridges yielding the most ferocious apex predators.",
 	},
+	-- ================= WORLD 2 — seas and skies (reached by the portal on the Volcanic Ridge) =================
+	-- Same shape as World 1: each area drops its own species plus at most 6% from the one before it;
+	-- the first area asks for the whole of World 1. Levels and prices are a first guess, to tune by playing.
+	CORAL_LAGOON = {
+		ZoneID = "CORAL_LAGOON",
+		Name = "Coral Lagoon",
+		World = 2,
+		RequiredLevel = 40,
+		UnlockCost = 500000,
+		RequiresZones = { "BEGINNER_SITE", "DESERT_CANYON", "FROZEN_TUNDRA", "VOLCANIC_RIDGE" },
+		AvailableFossils = { "NOTHOSAURUS_JAW", "PLACODUS_TOOTH_PLATE", "PTERODACTYLUS_WING_FINGER", "ICHTHYOSAURUS_PADDLE",
+			"RHAMPHORHYNCHUS_TAIL_VANE", "ARCHELON_SHELL_PLATE", "PLESIOSAURUS_NECK_VERTEBRA" },
+		FossilWeights = { NOTHOSAURUS_JAW = 26, PLACODUS_TOOTH_PLATE = 22, PTERODACTYLUS_WING_FINGER = 19, ICHTHYOSAURUS_PADDLE = 13,
+			RHAMPHORHYNCHUS_TAIL_VANE = 10, ARCHELON_SHELL_PLATE = 7, PLESIOSAURUS_NECK_VERTEBRA = 3 },
+		RarityMultipliers = { Common = 0.35, Uncommon = 1.0, Rare = 2.2, Epic = 2.6, Legendary = 2.0, Mythic = 1.6 },
+		LuckMultiplier = 2.5,
+		ExcavationCooldown = 2.8,
+		XPMultiplier = 4,
+		Description = "A warm shallow lagoon where flyers glide over reef and shore.",
+	},
+	SKYREACH_CLIFFS = {
+		ZoneID = "SKYREACH_CLIFFS",
+		Name = "Skyreach Cliffs",
+		World = 2,
+		RequiredLevel = 50,
+		UnlockCost = 1500000,
+		RequiresZones = { "CORAL_LAGOON" },
+		AvailableFossils = { "DIMORPHODON_BEAK", "TAPEJARA_CREST", "NYCTOSAURUS_CREST", "ANHANGUERA_JAW_TIP", "TROPEOGNATHUS_KEEL",
+			"HESPERORNIS_TOOTHED_BEAK", "HATZEGOPTERYX_SKULL", "ARCHELON_SHELL_PLATE", "ICHTHYOSAURUS_PADDLE" },
+		-- earlier area fades out: Archelon and Ichthyosaurus (4%)
+		FossilWeights = { DIMORPHODON_BEAK = 26, TAPEJARA_CREST = 22, NYCTOSAURUS_CREST = 16, ANHANGUERA_JAW_TIP = 13, TROPEOGNATHUS_KEEL = 9,
+			HESPERORNIS_TOOTHED_BEAK = 6, HATZEGOPTERYX_SKULL = 4, ARCHELON_SHELL_PLATE = 2, ICHTHYOSAURUS_PADDLE = 2 },
+		RarityMultipliers = { Common = 0.3, Uncommon = 0.9, Rare = 2.2, Epic = 2.8, Legendary = 2.2, Mythic = 1.7 },
+		LuckMultiplier = 3.0,
+		ExcavationCooldown = 2.6,
+		XPMultiplier = 5,
+		Description = "Wind-swept sea cliffs where giant flyers nested above the waves.",
+	},
+	ABYSSAL_TRENCH = {
+		ZoneID = "ABYSSAL_TRENCH",
+		Name = "Abyssal Trench",
+		World = 2,
+		RequiredLevel = 60,
+		UnlockCost = 4000000,
+		RequiresZones = { "SKYREACH_CLIFFS" },
+		AvailableFossils = { "OPHTHALMOSAURUS_EYE_RING", "XIPHACTINUS_FANG", "METRIORHYNCHUS_FLIPPER", "DUNKLEOSTEUS_ARMOR_PLATE",
+			"ELASMOSAURUS_NECK_BONE", "SHONISAURUS_RIB", "KRONOSAURUS_JAW", "TROPEOGNATHUS_KEEL", "HESPERORNIS_TOOTHED_BEAK" },
+		-- earlier area fades out: Tropeognathus and Hesperornis (5%)
+		FossilWeights = { OPHTHALMOSAURUS_EYE_RING = 30, XIPHACTINUS_FANG = 20, METRIORHYNCHUS_FLIPPER = 17, DUNKLEOSTEUS_ARMOR_PLATE = 11,
+			ELASMOSAURUS_NECK_BONE = 9, SHONISAURUS_RIB = 6, KRONOSAURUS_JAW = 2, TROPEOGNATHUS_KEEL = 3, HESPERORNIS_TOOTHED_BEAK = 2 },
+		RarityMultipliers = { Common = 0.25, Uncommon = 0.8, Rare = 2.2, Epic = 3.0, Legendary = 2.4, Mythic = 1.8 },
+		LuckMultiplier = 3.5,
+		ExcavationCooldown = 2.4,
+		XPMultiplier = 6.5,
+		Description = "A lightless ocean trench where sea monsters hunt in the dark.",
+	},
+	LEVIATHANS_REACH = {
+		ZoneID = "LEVIATHANS_REACH",
+		Name = "Leviathan's Reach",
+		World = 2,
+		RequiredLevel = 70,
+		UnlockCost = 10000000,
+		RequiresZones = { "ABYSSAL_TRENCH" },
+		AvailableFossils = { "PLATECARPUS_PADDLE", "TYLOSAURUS_SNOUT", "LIOPLEURODON_TOOTH", "BASILOSAURUS_VERTEBRA", "DEINOSUCHUS_SCUTE",
+			"QUETZALCOATLUS_WING_BONE", "MEGALODON_TOOTH", "DUNKLEOSTEUS_ARMOR_PLATE", "ELASMOSAURUS_NECK_BONE" },
+		-- earlier area fades out: Dunkleosteus and Elasmosaurus (6%)
+		FossilWeights = { PLATECARPUS_PADDLE = 32, TYLOSAURUS_SNOUT = 24, LIOPLEURODON_TOOTH = 13, BASILOSAURUS_VERTEBRA = 12, DEINOSUCHUS_SCUTE = 6,
+			QUETZALCOATLUS_WING_BONE = 5, MEGALODON_TOOTH = 2, DUNKLEOSTEUS_ARMOR_PLATE = 3, ELASMOSAURUS_NECK_BONE = 3 },
+		RarityMultipliers = { Common = 0.2, Uncommon = 0.7, Rare = 2.2, Epic = 3.2, Legendary = 2.6, Mythic = 2.0 },
+		LuckMultiplier = 4.0,
+		ExcavationCooldown = 2.2,
+		XPMultiplier = 8,
+		Description = "The deepest waters and the highest storms, ruled by the greatest hunters of sea and sky.",
+	},
 } :: { [string]: ZoneInfo }
 
 --- Returns a single zone definition by ID, or nil.
 function ZoneConfig.getZone(zoneID: string): ZoneInfo?
 	return ZoneConfig.Zones[zoneID]
+end
+
+--- The world (1 or 2) a zone belongs to.
+function ZoneConfig.getWorldOf(zone: ZoneInfo): number
+	return zone.World or 1
+end
+
+--- Whether a player may enter `world` (the portal and the teleport menu). World 1 is always
+--- open. World 2 needs every World 1 zone unlocked and the level of its first area.
+--- Returns ok, reason (a short text for the player when not ok).
+function ZoneConfig.canEnterWorld(world: number, unlockedZones: { string }, level: number): (boolean, string?)
+	if world <= 1 then return true, nil end
+	local firstLevel = math.huge
+	for _, zone in ZoneConfig.Zones do
+		local zoneWorld = zone.World or 1
+		if zoneWorld < world and zone.UnlockCost > 0 and not table.find(unlockedZones, zone.ZoneID) then
+			return false, "Unlock every area of World 1 first"
+		end
+		if zoneWorld == world then
+			firstLevel = math.min(firstLevel, zone.RequiredLevel)
+		end
+	end
+	if level < firstLevel then
+		return false, string.format("Reach level %d first", firstLevel)
+	end
+	return true, nil
 end
 
 --- Returns all zones the player can access at a given level.

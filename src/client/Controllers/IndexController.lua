@@ -55,6 +55,10 @@ local ZONE_COLORS: { [string]: Color3 } = {
 	DESERT_CANYON = Color3.fromRGB(230, 150, 60),
 	FROZEN_TUNDRA = Color3.fromRGB(90, 190, 240),
 	VOLCANIC_RIDGE = Color3.fromRGB(220, 75, 55),
+	CORAL_LAGOON = Color3.fromRGB(40, 190, 200),
+	SKYREACH_CLIFFS = Color3.fromRGB(150, 175, 225),
+	ABYSSAL_TRENCH = Color3.fromRGB(60, 90, 190),
+	LEVIATHANS_REACH = Color3.fromRGB(30, 160, 140),
 }
 
 -- State

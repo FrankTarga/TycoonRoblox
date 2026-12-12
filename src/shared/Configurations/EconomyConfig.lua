@@ -106,6 +106,7 @@ EconomyConfig.IndexMilestoneEvery = 5
 EconomyConfig.IndexMilestoneXP = 2000
 EconomyConfig.IndexZoneCompleteXP = {
 	BEGINNER_SITE = 3000, DESERT_CANYON = 5000, FROZEN_TUNDRA = 8000, VOLCANIC_RIDGE = 12000,
+	CORAL_LAGOON = 16000, SKYREACH_CLIFFS = 20000, ABYSSAL_TRENCH = 26000, LEVIATHANS_REACH = 34000,
 } :: { [string]: number }
 
 ---------- Sell ----------

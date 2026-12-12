@@ -28,12 +28,18 @@ local ZONE_ICONS: { [string]: string } = {
 	DESERT_CANYON = "🏜️",
 	FROZEN_TUNDRA = "❄️",
 	VOLCANIC_RIDGE = "🌋",
+	CORAL_LAGOON = "🐚",
+	SKYREACH_CLIFFS = "🪶",
+	ABYSSAL_TRENCH = "🌊",
+	LEVIATHANS_REACH = "🦈",
 }
 
 local HUDController = nil
 local window: UIKit.Window? = nil
 local list: ScrollingFrame? = nil
 local busy = false
+local currentWorld = 1
+local worldTabs: { { world: number, label: string, button: TextButton } } = {}
 
 local function unlockedZones(): { string }
 	return string.split(tostring(player:GetAttribute("UnlockedZones") or ""), ",")
@@ -43,6 +49,14 @@ local function isUnlocked(zoneId: string): boolean
 	-- the starting zone is always open, also before the attribute arrives
 	return zoneId == "BEGINNER_SITE" or table.find(unlockedZones(), zoneId) ~= nil
 end
+
+--- World 2 is open once every World 1 area is unlocked and the player has the level.
+local function canEnterWorld(world: number): boolean
+	local ok = ZoneConfig.canEnterWorld(world, unlockedZones(), tonumber(player:GetAttribute("Level")) or 1)
+	return ok
+end
+
+local refresh: () -> ()
 
 local function go(target: string)
 	if busy then return end
@@ -118,7 +132,7 @@ local function card(order: number, icon: string, title: string, subtitle: string
 	end
 end
 
-local function refresh()
+refresh = function()
 	local scroll = list
 	if not scroll then return end
 	for _, child in scroll:GetChildren() do
@@ -129,7 +143,9 @@ local function refresh()
 
 	local zones = {}
 	for _, zone in ZoneConfig.Zones do
-		table.insert(zones, zone)
+		if ZoneConfig.getWorldOf(zone) == currentWorld then
+			table.insert(zones, zone)
+		end
 	end
 	table.sort(zones, function(a, b) return a.RequiredLevel < b.RequiredLevel end)
 	for i, zone in zones do
@@ -138,6 +154,11 @@ local function refresh()
 			then "Excavation zone"
 			else string.format("Level %d · %s to unlock", zone.RequiredLevel, ItemUtils.formatMoney(zone.UnlockCost))
 		card(i, ZONE_ICONS[zone.ZoneID] or "🦴", zone.Name, subtitle, open, zone.ZoneID)
+	end
+	for _, tab in worldTabs do
+		local selected = tab.world == currentWorld
+		tab.button.BackgroundColor3 = if selected then VIOLET else UIKit.Colors.Disabled
+		tab.button.Text = if tab.world == 1 or canEnterWorld(tab.world) then tab.label else "🔒 " .. tab.label
 	end
 end
 
@@ -150,10 +171,41 @@ end
 local function build()
 	local w = UIKit.window(playerGui, "TeleportGui", "🌀 TELEPORT", 440, 420)
 	window = w
+	-- World tabs above the list
+	local tabs = Instance.new("Frame")
+	tabs.Name = "WorldTabs"
+	tabs.BackgroundTransparency = 1
+	tabs.Size = UDim2.new(1, 0, 0, 36)
+	tabs.Parent = w.Body
+	local tabLayout = Instance.new("UIListLayout")
+	tabLayout.FillDirection = Enum.FillDirection.Horizontal
+	tabLayout.Padding = UDim.new(0, 6)
+	tabLayout.Parent = tabs
+	for world, label in { "🌍 World 1", "🌊 World 2" } do
+		local tab = UIKit.button(tabs, label, UIKit.Colors.Disabled)
+		tab.Name = "World" .. world
+		tab.Font = Enum.Font.FredokaOne
+		tab.TextSize = 16
+		tab.Size = UDim2.new(0.5, -3, 1, -4)
+		tab.Activated:Connect(function()
+			if world > 1 and not canEnterWorld(world) then
+				local _, why = ZoneConfig.canEnterWorld(world, unlockedZones(), tonumber(player:GetAttribute("Level")) or 1)
+				if HUDController then
+					HUDController.notify(tostring(why or "World locked"), UIKit.Colors.Danger)
+				end
+				return
+			end
+			currentWorld = world
+			refresh()
+		end)
+		table.insert(worldTabs, { world = world, label = label, button = tab })
+	end
+
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
-	scroll.Size = UDim2.fromScale(1, 1)
+	scroll.Position = UDim2.fromOffset(0, 42)
+	scroll.Size = UDim2.new(1, 0, 1, -42)
 	scroll.ScrollBarThickness = 6
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.CanvasSize = UDim2.new()
@@ -180,9 +232,11 @@ function TeleportController.init()
 	HUDController = require(script.Parent:WaitForChild("HUDController"))
 	build()
 	-- a zone bought while the window is open unlocks its card right away
-	player:GetAttributeChangedSignal("UnlockedZones"):Connect(function()
-		if window and window.Gui.Enabled then refresh() end
-	end)
+	for _, name in { "UnlockedZones", "Level" } do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			if window and window.Gui.Enabled then refresh() end
+		end)
+	end
 	print("[TeleportController] Initialized.")
 end
 

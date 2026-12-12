@@ -25,6 +25,7 @@ local ItemUtils       = require(ReplicatedStorage.Modules.ItemUtils)
 local EconomyConfig   = require(ReplicatedStorage.Configurations.EconomyConfig)
 local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig)
 local ZoneConfig      = require(ReplicatedStorage.Configurations.ZoneConfig)
+local CageConfig      = require(ReplicatedStorage.Configurations.CageConfig)
 local DataService     = require(ServerScriptService.Services.DataService)
 local InventoryService = require(ServerScriptService.Services.InventoryService)
 
@@ -137,6 +138,25 @@ return function(ProgressionService: any)
 			expect(reason).toBe("Insufficient funds")
 		end)
 
+		it("should refuse a World 2 area until the required areas are unlocked, without charging", function()
+			local data = DataService.getPlayerData(userId) :: any
+			data.Money = 10 ^ 10
+			data.Level = 100
+			local ok, reason = ProgressionService.unlockZone(userId, "CORAL_LAGOON")
+			expect(ok).toBe(false)
+			expect(reason ~= nil and string.find(reason, "first") ~= nil).toBe(true)
+			expect(data.Money).toBe(10 ^ 10)
+			expect(table.find(data.UnlockedZones, "CORAL_LAGOON")).toBeNil()
+
+			local before = #data.UnlockedZones
+			for _, id in (ZoneConfig.getZone("CORAL_LAGOON") :: any).RequiresZones do
+				if not table.find(data.UnlockedZones, id) then table.insert(data.UnlockedZones, id) end
+			end
+			expect(ProgressionService.unlockZone(userId, "CORAL_LAGOON")).toBe(true)
+			expect(data.Money).toBe(10 ^ 10 - (ZoneConfig.getZone("CORAL_LAGOON") :: any).UnlockCost)
+			expect(#data.UnlockedZones > before).toBe(true)
+		end)
+
 		it("should unlock zone, deduct money, and add to UnlockedZones", function()
 			local data = DataService.getPlayerData(userId)
 			local startMoney = if data then data.Money else 5000
@@ -185,7 +205,7 @@ return function(ProgressionService: any)
 			expect(data.CageLevel).toBe(1)
 
 			data.Money = 10 ^ 9
-			data.CageLevel = 4
+			data.CageLevel = CageConfig.MaxLevel
 			local full, reason = ProgressionService.buyCage(userId)
 			expect(full).toBe(false)
 			expect(reason).toBe("Your cage is at max level")

@@ -513,6 +513,10 @@ local ZONE_COLORS: { [string]: Color3 } = {
 	DESERT_CANYON = Color3.fromRGB(255, 170, 70),
 	FROZEN_TUNDRA = Color3.fromRGB(120, 210, 255),
 	VOLCANIC_RIDGE = Color3.fromRGB(255, 90, 60),
+	CORAL_LAGOON = Color3.fromRGB(60, 210, 220),
+	SKYREACH_CLIFFS = Color3.fromRGB(200, 215, 245),
+	ABYSSAL_TRENCH = Color3.fromRGB(80, 110, 220),
+	LEVIATHANS_REACH = Color3.fromRGB(40, 200, 170),
 }
 
 local unlockButtons: { [Instance]: string } = {} -- console model → ZoneID
@@ -645,6 +649,9 @@ local function buildBarrier(folder: Instance, spot: Instance, zone: ZoneConfig.Z
 	price.Text = "$" .. zone.UnlockCost
 	local detail = newLabel(gui, "Detail", UDim2.fromScale(0.08, 0.73), UDim2.fromScale(0.84, 0.14), Enum.Font.GothamBold, Color3.fromRGB(235, 240, 245))
 	detail.Text = string.format("Level %d", zone.RequiredLevel)
+	if zone.RequiresZones then
+		console:SetAttribute("RequiresZones", table.concat(zone.RequiresZones, ","))
+	end
 
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -707,7 +714,9 @@ local function setupZoneBarriers()
 		end
 		local zone = if typeof(zoneId) == "string" then ZoneConfig.getZone(zoneId) else nil
 		if zone and zone.UnlockCost > 0 and not folder:FindFirstChild(zone.ZoneID .. "Barrier") then
-			buildBarrier(folder, spot, zone, campCenter)
+			-- each world's consoles face its own camp
+			local world = ZoneConfig.Worlds[ZoneConfig.getWorldOf(zone)]
+			buildBarrier(folder, spot, zone, (world and world.Camp) or campCenter)
 		end
 	end
 end

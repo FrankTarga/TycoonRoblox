@@ -44,13 +44,16 @@ export type CageSkin = {
 }
 
 CageConfig.LimitMessage = "Cage limit reached"
-CageConfig.MaxLevel = 4
+CageConfig.MaxLevel = 6
 
 CageConfig.Tiers = {
 	{ Level = 1, Cost = 0,      Capacity = 6,  Skin = "DEFAULT", Name = "Dino Pen" },
 	{ Level = 2, Cost = 20000,  Capacity = 9,  Skin = "DESERT",  Name = "Canyon Pen" },
 	{ Level = 3, Cost = 120000, Capacity = 12, Skin = "TUNDRA",  Name = "Frozen Pen" },
 	{ Level = 4, Cost = 250000, Capacity = 15, Skin = "VOLCANO", Name = "Volcano Pen" },
+	-- World 2
+	{ Level = 5, Cost = 2000000, Capacity = 18, Skin = "LAGOON", Name = "Lagoon Pen" },
+	{ Level = 6, Cost = 8000000, Capacity = 21, Skin = "SKY",    Name = "Skyreach Pen" },
 } :: { CageTier }
 
 CageConfig.Skins = {
@@ -88,6 +91,25 @@ CageConfig.Skins = {
 		Food = { Color = Color3.fromRGB(120, 110, 60), Material = Enum.Material.Grass },
 		Props = { Folder = "Rocks", Height = 4,
 			Recolor = { Color = Color3.fromRGB(50, 44, 46), Material = Enum.Material.Basalt } },
+	},
+	-- World 2 (no props: they would need new MapAssets folders)
+	LAGOON = {
+		ID = "LAGOON", DisplayName = "Coral Lagoon", Sign = "LAGOON PEN",
+		Floor = { Color = Color3.fromRGB(238, 222, 170), Material = Enum.Material.Sand },
+		Dirt = { Color = Color3.fromRGB(120, 200, 190), Material = Enum.Material.Sand },
+		Pond = { Color = Color3.fromRGB(40, 190, 210), Material = Enum.Material.Glass, Transparency = 0.2 },
+		Wood = { Color = Color3.fromRGB(232, 130, 120), Material = Enum.Material.Marble },
+		Metal = { Color = Color3.fromRGB(70, 170, 190), Material = Enum.Material.Metal },
+		Food = { Color = Color3.fromRGB(80, 170, 120), Material = Enum.Material.Grass },
+	},
+	SKY = {
+		ID = "SKY", DisplayName = "Skyreach Cliffs", Sign = "SKYREACH PEN",
+		Floor = { Color = Color3.fromRGB(160, 170, 182), Material = Enum.Material.Slate },
+		Dirt = { Color = Color3.fromRGB(190, 200, 212), Material = Enum.Material.Limestone },
+		Pond = { Color = Color3.fromRGB(120, 190, 235), Material = Enum.Material.Glass, Transparency = 0.15 },
+		Wood = { Color = Color3.fromRGB(226, 230, 238), Material = Enum.Material.Marble },
+		Metal = { Color = Color3.fromRGB(110, 130, 160), Material = Enum.Material.Metal },
+		Food = { Color = Color3.fromRGB(120, 160, 110), Material = Enum.Material.Grass },
 	},
 } :: { [string]: CageSkin }
 

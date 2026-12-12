@@ -29,7 +29,8 @@ local it       = TestFramework.it
 local expect   = TestFramework.expect
 
 -- Area order and each area's own species (where they first appear)
-local ORDER = { "BEGINNER_SITE", "DESERT_CANYON", "FROZEN_TUNDRA", "VOLCANIC_RIDGE" }
+local ORDER = { "BEGINNER_SITE", "DESERT_CANYON", "FROZEN_TUNDRA", "VOLCANIC_RIDGE",
+	"CORAL_LAGOON", "SKYREACH_CLIFFS", "ABYSSAL_TRENCH", "LEVIATHANS_REACH" }
 local ROSTER: { [string]: { { Fossil: string, Dino: string, Rarity: string } } } = {
 	BEGINNER_SITE = {
 		{ Fossil = "IGUANODON_THUMB", Dino = "IGUANODON", Rarity = "Common" },
@@ -66,6 +67,43 @@ local ROSTER: { [string]: { { Fossil: string, Dino: string, Rarity: string } } }
 		{ Fossil = "MOSASAURUS_JAW", Dino = "MOSASAURUS", Rarity = "Legendary" },
 		{ Fossil = "GIGANOTOSAURUS_FEMUR", Dino = "GIGANOTOSAURUS", Rarity = "Legendary" },
 		{ Fossil = "TREX_TOOTH", Dino = "TREX", Rarity = "Mythic" },
+	},
+	-- World 2
+	CORAL_LAGOON = {
+		{ Fossil = "NOTHOSAURUS_JAW", Dino = "NOTHOSAURUS", Rarity = "Common" },
+		{ Fossil = "PLACODUS_TOOTH_PLATE", Dino = "PLACODUS", Rarity = "Common" },
+		{ Fossil = "PTERODACTYLUS_WING_FINGER", Dino = "PTERODACTYLUS", Rarity = "Common" },
+		{ Fossil = "ICHTHYOSAURUS_PADDLE", Dino = "ICHTHYOSAURUS", Rarity = "Uncommon" },
+		{ Fossil = "RHAMPHORHYNCHUS_TAIL_VANE", Dino = "RHAMPHORHYNCHUS", Rarity = "Uncommon" },
+		{ Fossil = "ARCHELON_SHELL_PLATE", Dino = "ARCHELON", Rarity = "Rare" },
+		{ Fossil = "PLESIOSAURUS_NECK_VERTEBRA", Dino = "PLESIOSAURUS", Rarity = "Epic" },
+	},
+	SKYREACH_CLIFFS = {
+		{ Fossil = "DIMORPHODON_BEAK", Dino = "DIMORPHODON", Rarity = "Common" },
+		{ Fossil = "TAPEJARA_CREST", Dino = "TAPEJARA", Rarity = "Common" },
+		{ Fossil = "NYCTOSAURUS_CREST", Dino = "NYCTOSAURUS", Rarity = "Uncommon" },
+		{ Fossil = "ANHANGUERA_JAW_TIP", Dino = "ANHANGUERA", Rarity = "Uncommon" },
+		{ Fossil = "TROPEOGNATHUS_KEEL", Dino = "TROPEOGNATHUS", Rarity = "Rare" },
+		{ Fossil = "HESPERORNIS_TOOTHED_BEAK", Dino = "HESPERORNIS", Rarity = "Rare" },
+		{ Fossil = "HATZEGOPTERYX_SKULL", Dino = "HATZEGOPTERYX", Rarity = "Epic" },
+	},
+	ABYSSAL_TRENCH = {
+		{ Fossil = "OPHTHALMOSAURUS_EYE_RING", Dino = "OPHTHALMOSAURUS", Rarity = "Common" },
+		{ Fossil = "XIPHACTINUS_FANG", Dino = "XIPHACTINUS", Rarity = "Uncommon" },
+		{ Fossil = "METRIORHYNCHUS_FLIPPER", Dino = "METRIORHYNCHUS", Rarity = "Uncommon" },
+		{ Fossil = "DUNKLEOSTEUS_ARMOR_PLATE", Dino = "DUNKLEOSTEUS", Rarity = "Rare" },
+		{ Fossil = "ELASMOSAURUS_NECK_BONE", Dino = "ELASMOSAURUS", Rarity = "Rare" },
+		{ Fossil = "SHONISAURUS_RIB", Dino = "SHONISAURUS", Rarity = "Epic" },
+		{ Fossil = "KRONOSAURUS_JAW", Dino = "KRONOSAURUS", Rarity = "Legendary" },
+	},
+	LEVIATHANS_REACH = {
+		{ Fossil = "PLATECARPUS_PADDLE", Dino = "PLATECARPUS", Rarity = "Uncommon" },
+		{ Fossil = "TYLOSAURUS_SNOUT", Dino = "TYLOSAURUS", Rarity = "Rare" },
+		{ Fossil = "LIOPLEURODON_TOOTH", Dino = "LIOPLEURODON", Rarity = "Epic" },
+		{ Fossil = "BASILOSAURUS_VERTEBRA", Dino = "BASILOSAURUS", Rarity = "Epic" },
+		{ Fossil = "DEINOSUCHUS_SCUTE", Dino = "DEINOSUCHUS", Rarity = "Legendary" },
+		{ Fossil = "QUETZALCOATLUS_WING_BONE", Dino = "QUETZALCOATLUS", Rarity = "Legendary" },
+		{ Fossil = "MEGALODON_TOOTH", Dino = "MEGALODON", Rarity = "Mythic" },
 	},
 }
 

@@ -158,6 +158,13 @@ function ProgressionService.unlockZone(userId: number, zoneId: string): (boolean
 		return false, "Level requirement not met"
 	end
 
+	for _, needed in zoneInfo.RequiresZones or {} do
+		if not table.find(data.UnlockedZones, needed) then
+			local neededInfo = ZoneConfig.getZone(needed)
+			return false, "Unlock " .. (if neededInfo then neededInfo.Name else needed) .. " first"
+		end
+	end
+
 	if data.Money < zoneInfo.UnlockCost then
 		return false, "Insufficient funds"
 	end
