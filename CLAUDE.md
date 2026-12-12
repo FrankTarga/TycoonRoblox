@@ -108,13 +108,18 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
   `MapBuild/World2.lua` (`buildTerrain` / `buildMap`; `MapBuild/Terrain.build()` wipes the island, so rerun it after).
   The 28 dino models (brick generator, `Assets.Dinosaurs`), 28 fossil builders and the 4 NPC models
   (`Assets.Npcs`: built from plain Parts in Studio, not AI meshes, attribute `BuiltInCode`) exist; none of it has been seen in game.
-  The ground, causeways, beaches and the cliffs/reefs/spires behind each area are toy bricks too (4-stud cells with a stud on top):
-  `Desktop/claude roblox/blender/brick_island.py` (+ `run_island.py`, job like the dinos' but `blender -b --python run_island.py -- job.json`)
-  makes 62 MeshPart chunks → `exports/island/island.glb` (asset 73659682823167), `island_manifest.json` and
-  `MapBuild/World2IslandData.lua` (chunk centres + collision boxes). In the place they sit in `Assets.World2Island`
-  (imported parts are turned 180° about Y by Roblox: set `CFrame.new(centre) * Angles(0, π, 0)`); `MapBuild/World2Island.lua`
-  clones them into `Workspace.Map.World2.Island` and adds invisible collision blocks for the raised parts. The Terrain floor
-  at Y = 0 still carries walking, sea and dig spots (raycasts on MeshParts hit their collision hull, not the bricks).
+  The whole island is "studded blocky low-poly" (toy bricks with studs, like the dinos), redone from the concept art: separate
+  islands (hub + Coral Lagoon in the middle, Skyreach west, Abyssal Trench east, Leviathan's Reach north over a bone bridge),
+  wooden bridges with rails, a hub pier, terraced cliffs, ~190 scenery pieces. Made by `Desktop/claude roblox/blender/brick_island.py`
+  (+ `run_island.py`; job.json like the dinos' but `blender -b --python run_island.py -- job.json`; island shapes, bridges,
+  cliffs and scenery placement are all in that script) → `exports/island/island.glb` (63 terrain chunks, asset 129387279474553),
+  `pieces.glb` (28 pieces, asset 77620525685076) and `island_manifest.json`. The Lua data module `MapBuild/World2IslandData.lua`
+  (chunk/piece centres, collision boxes, Terrain land rectangles, placements, gates) is generated from the manifest (PowerShell,
+  InvariantCulture!). In the place: `Assets.World2Island` / `Assets.World2Pieces` (imported parts are turned 180° about Y by Roblox:
+  set `CFrame.new(centre) * Angles(0, π, 0)`; crystals are Neon). `MapBuild/World2Island.lua` clones them into
+  `Workspace.Map.World2` (Island, IslandCollision, Scenery, lights); `World2.buildTerrain()` fills the Terrain floor at Y = 0 from
+  `Data.Land` (walking, sea and dig spots/mounds live on it; raycasts on MeshParts hit their collision hull, not the bricks).
+  Keep each zone's 27-stud circle (`DIG_R`) free of scenery: the dirt mounds need it. Rebuild order: buildTerrain, then buildMap.
   (missing dino models fall back to a block, missing fossil builders to `genericBone`, NPCs without a model are skipped).
 - Colossal and Prismatic are 1% each, hard cap `VariantConfig.MaxTopTierChance`; luck upgrades raise fossil rarity
   only. More top tiers come from the Merge Station (3 identical → 1 tier up).
