@@ -33,7 +33,7 @@ export type WorldInfo = {
 -- laid out like World 1 (see MapBuild.Kit.Zones).
 ZoneConfig.Worlds = {
 	[1] = { Name = "World 1", Hub = Vector3.new(0, 0, 0) },
-	[2] = { Name = "World 2 · Seas & Skies", Hub = Vector3.new(700, 0, 0), Camp = Vector3.new(700, 0, 62) },
+	[2] = { Name = "World 2 · Seas & Skies", Hub = Vector3.new(700, 0, 10), Camp = Vector3.new(700, 0, 10) },
 } :: { [number]: WorldInfo }
 
 ZoneConfig.Zones = {

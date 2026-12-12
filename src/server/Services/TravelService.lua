@@ -10,6 +10,7 @@
 	the side facing the hub.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -20,6 +21,7 @@ local TravelService = {}
 
 local PlotService = nil
 local DataService = nil
+local QuestService = nil
 
 local MENU_COOLDOWN = 2
 local ZONE_ARRIVAL_INSET = 8 -- studs from the zone's centre, towards the hub
@@ -171,12 +173,93 @@ function TravelService.teleportTo(player: Player, target: any): (boolean, string
 end
 
 -------------------------------------------------------------------------
+-- WORLD PORTALS — models tagged "WorldPortal" (MapBuild.World2): attribute World = the
+-- world the portal stands in, ToWorld = where it leads; child "Pad" gets the prompt,
+-- child "Arrival" is where players land. World 2 needs ZoneConfig.canEnterWorld.
+-------------------------------------------------------------------------
+
+local PORTAL_REACH = 25
+
+--- Where players land when they arrive in `world` through its portal.
+function TravelService.getWorldArrival(world: number): CFrame?
+	for _, portal in CollectionService:GetTagged("WorldPortal") do
+		if portal:GetAttribute("World") == world then
+			local arrival = portal:FindFirstChild("Arrival")
+			if arrival and arrival:IsA("BasePart") then
+				return arrival.CFrame
+			end
+		end
+	end
+	return nil
+end
+
+function TravelService.enterWorld(player: Player, world: any): (boolean, string)
+	if typeof(world) ~= "number" then
+		return false, "Unknown destination"
+	end
+	local now = os.clock()
+	if now - (lastMenuTeleport[player.UserId] or 0) < MENU_COOLDOWN then
+		return false, "Please wait a moment"
+	end
+	local character = player.Character
+	local data = DataService.getPlayerData(player.UserId)
+	if not character or not data then
+		return false, "No character"
+	end
+	local ok, why = ZoneConfig.canEnterWorld(world, data.UnlockedZones, data.Level)
+	if not ok then
+		return false, why or "Not yet"
+	end
+	local arrival = TravelService.getWorldArrival(world)
+	if not arrival then
+		return false, "The portal is not ready"
+	end
+	lastMenuTeleport[player.UserId] = now
+	character:PivotTo(arrival + Vector3.new(0, 3, 0))
+	local info = ZoneConfig.Worlds[world]
+	return true, "Welcome to " .. (if info then info.Name else "the new world")
+end
+
+local function setupPortal(portal: Instance)
+	local pad = portal:FindFirstChild("Pad")
+	if not (pad and pad:IsA("BasePart")) or pad:FindFirstChildOfClass("ProximityPrompt") then
+		return
+	end
+	local toWorld = portal:GetAttribute("ToWorld")
+	local info = if typeof(toWorld) == "number" then ZoneConfig.Worlds[toWorld] else nil
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Enter portal"
+	prompt.ObjectText = if info then info.Name else "Portal"
+	prompt.HoldDuration = 0.8
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.Parent = pad
+	prompt.Triggered:Connect(function(player: Player)
+		local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+		if not root or (root.Position - pad.Position).Magnitude > PORTAL_REACH then
+			return
+		end
+		local ok, message = TravelService.enterWorld(player, toWorld)
+		if QuestService then
+			QuestService.notice(player, if ok then "Info" else "Error", if ok then message else "Portal closed", if ok then "" else message)
+		end
+	end)
+end
+
+-------------------------------------------------------------------------
 -- INITIALIZATION
 -------------------------------------------------------------------------
 
 function TravelService.init()
 	PlotService = require(ServerScriptService.Services.PlotService)
 	DataService = require(ServerScriptService.Services.DataService)
+	QuestService = require(ServerScriptService.Services.QuestService)
+
+	CollectionService:GetInstanceAddedSignal("WorldPortal"):Connect(setupPortal)
+	for _, portal in CollectionService:GetTagged("WorldPortal") do
+		setupPortal(portal)
+	end
 
 	local functions = ReplicatedStorage:WaitForChild("RemoteFunctions", 10)
 	local remote = functions and functions:WaitForChild("TeleportTo", 5) :: RemoteFunction?

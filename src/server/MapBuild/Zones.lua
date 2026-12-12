@@ -367,6 +367,33 @@ local MOUND_STYLES = {
 		Dust = Color3.fromRGB(96, 90, 92),
 		Embers = Color3.fromRGB(255, 132, 52), -- a few warm pebbles
 	},
+	-- World 2 (MapBuild.World2)
+	CORAL_LAGOON = {
+		Colors = { Color3.fromHex("D9C58F"), Color3.fromHex("C9B27A") },
+		Materials = { Mat.Sand, Mat.Sandstone },
+		Pebble = Color3.fromRGB(235, 150, 150), PebbleMaterial = Mat.Pebble,
+		Dust = Color3.fromRGB(236, 224, 184),
+	},
+	SKYREACH_CLIFFS = {
+		Colors = { Color3.fromHex("A9B3C1"), Color3.fromHex("8D98A8") },
+		Materials = { Mat.Limestone, Mat.Slate },
+		Pebble = Color3.fromRGB(226, 228, 232), PebbleMaterial = Mat.Pebble,
+		Dust = Color3.fromRGB(226, 232, 242),
+	},
+	ABYSSAL_TRENCH = {
+		Colors = { Color3.fromHex("2B3A55"), Color3.fromHex("3A4C70") },
+		Materials = { Mat.Slate, Mat.Basalt },
+		Pebble = Color3.fromRGB(60, 78, 110), PebbleMaterial = Mat.Slate,
+		Dust = Color3.fromRGB(110, 140, 200),
+		Embers = Color3.fromRGB(70, 170, 255), -- a few glowing pebbles
+	},
+	LEVIATHANS_REACH = {
+		Colors = { Color3.fromHex("5E5A52"), Color3.fromHex("75705F") },
+		Materials = { Mat.Rock, Mat.Slate },
+		Pebble = Color3.fromRGB(110, 106, 96), PebbleMaterial = Mat.Rock,
+		Dust = Color3.fromRGB(150, 150, 140),
+		Embers = Color3.fromRGB(60, 220, 180),
+	},
 }
 
 -- Ring around each spot's centre where mounds may go, and how many slots to place.
@@ -380,6 +407,11 @@ local MOUND_LAYOUT = {
 	DesertCanyonSpot = { Title = "Desert Canyon Site", MinR = 2, MaxR = 25, Count = 12, Seed = 202 },
 	VolcanicRidgeSpot = { Title = "Volcanic Ridge Site", MinR = 2, MaxR = 25, Count = 12, Seed = 404 },
 	FrozenTundraSpot = { Title = "Frozen Tundra Site", MinR = 2, MaxR = 26, Count = 12, Seed = 303 },
+	-- World 2
+	CoralLagoonSpot = { Title = "Coral Lagoon Site", MinR = 2, MaxR = 25, Count = 12, Seed = 505 },
+	SkyreachCliffsSpot = { Title = "Skyreach Cliffs Site", MinR = 2, MaxR = 25, Count = 12, Seed = 606 },
+	AbyssalTrenchSpot = { Title = "Abyssal Trench Site", MinR = 2, MaxR = 25, Count = 12, Seed = 707 },
+	LeviathansReachSpot = { Title = "Leviathan's Reach Site", MinR = 2, MaxR = 25, Count = 12, Seed = 808 },
 }
 local MOUND_SPACING = 7.5 -- between two mounds
 local MOUND_CLEARANCE = Vector3.new(7, 6, 7) -- box that must be free of props
@@ -489,6 +521,10 @@ local SIGN_TEXT = {
 	DESERT_CANYON = { "DESERT CANYON", "LV 8" },
 	FROZEN_TUNDRA = { "FROZEN TUNDRA", "LV 18" },
 	VOLCANIC_RIDGE = { "VOLCANIC RIDGE", "LV 25" },
+	CORAL_LAGOON = { "CORAL LAGOON", "LV 40" },
+	SKYREACH_CLIFFS = { "SKYREACH CLIFFS", "LV 50" },
+	ABYSSAL_TRENCH = { "ABYSSAL TRENCH", "LV 60" },
+	LEVIATHANS_REACH = { "LEVIATHAN'S REACH", "LV 70" },
 }
 
 function Zones.paintSigns()
@@ -552,11 +588,15 @@ function Zones.clearPits()
 	print("[MapBuild] Old dig pits removed.")
 end
 
---- (Re)builds the DirtMound_* models of every spot in Workspace.DigZones.
-function Zones.buildMounds()
+--- (Re)builds the DirtMound_* models of every spot in Workspace.DigZones, or only of the
+--- spots named in `only` (a list of spot names).
+function Zones.buildMounds(only: { string }?)
 	local digZones = workspace:FindFirstChild("DigZones")
 	assert(digZones, "Workspace.DigZones is missing")
 	for name, layout in MOUND_LAYOUT do
+		if only and not table.find(only, name) then
+			continue
+		end
 		local spot = digZones:FindFirstChild(name)
 		local style = spot and MOUND_STYLES[spot:GetAttribute("ZoneID")]
 		if not (spot and style) then

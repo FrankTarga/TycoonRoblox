@@ -78,25 +78,25 @@ NpcConfig.Npcs = {
 	-- first guesses next to each area's unlock console on the island; a Workspace.NpcSpots marker overrides them.
 	{
 		NpcID = "CAPT_CORAL", Name = "Captain Coral", Title = "Sea Explorer", ZoneID = "CORAL_LAGOON",
-		Position = Vector3.new(660, 0, 90), Facing = Vector3.new(0, 0, -1),
+		Position = Vector3.new(705, 0, 33), Facing = Vector3.new(0, 0, -1),
 		Color = Color3.fromRGB(40, 190, 210),
 		Lines = { "Smell that salt air?", "Wings above, giants below!" },
 	},
 	{
 		NpcID = "DR_GALE", Name = "Dr. Gale", Title = "Pterosaur Expert", ZoneID = "SKYREACH_CLIFFS",
-		Position = Vector3.new(760, 0, 90), Facing = Vector3.new(0, 0, -1),
+		Position = Vector3.new(640, 0, 79.5), Facing = Vector3.new(0.75, 0, -0.66),
 		Color = Color3.fromRGB(190, 205, 235),
 		Lines = { "Mind the wind up here!", "Look up. Way up." },
 	},
 	{
 		NpcID = "ABYSSA", Name = "Abyssa", Title = "Deep-Sea Diver", ZoneID = "ABYSSAL_TRENCH",
-		Position = Vector3.new(660, 0, 150), Facing = Vector3.new(0, 0, -1),
+		Position = Vector3.new(760, 0, 79.5), Facing = Vector3.new(-0.75, 0, -0.66),
 		Color = Color3.fromRGB(60, 90, 190),
 		Lines = { "It gets dark down there.", "Big teeth, bigger bones." },
 	},
 	{
 		NpcID = "ADMIRAL_TIDE", Name = "Admiral Tide", Title = "Leviathan Hunter", ZoneID = "LEVIATHANS_REACH",
-		Position = Vector3.new(760, 0, 150), Facing = Vector3.new(0, 0, -1),
+		Position = Vector3.new(705, 0, 136), Facing = Vector3.new(0, 0, -1),
 		Color = Color3.fromRGB(30, 140, 150),
 		Lines = { "The Megalodon waits.", "Only the bold dig here." },
 	},

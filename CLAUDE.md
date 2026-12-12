@@ -103,7 +103,10 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
   Volcanic Ridge. Inside an area rarer species drop less and earn more. Saved items take their species' current
   rarity on load (`ItemUtils.migrateVariants`); eggs keep their HatchSeconds.
 - World 2 (seas and skies, see `WORLD2_PLAN.md`): zones have `World` and `RequiresZones` (`ZoneConfig.Worlds`,
-  `canEnterWorld`); 4 areas / 28 species are in the configs, with no 3D models, fossil builders, map or portal yet
+  `canEnterWorld`); 4 areas / 28 species are in the configs, and the island (700 studs east: hub, 4 areas, dig spots,
+  mounds) plus the two portals (models tagged `WorldPortal`, prompts made by `TravelService`) are built by
+  `MapBuild/World2.lua` (`buildTerrain` / `buildMap`; `MapBuild/Terrain.build()` wipes the island, so rerun it after).
+  Still missing: 3D dino models, fossil builders, NPC models
   (missing dino models fall back to a block, missing fossil builders to `genericBone`, NPCs without a model are skipped).
 - Colossal and Prismatic are 1% each, hard cap `VariantConfig.MaxTopTierChance`; luck upgrades raise fossil rarity
   only. More top tiers come from the Merge Station (3 identical → 1 tier up).
