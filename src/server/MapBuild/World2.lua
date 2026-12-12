@@ -23,6 +23,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Kit = require(script.Parent.Kit)
 local ZonesBuild = require(script.Parent.Zones)
+local Island = require(script.Parent.World2Island)
 local C = Kit.Colors
 local Mat = Enum.Material
 local T = workspace.Terrain
@@ -135,18 +136,7 @@ function World2.buildTerrain()
 	end
 	strip(Vector2.new(700, 92), Vector2.new(700, 135), 9, -24, 0, Mat.Cobblestone)
 	task.wait()
-	-- rock spires on the far side of each area
-	for index, z in ZONES do
-		local away = -towardHub(z.Pos)
-		local count = if index == 2 then 9 else 6
-		for i = 1, count do
-			local ang = (i / count - 0.5) * math.rad(if index == 2 then 150 else 110)
-			local dir = CFrame.Angles(0, ang, 0):VectorToWorldSpace(away)
-			local p = z.Pos + dir * (35 + (i % 3) * 2)
-			local h = if index == 2 then 14 + ((i * 7) % 5) * 5 else 6 + ((i * 5) % 4) * 3
-			disc(p.X, p.Z, 3 + (i % 3), 0, h, if index == 2 then Mat.Limestone elseif index == 3 then Mat.Basalt else Mat.Rock)
-		end
-	end
+	-- (the cliffs, reefs and spires behind each area are toy bricks now: World2Island)
 	World2.smoothTop()
 	print("[MapBuild] World 2 terrain built.")
 end
@@ -478,6 +468,7 @@ end
 function World2.buildMap()
 	local map = Kit.folder(workspace, "Map")
 	local root = Kit.fresh(map, "World2")
+	Island.build(root)
 	hub(Kit.fresh(root, "Hub"))
 	task.wait()
 	coral(Kit.fresh(root, "CoralLagoon"), ZONES[1])

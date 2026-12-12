@@ -108,6 +108,13 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
   `MapBuild/World2.lua` (`buildTerrain` / `buildMap`; `MapBuild/Terrain.build()` wipes the island, so rerun it after).
   The 28 dino models (brick generator, `Assets.Dinosaurs`), 28 fossil builders and the 4 NPC models
   (`Assets.Npcs`: built from plain Parts in Studio, not AI meshes, attribute `BuiltInCode`) exist; none of it has been seen in game.
+  The ground, causeways, beaches and the cliffs/reefs/spires behind each area are toy bricks too (4-stud cells with a stud on top):
+  `Desktop/claude roblox/blender/brick_island.py` (+ `run_island.py`, job like the dinos' but `blender -b --python run_island.py -- job.json`)
+  makes 62 MeshPart chunks → `exports/island/island.glb` (asset 73659682823167), `island_manifest.json` and
+  `MapBuild/World2IslandData.lua` (chunk centres + collision boxes). In the place they sit in `Assets.World2Island`
+  (imported parts are turned 180° about Y by Roblox: set `CFrame.new(centre) * Angles(0, π, 0)`); `MapBuild/World2Island.lua`
+  clones them into `Workspace.Map.World2.Island` and adds invisible collision blocks for the raised parts. The Terrain floor
+  at Y = 0 still carries walking, sea and dig spots (raycasts on MeshParts hit their collision hull, not the bricks).
   (missing dino models fall back to a block, missing fossil builders to `genericBone`, NPCs without a model are skipped).
 - Colossal and Prismatic are 1% each, hard cap `VariantConfig.MaxTopTierChance`; luck upgrades raise fossil rarity
   only. More top tiers come from the Merge Station (3 identical → 1 tier up).
