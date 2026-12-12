@@ -112,8 +112,11 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
   islands (hub + Coral Lagoon in the middle, Skyreach west, Abyssal Trench east, Leviathan's Reach north over a bone bridge),
   wooden bridges with rails, a hub pier, terraced cliffs, ~190 scenery pieces. Made by `Desktop/claude roblox/blender/brick_island.py`
   (+ `run_island.py`; job.json like the dinos' but `blender -b --python run_island.py -- job.json`; island shapes, bridges,
-  cliffs and scenery placement are all in that script) → `exports/island/island.glb` (63 terrain chunks, asset 92177647863240),
-  `pieces.glb` (28 pieces, asset 73914407000501) and `island_manifest.json`. **Face winding matters in Roblox** (it draws front faces
+  cliffs and scenery placement are all in that script) → `exports/island/island.glb` (64 terrain chunks, asset 97875220237499),
+  `pieces.glb` (28 pieces, asset 135497732765443) and `island_manifest.json`. Brick sizes set the sense of scale (the player is
+  5 studs tall): terrain cells are 2 studs (`CELL`), flat floors have no studs (studs only on cliff tops), pieces use 1.5-stud
+  bricks drawn ×1.3 (`Piece(U, S)`). Regenerating the data module: `scratchpad/gen_island_data.ps1` logic = read the manifest and
+  write `World2IslandData.lua` with InvariantCulture; in Studio `require` caches the old module, so require a **clone** of it. **Face winding matters in Roblox** (it draws front faces
   only; Blender previews show both sides and hide mistakes): never `reverse_faces`; top quads/caps must face +Y (the first
   upload had the walls and floors invisible, only the studs showing). The Lua data module `MapBuild/World2IslandData.lua`
   (chunk/piece centres, collision boxes, Terrain land rectangles, placements, gates) is generated from the manifest (PowerShell,
