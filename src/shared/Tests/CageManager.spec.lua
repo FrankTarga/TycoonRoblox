@@ -112,14 +112,14 @@ return function(CarryingService: any, CageService: any)
 		it("should swap weaker caged dinosaurs for better inventory ones without loss or duplicates", function()
 			local capacity = CageService.getCapacity(userId)
 
-			-- Fill the cage with T-Rexes (the weakest), keep 2 Spinosaurus in the inventory
+			-- Fill the cage with Spinosaurus (the weaker), keep 2 T-Rexes (the best) in the inventory
 			local caged = {}
 			for i = 1, capacity do
-				local d = makeDino("TREX")
+				local d = makeDino("SPINOSAURUS")
 				expect(place(d, "CAGE_" .. i)).toBe(true)
 				table.insert(caged, d)
 			end
-			local spino1, spino2 = makeDino("SPINOSAURUS"), makeDino("SPINOSAURUS")
+			local spino1, spino2 = makeDino("TREX"), makeDino("TREX")
 			InventoryService.addItem(userId, spino1)
 			InventoryService.addItem(userId, spino2)
 			local totalBefore = 0
@@ -130,12 +130,12 @@ return function(CarryingService: any, CageService: any)
 			expect(result.Added).toBe(2)
 			expect(result.Removed).toBe(2)
 
-			-- Both Spinosaurus are caged now, the cage is still full
+			-- Both T-Rexes are caged now, the cage is still full
 			expect(InventoryService.hasItem(userId, spino1.ItemUID)).toBe(false)
 			expect(InventoryService.hasItem(userId, spino2.ItemUID)).toBe(false)
 			expect(CageService.countDinosaurs(userId)).toBe(capacity)
 
-			-- Two T-Rexes went back to the inventory; nothing lost, nothing duplicated
+			-- Two Spinosaurus went back to the inventory; nothing lost, nothing duplicated
 			local seen = ownedUIDs(userId)
 			local totalAfter = 0
 			for _, n in seen do

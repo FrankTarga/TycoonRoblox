@@ -26,6 +26,7 @@ local Types         = require(ReplicatedStorage.Modules.Types)
 local ItemUtils     = require(ReplicatedStorage.Modules.ItemUtils)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
+local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local DataService   = require(ServerScriptService.Services.DataService)
 local InventoryService = require(ServerScriptService.Services.InventoryService)
 
@@ -35,6 +36,17 @@ local expect      = TestFramework.expect
 local beforeEach  = TestFramework.beforeEach
 
 -- Helper to create a Dinosaur item
+--- Records the dinosaur's size and skin in the Variant Album, so placing it pays no album reward.
+local function markVariantSeen(userId: number, dino: any)
+	local data = DataService.getPlayerData(userId) :: any
+	if not data then return end
+	data.IndexAlbum = data.IndexAlbum or {}
+	local entry = data.IndexAlbum[dino.DinosaurID] or { Sizes = {}, Skins = {}, Claimed = {} }
+	entry.Sizes[dino.SizeTier or VariantConfig.DefaultSize] = true
+	entry.Skins[dino.SkinTier or VariantConfig.DefaultSkin] = true
+	data.IndexAlbum[dino.DinosaurID] = entry
+end
+
 local function makeDinosaur(dinoID: string): Types.ItemData?
 	local fossil = ItemUtils.createFossilItem("TREX_TOOTH")
 	if not fossil then return nil end
@@ -110,6 +122,7 @@ return function(CarryingService: any, CageService: any)
 				if dataBefore then
 					dataBefore.DiscoveredDinosaurs = dataBefore.DiscoveredDinosaurs or {}
 					dataBefore.DiscoveredDinosaurs.TREX = true
+					markVariantSeen(userId, dino)
 				end
 
 				local success, _ = CageService.placeDinosaur(userId, cageId)
@@ -224,6 +237,7 @@ return function(CarryingService: any, CageService: any)
 			if dino then
 				InventoryService.addItem(userId, dino)
 				CarryingService.setCarriedItem(userId, dino.ItemUID)
+				markVariantSeen(userId, dino) -- no album reward in the money count
 				CageService.placeDinosaur(userId, cageId)
 
 				local dinoInfo = DinosaurConfig.getDinosaur("TREX")

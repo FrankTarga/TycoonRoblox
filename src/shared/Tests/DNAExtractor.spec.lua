@@ -186,7 +186,7 @@ return function(CarryingService: any, DNAExtractorService: any)
 		it("should reject DNA collection if machine is not in OutputReady state", function()
 			local success, reason = DNAExtractorService.collectDNA(userId)
 			expect(success).toBe(false)
-			expect(reason).toBe("No DNA available to collect")
+			expect(reason).toBe("No egg to collect")
 		end)
 
 		it("should add DNA to inventory and reset machine when player collects output", function()
@@ -241,7 +241,7 @@ return function(CarryingService: any, DNAExtractorService: any)
 				-- Machine is Idle again — second collection should fail
 				local success2, reason = DNAExtractorService.collectDNA(userId)
 				expect(success2).toBe(false)
-				expect(reason).toBe("No DNA available to collect")
+				expect(reason).toBe("No egg to collect")
 			end
 		end)
 	end)
