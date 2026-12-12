@@ -112,8 +112,10 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
   islands (hub + Coral Lagoon in the middle, Skyreach west, Abyssal Trench east, Leviathan's Reach north over a bone bridge),
   wooden bridges with rails, a hub pier, terraced cliffs, ~190 scenery pieces. Made by `Desktop/claude roblox/blender/brick_island.py`
   (+ `run_island.py`; job.json like the dinos' but `blender -b --python run_island.py -- job.json`; island shapes, bridges,
-  cliffs and scenery placement are all in that script) → `exports/island/island.glb` (63 terrain chunks, asset 129387279474553),
-  `pieces.glb` (28 pieces, asset 77620525685076) and `island_manifest.json`. The Lua data module `MapBuild/World2IslandData.lua`
+  cliffs and scenery placement are all in that script) → `exports/island/island.glb` (63 terrain chunks, asset 92177647863240),
+  `pieces.glb` (28 pieces, asset 73914407000501) and `island_manifest.json`. **Face winding matters in Roblox** (it draws front faces
+  only; Blender previews show both sides and hide mistakes): never `reverse_faces`; top quads/caps must face +Y (the first
+  upload had the walls and floors invisible, only the studs showing). The Lua data module `MapBuild/World2IslandData.lua`
   (chunk/piece centres, collision boxes, Terrain land rectangles, placements, gates) is generated from the manifest (PowerShell,
   InvariantCulture!). In the place: `Assets.World2Island` / `Assets.World2Pieces` (imported parts are turned 180° about Y by Roblox:
   set `CFrame.new(centre) * Angles(0, π, 0)`; crystals are Neon). `MapBuild/World2Island.lua` clones them into
