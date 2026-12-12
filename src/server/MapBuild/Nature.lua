@@ -96,9 +96,12 @@ function Nature.build()
 	for i = 1, 70 do
 		local x, z = rng:NextNumber(-200, 200), rng:NextNumber(-120, 205)
 		if Kit.isFree(x, z, 0) and grassAt(x, z) then
-			local col = palette[rng:NextInteger(1, #palette)]
-			for k = 1, 5 do
-				Kit.ball(flowers, "Flower", rng:NextNumber(0.45, 0.7), Vector3.new(x + rng:NextNumber(-1.5, 1.5), 0.35, z + rng:NextNumber(-1.5, 1.5)), col, Enum.Material.SmoothPlastic, { CanCollide = false, CastShadow = false })
+			local ci = rng:NextInteger(1, #palette)
+			local col = palette[ci]
+			if not Kit.brick(flowers, ({ "FLOWER_Y", "FLOWER_P", "FLOWER_W", "FLOWER_V" })[ci], Vector3.new(x, 0, z), rng:NextNumber(0, 6.28), 1.2, nil) then
+				for k = 1, 5 do
+					Kit.ball(flowers, "Flower", rng:NextNumber(0.45, 0.7), Vector3.new(x + rng:NextNumber(-1.5, 1.5), 0.35, z + rng:NextNumber(-1.5, 1.5)), col, Enum.Material.SmoothPlastic, { CanCollide = false, CastShadow = false })
+				end
 			end
 		end
 	end

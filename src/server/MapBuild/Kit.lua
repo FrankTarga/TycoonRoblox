@@ -225,7 +225,48 @@ function Kit.asset(category: string, parent, pos: Vector3, height: number, rng: 
 	return m
 end
 
+--- Brick-style scenery (studded, like World 2): clones `ReplicatedStorage.Assets.World1Pieces.<name>` (made by
+--- blender/brick_world1.py) scaled by `f`, standing on `pos`. `collide` = { width, height } of an invisible solid
+--- (design size, scaled by f) or nil. Returns nil when the templates are missing, so callers fall back to Parts.
+function Kit.brick(parent, name: string, pos: Vector3, yaw: number, f: number, collide: { number }?)
+	local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("World1Pieces")
+	local tpl = folder and folder:FindFirstChild(name)
+	if not tpl then
+		return nil
+	end
+	local m = Instance.new("Model")
+	m.Name = name
+	local p = tpl:Clone()
+	p.Size = tpl.Size * f
+	local base = CFrame.new(pos + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, yaw, 0)
+	p.CFrame = base * CFrame.new(tpl.Position * f) * CFrame.Angles(0, math.pi, 0)
+	p.Anchored = true
+	p.Parent = m
+	if collide then
+		local w, h = collide[1] * f, collide[2] * f
+		local c = Instance.new("Part")
+		c.Name = "Collider"
+		c.Size = Vector3.new(w, h, w)
+		c.CFrame = base * CFrame.new(0, h / 2, 0)
+		c.Anchored = true
+		c.Transparency = 1
+		c.CanQuery = false
+		c.CanTouch = false
+		c.Parent = m
+	end
+	m.Parent = parent
+	return m
+end
+
+local function spin(pos: Vector3): number
+	return (pos.X * 12.9898 + pos.Z * 78.233) % 6.2832
+end
 function Kit.tree(parent, pos: Vector3, scale: number, rng: Random)
+	local brick = Kit.brick(parent, "TREE", pos, spin(pos), scale * 0.75, { 2.6, 12 })
+	if brick then
+		return brick
+	end
 	local a = Kit.asset("Trees", parent, pos, 15 * scale * rng:NextNumber(0.9, 1.1), rng)
 	if a then
 		return a
@@ -246,6 +287,10 @@ function Kit.tree(parent, pos: Vector3, scale: number, rng: Random)
 end
 
 function Kit.pine(parent, pos: Vector3, scale: number, snowy: boolean?)
+	local brick = Kit.brick(parent, "PINE", pos, spin(pos), scale * 0.6, { 2.6, 14 })
+	if brick then
+		return brick
+	end
 	local a = Kit.asset(if snowy then "SnowPines" else "Pines", parent, pos, 15 * scale * assetRng:NextNumber(0.9, 1.15))
 	if a then
 		return a
@@ -271,6 +316,10 @@ function Kit.pine(parent, pos: Vector3, scale: number, snowy: boolean?)
 end
 
 function Kit.palm(parent, pos: Vector3, scale: number, rng: Random)
+	local brick = Kit.brick(parent, "PALM", pos, spin(pos), scale * 0.9, { 2.4, 14 })
+	if brick then
+		return brick
+	end
 	local a = Kit.asset("Palms", parent, pos, 15 * scale, rng)
 	if a then
 		return a
@@ -290,6 +339,10 @@ function Kit.palm(parent, pos: Vector3, scale: number, rng: Random)
 end
 
 function Kit.rock(parent, pos: Vector3, size: number, color: Color3?, material: Enum.Material?, rng: Random)
+	local brick = Kit.brick(parent, if size > 2.6 then "ROCK2" else "ROCK", pos, spin(pos), size * 0.2, { 6, 3.5 })
+	if brick then
+		return brick
+	end
 	local a = Kit.asset("Rocks", parent, pos - Vector3.new(0, size * 0.15, 0), size * rng:NextNumber(0.8, 1.1), rng)
 	if a then
 		local tint = color or Kit.Colors.Stone:Lerp(Color3.fromRGB(150, 150, 140), rng:NextNumber())
@@ -309,6 +362,10 @@ function Kit.rock(parent, pos: Vector3, size: number, color: Color3?, material: 
 end
 
 function Kit.bush(parent, pos: Vector3, scale: number, rng: Random)
+	local brick = Kit.brick(parent, "BUSH", pos, spin(pos), scale * 0.7, nil)
+	if brick then
+		return brick
+	end
 	local m = Instance.new("Model")
 	m.Name = "Bush"
 	for i = 1, 3 do
@@ -322,6 +379,18 @@ end
 
 --- Wooden fence from a to b (ground level), posts every ~6 studs.
 function Kit.fence(parent, a: Vector3, b: Vector3, color: Color3?)
+	if game:GetService("ReplicatedStorage"):FindFirstChild("Assets") and game.ReplicatedStorage.Assets:FindFirstChild("World1Pieces") then
+		local m = Instance.new("Model")
+		m.Name = "Fence"
+		local d = b - a
+		local n = math.max(1, math.ceil(d.Magnitude / 8))
+		local yaw = math.atan2(-d.Z, d.X)
+		for i = 0, n - 1 do
+			Kit.brick(m, "FENCE", a + d * ((i + 0.5) / n), yaw, d.Magnitude / n / 8, nil)
+		end
+		m.Parent = parent
+		return m
+	end
 	local m = Instance.new("Model")
 	m.Name = "Fence"
 	local c = color or Kit.Colors.Wood
@@ -338,6 +407,15 @@ function Kit.fence(parent, a: Vector3, b: Vector3, color: Color3?)
 end
 
 function Kit.lamp(parent, pos: Vector3, color: Color3?)
+	local brick = Kit.brick(parent, "LAMP", pos, 0, 0.55, nil)
+	if brick then
+		brick.Name = "LampPost"
+		local mesh = brick:FindFirstChildWhichIsA("MeshPart")
+		if mesh then
+			Kit.light(mesh, color or Color3.fromRGB(255, 200, 130), 18, 1.2)
+		end
+		return brick
+	end
 	local m = Instance.new("Model")
 	m.Name = "LampPost"
 	Kit.cyl(m, "Base", 0.6, 1.6, CFrame.new(pos + Vector3.new(0, 0.3, 0)), Kit.Colors.StoneDark, Enum.Material.Slate)
