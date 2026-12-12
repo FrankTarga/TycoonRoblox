@@ -220,7 +220,7 @@ return function(CarryingService: any, CageService: any)
 		end)
 
 		it("should sanitize bad CageLevel values and keep valid ones", function()
-			local cases: { { any } } = { { "3", 1 }, { 0, 1 }, { -2, 1 }, { 99, 4 }, { 2.7, 2 }, { 0 / 0, 1 }, { 3, 3 } }
+			local cases: { { any } } = { { "3", 1 }, { 0, 1 }, { -2, 1 }, { 99, CageConfig.MaxLevel }, { 2.7, 2 }, { 0 / 0, 1 }, { 3, 3 } }
 			for _, case in cases do
 				local migrated = DataService.validateAndMigrate({ CageLevel = case[1] }) :: any
 				expect(migrated.CageLevel).toBe(case[2])
