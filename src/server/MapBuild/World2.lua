@@ -8,8 +8,8 @@
 	  World2.buildMap()     brick island + scenery (World2Island), hub plaza, gates, dig spots + dirt mounds, portals
 
 	Layout (hub H = (700, 10); north = +Z, like World 1):
-	  hub + Coral Lagoon (700, 62) in the middle, Skyreach Cliffs (615, 95) west, Abyssal Trench (785, 95) east,
-	  Leviathan's Reach (700, 165) north over the bone bridge; wooden bridges join the islands, a pier goes south.
+	  hub + Coral Lagoon (700, 86) in the middle, Skyreach Cliffs (564, 139) west, Abyssal Trench (836, 139) east,
+	  Leviathan's Reach (700, 251) north over the bone bridge; wooden bridges join the islands, a pier goes south.
 	The World 1 portal stands east of the Volcanic Ridge's approach, near (100, 50).
 
 	Dig spots are created in Workspace.DigZones (tag ExcavationSpot, attribute ZoneID) when
@@ -38,13 +38,13 @@ World2.Hub = Vector3.new(700, 0, 10)
 local HUB = World2.Hub
 
 local ZONES = {
-	{ Id = "CORAL_LAGOON", Spot = "CoralLagoonSpot", Pos = Vector3.new(700, 0, 62),
+	{ Id = "CORAL_LAGOON", Spot = "CoralLagoonSpot", Pos = Vector3.new(700, 0, 86),
 		Accent = Color3.fromRGB(40, 200, 210), Gate = "CORAL LAGOON · LV 40", GateMat = Mat.Wood },
-	{ Id = "SKYREACH_CLIFFS", Spot = "SkyreachCliffsSpot", Pos = Vector3.new(615, 0, 95), Bridge = "B_CORAL_SKY",
+	{ Id = "SKYREACH_CLIFFS", Spot = "SkyreachCliffsSpot", Pos = Vector3.new(564, 0, 139), Bridge = "B_CORAL_SKY",
 		Accent = Color3.fromRGB(200, 215, 245), Gate = "SKYREACH CLIFFS · LV 50", GateMat = Mat.Marble },
-	{ Id = "ABYSSAL_TRENCH", Spot = "AbyssalTrenchSpot", Pos = Vector3.new(785, 0, 95), Bridge = "B_CORAL_TRENCH",
+	{ Id = "ABYSSAL_TRENCH", Spot = "AbyssalTrenchSpot", Pos = Vector3.new(836, 0, 139), Bridge = "B_CORAL_TRENCH",
 		Accent = Color3.fromRGB(70, 120, 230), Gate = "ABYSSAL TRENCH · LV 60", GateMat = Mat.Slate },
-	{ Id = "LEVIATHANS_REACH", Spot = "LeviathansReachSpot", Pos = Vector3.new(700, 0, 165), Bridge = "B_CORAL_LEV",
+	{ Id = "LEVIATHANS_REACH", Spot = "LeviathansReachSpot", Pos = Vector3.new(700, 0, 251), Bridge = "B_CORAL_LEV",
 		Accent = Color3.fromRGB(40, 200, 170), Gate = "LEVIATHAN'S REACH · LV 70", GateMat = Mat.Slate },
 }
 World2.Zones = ZONES
@@ -65,7 +65,7 @@ end
 --- Halves the top voxel of every column whose top row is the ground row (voxel row −4…0),
 --- so the visible surface is at Y = 0 like World 1. Only touches the island's box.
 function World2.smoothTop()
-	local minX, maxX, minZ, maxZ = 540, 860, -48, 232
+	local minX, maxX, minZ, maxZ = 432, 960, -48, 388
 	for cx = minX, maxX - 1, 64 do
 		for cz = minZ, maxZ - 1, 64 do
 			local region = Region3.new(Vector3.new(cx, -6, cz), Vector3.new(math.min(cx + 64, maxX), 6, math.min(cz + 64, maxZ))):ExpandToGrid(4)
@@ -96,9 +96,9 @@ end
 --- Back to open sea over the island's box (sand floor at −36…−32, water up to −6), so the
 --- terrain can be rebuilt from scratch.
 function World2.clearTerrain()
-	T:FillBlock(CFrame.new(700, 18, 90), Vector3.new(330, 104, 280), Enum.Material.Air)
-	T:FillBlock(CFrame.new(700, -34, 90), Vector3.new(330, 4, 280), Enum.Material.Sand)
-	T:FillBlock(CFrame.new(700, -19, 90), Vector3.new(330, 26, 280), Enum.Material.Water)
+	T:FillBlock(CFrame.new(696, 18, 170), Vector3.new(528, 104, 436), Enum.Material.Air)
+	T:FillBlock(CFrame.new(696, -34, 170), Vector3.new(528, 4, 436), Enum.Material.Sand)
+	T:FillBlock(CFrame.new(696, -19, 170), Vector3.new(528, 26, 436), Enum.Material.Water)
 end
 
 function World2.buildTerrain()
@@ -216,8 +216,10 @@ end
 local function ensureSpot(z)
 	local digZones = workspace:FindFirstChild("DigZones")
 	assert(digZones, "Workspace.DigZones is missing")
-	if digZones:FindFirstChild(z.Spot) then
-		return
+	-- always rebuilt, so a moved island takes its spot (and mounds) along
+	local old = digZones:FindFirstChild(z.Spot)
+	if old then
+		old:Destroy()
 	end
 	local spot = Instance.new("Model")
 	spot.Name = z.Spot

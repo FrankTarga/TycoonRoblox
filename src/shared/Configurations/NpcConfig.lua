@@ -84,19 +84,19 @@ NpcConfig.Npcs = {
 	},
 	{
 		NpcID = "DR_GALE", Name = "Dr. Gale", Title = "Pterosaur Expert", ZoneID = "SKYREACH_CLIFFS",
-		Position = Vector3.new(640, 0, 79.5), Facing = Vector3.new(0.75, 0, -0.66),
+		Position = Vector3.new(607, 0, 128), Facing = Vector3.new(0.93, 0, -0.36),
 		Color = Color3.fromRGB(190, 205, 235),
 		Lines = { "Mind the wind up here!", "Look up. Way up." },
 	},
 	{
 		NpcID = "ABYSSA", Name = "Abyssa", Title = "Deep-Sea Diver", ZoneID = "ABYSSAL_TRENCH",
-		Position = Vector3.new(760, 0, 79.5), Facing = Vector3.new(-0.75, 0, -0.66),
+		Position = Vector3.new(784, 0, 128), Facing = Vector3.new(-0.93, 0, -0.36),
 		Color = Color3.fromRGB(60, 90, 190),
 		Lines = { "It gets dark down there.", "Big teeth, bigger bones." },
 	},
 	{
 		NpcID = "ADMIRAL_TIDE", Name = "Admiral Tide", Title = "Leviathan Hunter", ZoneID = "LEVIATHANS_REACH",
-		Position = Vector3.new(705, 0, 136), Facing = Vector3.new(0, 0, -1),
+		Position = Vector3.new(706, 0, 198), Facing = Vector3.new(0, 0, -1),
 		Color = Color3.fromRGB(30, 140, 150),
 		Lines = { "The Megalodon waits.", "Only the bold dig here." },
 	},

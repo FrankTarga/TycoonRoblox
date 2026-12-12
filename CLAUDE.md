@@ -103,7 +103,7 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
   Volcanic Ridge. Inside an area rarer species drop less and earn more. Saved items take their species' current
   rarity on load (`ItemUtils.migrateVariants`); eggs keep their HatchSeconds.
 - World 2 (seas and skies, see `WORLD2_PLAN.md`): zones have `World` and `RequiresZones` (`ZoneConfig.Worlds`,
-  `canEnterWorld`); 4 areas / 28 species are in the configs, and the island (700 studs east: hub, 4 areas, dig spots,
+  `canEnterWorld`); 4 areas / 28 species are in the configs, and the island (700 studs east, ~1.6x: hub (700,10), Coral Lagoon (700,86), Skyreach (564,139), Abyssal (836,139), Leviathan (700,251); dig spots,
   mounds) plus the two portals (models tagged `WorldPortal`, prompts made by `TravelService`) are built by
   `MapBuild/World2.lua` (`buildTerrain` / `buildMap`; `MapBuild/Terrain.build()` wipes the island, so rerun it after).
   The 28 dino models (brick generator, `Assets.Dinosaurs`), 28 fossil builders and the 4 NPC models
@@ -112,9 +112,9 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
   islands (hub + Coral Lagoon in the middle, Skyreach west, Abyssal Trench east, Leviathan's Reach north over a bone bridge),
   wooden bridges with rails, a hub pier, terraced cliffs, ~190 scenery pieces. Made by `Desktop/claude roblox/blender/brick_island.py`
   (+ `run_island.py`; job.json like the dinos' but `blender -b --python run_island.py -- job.json`; island shapes, bridges,
-  cliffs and scenery placement are all in that script) → `exports/island/island.glb` (64 terrain chunks, asset 97875220237499),
-  `pieces.glb` (28 pieces, asset 135497732765443) and `island_manifest.json`. Brick sizes set the sense of scale (the player is
-  5 studs tall): terrain cells are 2 studs (`CELL`), flat floors have no studs (studs only on cliff tops), pieces use 1.5-stud
+  cliffs and scenery placement are all in that script) → `exports/island/island.glb` (132 terrain chunks, asset 134496224858704),
+  `pieces.glb` (28 pieces, asset 84510006053538) and `island_manifest.json`. Brick sizes set the sense of scale (the player is
+  5 studs tall): terrain cells are 2 studs (`CELL`), floors are flat with the studs painted in the palette texture (32 px tile = 2x2 studs, checkerboard of 4-stud squares; no stud geometry on terrain), pieces use 1.5-stud
   bricks drawn ×1.3 (`Piece(U, S)`). Regenerating the data module: `scratchpad/gen_island_data.ps1` logic = read the manifest and
   write `World2IslandData.lua` with InvariantCulture; in Studio `require` caches the old module, so require a **clone** of it. **Face winding matters in Roblox** (it draws front faces
   only; Blender previews show both sides and hide mistakes): never `reverse_faces`; top quads/caps must face +Y (the first
