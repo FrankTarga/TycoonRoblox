@@ -50,6 +50,7 @@ local function runAllSuites()
 	local moundsSpec        = require(TestsFolder:WaitForChild("Mounds.spec"))
 	local cageUpgradeSpec   = require(TestsFolder:WaitForChild("CageUpgrade.spec"))
 	local npcQuestsSpec     = require(TestsFolder:WaitForChild("NpcQuests.spec"))
+	local rewardsSpec       = require(TestsFolder:WaitForChild("Rewards.spec"))
 	local DiggingService    = require(ServerScriptService.Services.DiggingService)
 	local MoundService      = require(ServerScriptService.Services.MoundService)
 
@@ -73,6 +74,7 @@ local function runAllSuites()
 	cageUpgradeSpec(CarryingService, CageService) -- cage levels, capacity limit, migration
 	moundsSpec(DiggingService, MoundService) -- dirt mounds in the dig zones
 	npcQuestsSpec(require(ServerScriptService.Services.QuestService), require(ServerScriptService.Services.DataService)) -- NPC missions
+	rewardsSpec(require(ServerScriptService.Services.RewardService)) -- promo code that gives a dinosaur
 
 	local results = TestFramework.runAll()
 

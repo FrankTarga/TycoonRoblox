@@ -23,6 +23,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
+local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
 local RewardConfig = require(ReplicatedStorage.Configurations.RewardConfig)
 local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
@@ -103,6 +104,23 @@ function RewardService.grant(userId: number, reward: RewardConfig.Reward, money:
 			if item and InventoryService.addItem(userId, item) then
 				table.insert(fossils, item)
 				require(script.Parent.AnnounceService).rareFind(userId, item, "Reward")
+			end
+		end
+	end
+	-- a finished dinosaur (promo codes): built like a hatched one, so it is a normal item
+	local dinoSpec = reward.Dinosaur
+	if dinoSpec then
+		local fossilInfo = FossilConfig.getFossilsByDinosaur(dinoSpec.DinosaurID)[1]
+		local fossil = if fossilInfo then ItemUtils.createFossilItem(fossilInfo.FossilID, { SizeTier = dinoSpec.SizeTier, SkinTier = dinoSpec.SkinTier }) else nil
+		if fossil then
+			fossil.IsCleaned = true
+			fossil.Quality = 100
+			local egg = ItemUtils.createEggItem(fossil)
+			local dino = if egg then ItemUtils.createDinosaurItem(egg) else nil
+			if dino and InventoryService.addItem(userId, dino) then
+				table.insert(fossils, dino)
+				-- Dinosaur Index: the first of a species pays its discovery reward (once), as a hatch does
+				require(script.Parent.CageService).registerDiscovery(userId, dinoSpec.DinosaurID)
 			end
 		end
 	end
@@ -196,6 +214,11 @@ function RewardService.redeemCode(userId: number, code: any): (boolean, string)
 	end
 	data.RedeemedCodes[key] = true
 	local paid, fossils = RewardService.grant(userId, entry.Reward)
+	if entry.Reward.Dinosaur and #fossils == 0 then
+		-- the dinosaur could not be added (backpack full): the code is not used up
+		data.RedeemedCodes[key] = nil
+		return false, "Your backpack is full. Make room and try again"
+	end
 	return true, "Code redeemed: " .. describeGrant(paid, fossils)
 end
 
