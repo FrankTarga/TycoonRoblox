@@ -311,7 +311,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 90,
 		IncubationTime = 30,
 		ModelName = "NothosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=74817189179590&w=150&h=150",
 		Description = "Fish-trapping shoreline swimmer with a long, tooth-lined snout.",
 	},
 	PLACODUS = {
@@ -321,7 +321,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 95,
 		IncubationTime = 30,
 		ModelName = "PlacodusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=74261247173162&w=150&h=150",
 		Description = "A stocky shellfish-cracker that paddles through warm shallows.",
 	},
 	PTERODACTYLUS = {
@@ -331,7 +331,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 100,
 		IncubationTime = 30,
 		ModelName = "PterodactylusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=86713635319100&w=150&h=150",
 		Description = "A small flying reptile that glides over the lagoon.",
 	},
 	ICHTHYOSAURUS = {
@@ -341,7 +341,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 140,
 		IncubationTime = 40,
 		ModelName = "IchthyosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=90182862868207&w=150&h=150",
 		Description = "A dolphin-shaped swimmer built for speed.",
 	},
 	RHAMPHORHYNCHUS = {
@@ -351,7 +351,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 145,
 		IncubationTime = 40,
 		ModelName = "RhamphorhynchusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=79200581497489&w=150&h=150",
 		Description = "A long-tailed flyer that steers with a diamond rudder.",
 	},
 	ARCHELON = {
@@ -361,7 +361,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 210,
 		IncubationTime = 50,
 		ModelName = "ArchelonModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=78999129344726&w=150&h=150",
 		Description = "The biggest sea turtle ever, with a leathery shell.",
 	},
 	PLESIOSAURUS = {
@@ -371,7 +371,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 320,
 		IncubationTime = 75,
 		ModelName = "PlesiosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=75439071421194&w=150&h=150",
 		Description = "A long-necked swimmer, the legend of the lagoon.",
 	},
 	DIMORPHODON = {
@@ -381,7 +381,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 140,
 		IncubationTime = 30,
 		ModelName = "DimorphodonModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=118986213728587&w=150&h=150",
 		Description = "A puffin-faced flyer with two kinds of teeth.",
 	},
 	TAPEJARA = {
@@ -391,7 +391,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 150,
 		IncubationTime = 30,
 		ModelName = "TapejaraModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=74642371084275&w=150&h=150",
 		Description = "A flyer with a huge sail-like head crest.",
 	},
 	NYCTOSAURUS = {
@@ -401,7 +401,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 215,
 		IncubationTime = 40,
 		ModelName = "NyctosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=74520712006258&w=150&h=150",
 		Description = "A toothless glider with an antler-like crest.",
 	},
 	ANHANGUERA = {
@@ -411,7 +411,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 225,
 		IncubationTime = 40,
 		ModelName = "AnhangueraModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=97294363415325&w=150&h=150",
 		Description = "A fish-snatching flyer with a spoon-tipped beak.",
 	},
 	TROPEOGNATHUS = {
@@ -421,7 +421,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 325,
 		IncubationTime = 50,
 		ModelName = "TropeognathusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=74485626043256&w=150&h=150",
 		Description = "A huge flyer with a keel on its snout and chin.",
 	},
 	HESPERORNIS = {
@@ -431,7 +431,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 335,
 		IncubationTime = 50,
 		ModelName = "HesperornisModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=130808617185592&w=150&h=150",
 		Description = "A wingless diving bird with teeth in its beak.",
 	},
 	HATZEGOPTERYX = {
@@ -441,7 +441,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 490,
 		IncubationTime = 75,
 		ModelName = "HatzegopteryxModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=98536679163705&w=150&h=150",
 		Description = "A giant of the cliffs, as tall as a giraffe.",
 	},
 	OPHTHALMOSAURUS = {
@@ -451,7 +451,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 210,
 		IncubationTime = 30,
 		ModelName = "OphthalmosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=136287978461361&w=150&h=150",
 		Description = "A deep-diving swimmer with enormous eyes.",
 	},
 	XIPHACTINUS = {
@@ -461,7 +461,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 320,
 		IncubationTime = 40,
 		ModelName = "XiphactinusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=81358208018352&w=150&h=150",
 		Description = "A giant bulldog-faced fish with long fangs.",
 	},
 	METRIORHYNCHUS = {
@@ -471,7 +471,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 330,
 		IncubationTime = 40,
 		ModelName = "MetriorhynchusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=76282417263287&w=150&h=150",
 		Description = "A sea crocodile with flippers and a tail fin.",
 	},
 	DUNKLEOSTEUS = {
@@ -481,7 +481,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 480,
 		IncubationTime = 50,
 		ModelName = "DunkleosteusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=98894389678353&w=150&h=150",
 		Description = "An armored fish with a bite like shears.",
 	},
 	ELASMOSAURUS = {
@@ -491,7 +491,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 495,
 		IncubationTime = 50,
 		ModelName = "ElasmosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=122251614459820&w=150&h=150",
 		Description = "A swimmer whose neck is longer than the rest of its body.",
 	},
 	SHONISAURUS = {
@@ -501,7 +501,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 735,
 		IncubationTime = 75,
 		ModelName = "ShonisaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=130695982960967&w=150&h=150",
 		Description = "A bus-sized ichthyosaur from the deep.",
 	},
 	KRONOSAURUS = {
@@ -511,7 +511,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 1260,
 		IncubationTime = 100,
 		ModelName = "KronosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=91129450209615&w=150&h=150",
 		Description = "A short-necked sea monster with a huge head.",
 	},
 	PLATECARPUS = {
@@ -521,7 +521,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 480,
 		IncubationTime = 40,
 		ModelName = "PlatecarpusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=116062066228450&w=150&h=150",
 		Description = "A slim, fast mosasaur with a long tail.",
 	},
 	TYLOSAURUS = {
@@ -531,7 +531,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 740,
 		IncubationTime = 50,
 		ModelName = "TylosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=85170490078180&w=150&h=150",
 		Description = "A giant sea lizard with a bony ram on its snout.",
 	},
 	LIOPLEURODON = {
@@ -541,7 +541,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 1120,
 		IncubationTime = 75,
 		ModelName = "LiopleurodonModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=138305484692286&w=150&h=150",
 		Description = "A short-necked ocean hunter with four strong flippers.",
 	},
 	BASILOSAURUS = {
@@ -551,7 +551,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 1150,
 		IncubationTime = 75,
 		ModelName = "BasilosaurusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=85233804942720&w=150&h=150",
 		Description = "A snake-long ancient whale that ruled warm seas.",
 	},
 	DEINOSUCHUS = {
@@ -561,7 +561,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 1920,
 		IncubationTime = 100,
 		ModelName = "DeinosuchusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=118967904778685&w=150&h=150",
 		Description = "A crocodile bigger than a bus that hunted dinosaurs.",
 	},
 	QUETZALCOATLUS = {
@@ -571,7 +571,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 1980,
 		IncubationTime = 100,
 		ModelName = "QuetzalcoatlusModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=106652241976024&w=150&h=150",
 		Description = "The biggest flying animal ever, as wide as a plane.",
 	},
 	MEGALODON = {
@@ -581,7 +581,7 @@ DinosaurConfig.Dinosaurs = {
 		BaseIncome = 3200,
 		IncubationTime = 120,
 		ModelName = "MegalodonModel",
-		Icon = "rbxassetid://0",
+		Icon = "rbxthumb://type=Asset&id=112602165377112&w=150&h=150",
 		Description = "The monster shark of the deep, the king of the seas.",
 	},
 } :: { [string]: DinosaurInfo }

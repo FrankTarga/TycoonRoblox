@@ -526,6 +526,259 @@ BUILDERS.CRYOLOPHOSAURUS_CREST = function(model)
 	end
 end
 
+-------------------------------------------------------------------------
+-- WORLD 2 (seas and skies)
+-------------------------------------------------------------------------
+
+-- A jaw bar along +X with a row of conical teeth underneath; shared by the long-snouted species.
+local function toothedBar(model: Model, y: number, length: number, thick: number, teeth: number, toothLen: number, big: boolean?)
+	newPart(model, "Jaw", Vector3.new(length, thick, thick * 0.8), CFrame.new(0, y, 0), IVORY)
+	newPart(model, "Tip", Vector3.new(thick * 1.15, thick * 1.15, thick * 0.95), CFrame.new(-length / 2, y, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+	for i = 1, teeth do
+		local x = -length / 2 + 0.25 + (i - 1) * ((length - 0.5) / math.max(1, teeth - 1))
+		local w = if big then 0.22 else 0.1
+		for _, z in { -thick * 0.32, thick * 0.32 } do
+			newPart(model, "Tooth", Vector3.new(w, toothLen, w), CFrame.new(x, y - thick / 2 - toothLen / 2 + 0.03, z), IVORY_DARK)
+		end
+	end
+end
+
+BUILDERS.NOTHOSAURUS_JAW = function(model)
+	toothedBar(model, 0, 2.4, 0.34, 9, 0.2)
+	newPart(model, "Hinge", Vector3.new(0.5, 0.5, 0.45), CFrame.new(1.25, 0.04, 0), ROOT, nil, Enum.PartType.Ball)
+end
+
+BUILDERS.PLACODUS_TOOTH_PLATE = function(model)
+	newPart(model, "Palate", Vector3.new(1.6, 0.4, 1.1), CFrame.new(0, -0.3, 0), ROOT)
+	for i = 0, 2 do
+		for j = 0, 1 do
+			newPart(model, "Crusher", Vector3.new(0.46, 0.34, 0.46), CFrame.new(-0.5 + i * 0.5, -0.02, -0.28 + j * 0.56), IVORY, nil, Enum.PartType.Ball)
+		end
+	end
+	newPart(model, "Front", Vector3.new(0.32, 0.5, 0.7), CFrame.new(-0.9, 0.05, 0), IVORY_DARK)
+end
+
+BUILDERS.PTERODACTYLUS_WING_FINGER = function(model)
+	newPart(model, "Knuckle", Vector3.new(0.5, 0.5, 0.5), CFrame.new(0, -1.2, 0), ROOT, nil, Enum.PartType.Ball)
+	local tip = chain(model, "Finger", CFrame.new(0, -1.1, 0), 9, 0.27, 0.12, 0.04, math.rad(2.5), IVORY)
+	newPart(model, "Tip", Vector3.new(0.08, 0.08, 0.08), tip, IVORY, nil, Enum.PartType.Ball)
+end
+
+BUILDERS.ICHTHYOSAURUS_PADDLE = function(model)
+	newPart(model, "Humerus", Vector3.new(0.5, 0.5, 0.35), CFrame.new(0, -1.1, 0), ROOT, nil, Enum.PartType.Cylinder)
+	for row = 0, 4 do
+		local n = 3 - math.floor(row / 2)
+		for i = 1, n do
+			local x = (i - (n + 1) / 2) * 0.42
+			newPart(model, "Phalanx", Vector3.new(0.34, 0.2, 0.12), CFrame.new(x, -0.7 + row * 0.5, 0), if (row + i) % 2 == 0 then IVORY else IVORY_DARK)
+		end
+	end
+end
+
+BUILDERS.RHAMPHORHYNCHUS_TAIL_VANE = function(model)
+	local base = CFrame.new(0, -1.3, 0)
+	local tip = chain(model, "Tail", base, 6, 0.28, 0.07, 0.05, math.rad(1), IVORY)
+	newPart(model, "Vane", Vector3.new(0.8, 0.8, 0.08), tip * CFrame.new(0, 0.4, 0) * CFrame.Angles(0, 0, math.rad(45)), IVORY_DARK)
+	newPart(model, "VaneRib", Vector3.new(0.05, 1.1, 0.1), tip * CFrame.new(0, 0.4, 0), GROOVE)
+end
+
+BUILDERS.ARCHELON_SHELL_PLATE = function(model)
+	newPart(model, "Plate", Vector3.new(1.9, 0.3, 1.6), CFrame.new(0, 0, 0) * CFrame.Angles(0, math.rad(15), math.rad(90)), IVORY)
+	for i = -1, 1 do
+		newPart(model, "Rib", Vector3.new(1.7, 0.12, 0.18), CFrame.new(0.19, 0, i * 0.45) * CFrame.Angles(0, math.rad(15), math.rad(90)), GROOVE)
+	end
+	newPart(model, "Rim", Vector3.new(1.95, 0.2, 0.2), CFrame.new(0, 0.8, 0), IVORY_DARK)
+end
+
+local function vertebra(model: Model, length: number, radius: number, spine: number)
+	newPart(model, "Centrum", Vector3.new(length, radius * 2, radius * 2), CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(90)), IVORY, nil, Enum.PartType.Cylinder)
+	newPart(model, "CapA", Vector3.new(0.18, radius * 2.4, radius * 2.4), CFrame.new(0, length / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), IVORY_DARK, nil, Enum.PartType.Cylinder)
+	newPart(model, "CapB", Vector3.new(0.18, radius * 2.4, radius * 2.4), CFrame.new(0, -length / 2, 0) * CFrame.Angles(0, 0, math.rad(90)), IVORY_DARK, nil, Enum.PartType.Cylinder)
+	newPart(model, "Arch", Vector3.new(radius * 1.2, length * 0.7, radius * 1.1), CFrame.new(radius * 0.9, 0, 0), IVORY)
+	newPart(model, "Spine", Vector3.new(spine, radius * 0.35, radius * 0.3), CFrame.new(radius * 0.9 + spine / 2, 0, 0), IVORY_DARK)
+	for _, z in { -1, 1 } do
+		newPart(model, "Process", Vector3.new(radius * 0.4, length * 0.5, radius * 1.4), CFrame.new(0, 0, z * radius * 1.4), ROOT)
+	end
+end
+
+BUILDERS.PLESIOSAURUS_NECK_VERTEBRA = function(model) vertebra(model, 1.5, 0.45, 0.9) end
+BUILDERS.ELASMOSAURUS_NECK_BONE = function(model) vertebra(model, 2.3, 0.3, 0.7) end
+BUILDERS.BASILOSAURUS_VERTEBRA = function(model) vertebra(model, 2.2, 0.62, 1.0) end
+
+BUILDERS.DIMORPHODON_BEAK = function(model)
+	newPart(model, "Upper", Vector3.new(1.7, 0.85, 0.5), CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(-5)), IVORY)
+	newPart(model, "Lower", Vector3.new(1.3, 0.34, 0.42), CFrame.new(0.15, -0.5, 0), ROOT)
+	newPart(model, "Hook", Vector3.new(0.35, 0.5, 0.36), CFrame.new(-0.95, -0.15, 0), IVORY_DARK)
+	for i = 0, 4 do
+		newPart(model, "Tooth", Vector3.new(0.08, 0.22, 0.08), CFrame.new(-0.6 + i * 0.28, -0.4, 0.15), IVORY_DARK)
+	end
+end
+
+BUILDERS.TAPEJARA_CREST = function(model)
+	newPart(model, "SkullRoof", Vector3.new(1.4, 0.35, 0.6), CFrame.new(0, -1.0, 0), ROOT)
+	for i = 1, 5 do
+		local x = -0.55 + (i - 1) * 0.28
+		local h = 1.0 + math.sin((i - 1) / 4 * math.pi) * 0.7
+		newPart(model, "Fan", Vector3.new(0.3, h, 0.08), CFrame.new(x, -0.8 + h / 2, 0), IVORY)
+	end
+	newPart(model, "Rim", Vector3.new(1.4, 0.08, 0.1), CFrame.new(0.0, 0.95, 0), GROOVE)
+end
+
+BUILDERS.NYCTOSAURUS_CREST = function(model)
+	newPart(model, "Skull", Vector3.new(0.8, 0.4, 0.5), CFrame.new(0, -1.2, 0), ROOT)
+	local a = chain(model, "Main", CFrame.new(0, -1.0, 0), 7, 0.33, 0.1, 0.04, math.rad(-3), IVORY)
+	local fork = CFrame.new(0, -0.1, 0)
+	local b = chain(model, "Fork", fork, 4, 0.28, 0.07, 0.03, math.rad(-14), IVORY)
+	local c = chain(model, "Tine", CFrame.new(0, 0.55, 0), 3, 0.25, 0.06, 0.03, math.rad(15), IVORY)
+	newPart(model, "TipA", Vector3.new(0.08, 0.08, 0.08), a, IVORY, nil, Enum.PartType.Ball)
+	newPart(model, "TipB", Vector3.new(0.08, 0.08, 0.08), b, IVORY, nil, Enum.PartType.Ball)
+	newPart(model, "TipC", Vector3.new(0.08, 0.08, 0.08), c, IVORY, nil, Enum.PartType.Ball)
+end
+
+BUILDERS.ANHANGUERA_JAW_TIP = function(model)
+	newPart(model, "Shaft", Vector3.new(0.4, 1.5, 0.34), CFrame.new(0, -0.5, 0), IVORY)
+	newPart(model, "Spoon", Vector3.new(0.95, 0.7, 0.5), CFrame.new(0, 0.5, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+	for i = 0, 3 do
+		newPart(model, "Fang", Vector3.new(0.12, 0.5, 0.12), CFrame.new(-0.4 + (i % 2) * 0.8, 0.55 - math.floor(i / 2) * 0.55, 0.22), IVORY_DARK)
+		newPart(model, "Fang", Vector3.new(0.12, 0.5, 0.12), CFrame.new(-0.4 + (i % 2) * 0.8, 0.55 - math.floor(i / 2) * 0.55, -0.22), IVORY_DARK)
+	end
+end
+
+BUILDERS.TROPEOGNATHUS_KEEL = function(model)
+	newPart(model, "Snout", Vector3.new(1.9, 0.5, 0.55), CFrame.new(0, -0.7, 0), ROOT)
+	newPart(model, "Keel", Vector3.new(0.12, 1.5, 1.2), CFrame.new(-0.4, 0.1, 0) * CFrame.Angles(0, 0, math.rad(12)), IVORY)
+	newPart(model, "KeelEdge", Vector3.new(0.18, 1.55, 0.14), CFrame.new(-0.52, 0.1, 0) * CFrame.Angles(0, 0, math.rad(12)), IVORY_DARK)
+	newPart(model, "Rosette", Vector3.new(0.7, 0.5, 0.6), CFrame.new(-0.9, -0.7, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+end
+
+BUILDERS.HESPERORNIS_TOOTHED_BEAK = function(model)
+	newPart(model, "Upper", Vector3.new(1.9, 0.4, 0.5), CFrame.new(0, 0.12, 0), IVORY)
+	newPart(model, "Lower", Vector3.new(1.7, 0.3, 0.42), CFrame.new(0.1, -0.28, 0), ROOT)
+	newPart(model, "Hook", Vector3.new(0.3, 0.5, 0.4), CFrame.new(-1.0, 0.02, 0), IVORY_DARK)
+	for i = 0, 6 do
+		for _, z in { -0.18, 0.18 } do
+			newPart(model, "Tooth", Vector3.new(0.07, 0.2, 0.07), CFrame.new(-0.7 + i * 0.22, -0.02, z), IVORY_DARK)
+		end
+	end
+end
+
+BUILDERS.HATZEGOPTERYX_SKULL = function(model)
+	newPart(model, "Cranium", Vector3.new(1.2, 1.0, 0.9), CFrame.new(0.6, 0.1, 0), IVORY)
+	newPart(model, "Beak", Vector3.new(1.8, 0.7, 0.7), CFrame.new(-0.7, -0.05, 0), IVORY_DARK)
+	newPart(model, "Tip", Vector3.new(0.45, 0.8, 0.6), CFrame.new(-1.65, -0.1, 0), IVORY, nil, Enum.PartType.Ball)
+	newPart(model, "Crest", Vector3.new(0.9, 0.35, 0.18), CFrame.new(0.7, 0.75, 0), ROOT)
+	for _, z in { -0.46, 0.46 } do
+		newPart(model, "EyeSocket", Vector3.new(0.4, 0.4, 0.1), CFrame.new(0.3, 0.2, z), GROOVE, nil, Enum.PartType.Ball)
+	end
+end
+
+BUILDERS.OPHTHALMOSAURUS_EYE_RING = function(model)
+	for i = 0, 15 do
+		local a = i / 16 * math.pi * 2
+		newPart(model, "Ossicle", Vector3.new(0.34, 0.5, 0.22), CFrame.new(math.cos(a) * 0.95, math.sin(a) * 0.95, 0) * CFrame.Angles(0, 0, a), if i % 2 == 0 then IVORY else IVORY_DARK)
+	end
+	newPart(model, "Bridge", Vector3.new(0.3, 0.2, 0.3), CFrame.new(0, -1.15, 0), ROOT)
+end
+
+BUILDERS.XIPHACTINUS_FANG = function(model)
+	newPart(model, "Socket", Vector3.new(0.7, 0.5, 0.6), CFrame.new(0, -1.2, 0), ROOT, nil, Enum.PartType.Ball)
+	local tip = chain(model, "Fang", CFrame.new(0, -1.0, 0), 7, 0.34, 0.26, 0.03, math.rad(-3.5), IVORY)
+	newPart(model, "Tip", Vector3.new(0.07, 0.07, 0.07), tip, IVORY, nil, Enum.PartType.Ball)
+	for k = 1, 3 do
+		newPart(model, "Ridge", Vector3.new(0.5 - k * 0.1, 0.05, 0.5 - k * 0.1), CFrame.new(-0.03 * k, -1.0 + k * 0.5, 0), GROOVE, nil, Enum.PartType.Cylinder)
+	end
+end
+
+local function paddle(model: Model, fingers: number, long: number)
+	newPart(model, "Humerus", Vector3.new(0.6, 0.9, 0.4), CFrame.new(0, -1.0, 0), ROOT)
+	newPart(model, "Wrist", Vector3.new(0.9, 0.35, 0.3), CFrame.new(0, -0.45, 0), IVORY_DARK)
+	for i = 1, fingers do
+		local x = (i - (fingers + 1) / 2) * (1.6 / fingers)
+		local len = long * (1 - math.abs(x) * 0.25)
+		newPart(model, "Finger", Vector3.new(0.14, len, 0.12), CFrame.new(x, -0.3 + len / 2, 0) * CFrame.Angles(0, 0, math.rad(-x * 14)), IVORY)
+		newPart(model, "FingerTip", Vector3.new(0.18, 0.18, 0.14), CFrame.new(x - x * 0.1, -0.3 + len, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+	end
+end
+
+BUILDERS.METRIORHYNCHUS_FLIPPER = function(model)
+	newPart(model, "Humerus", Vector3.new(0.5, 1.2, 0.4), CFrame.new(0, -0.7, 0), ROOT)
+	newPart(model, "Blade", Vector3.new(0.5, 1.3, 0.14), CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, math.rad(6)), IVORY)
+	newPart(model, "Spine", Vector3.new(0.12, 1.4, 0.2), CFrame.new(0.05, 0.5, 0), GROOVE)
+end
+BUILDERS.PLATECARPUS_PADDLE = function(model) paddle(model, 5, 1.5) end
+
+BUILDERS.DUNKLEOSTEUS_ARMOR_PLATE = function(model)
+	newPart(model, "Plate", Vector3.new(1.7, 0.4, 1.3), CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(90), 0, 0), IVORY)
+	newPart(model, "Ridge", Vector3.new(0.28, 0.2, 1.4), CFrame.new(0, 0, 0.18) * CFrame.Angles(math.rad(90), 0, 0), IVORY_DARK)
+	for i = 0, 5 do
+		newPart(model, "Bump", Vector3.new(0.22, 0.22, 0.22), CFrame.new(-0.6 + (i % 3) * 0.6, -0.55 + math.floor(i / 3) * 1.1, 0.22), GROOVE, nil, Enum.PartType.Ball)
+	end
+end
+
+BUILDERS.SHONISAURUS_RIB = function(model)
+	local tip = chain(model, "Rib", CFrame.new(-0.6, -1.3, 0), 9, 0.3, 0.13, 0.05, math.rad(6), IVORY)
+	newPart(model, "Head", Vector3.new(0.4, 0.34, 0.34), CFrame.new(-0.6, -1.3, 0), ROOT, nil, Enum.PartType.Ball)
+	newPart(model, "Tip", Vector3.new(0.09, 0.09, 0.09), tip, IVORY, nil, Enum.PartType.Ball)
+end
+
+BUILDERS.KRONOSAURUS_JAW = function(model)
+	toothedBar(model, 0, 2.5, 0.62, 6, 0.46, true)
+	newPart(model, "Hinge", Vector3.new(0.75, 0.75, 0.6), CFrame.new(1.3, 0.05, 0), ROOT, nil, Enum.PartType.Ball)
+end
+
+BUILDERS.TYLOSAURUS_SNOUT = function(model)
+	newPart(model, "Snout", Vector3.new(2.3, 0.5, 0.45), CFrame.new(0.1, 0, 0), IVORY)
+	newPart(model, "Rostrum", Vector3.new(0.7, 0.4, 0.34), CFrame.new(-1.35, 0.02, 0), IVORY_DARK)
+	newPart(model, "Nostril", Vector3.new(0.3, 0.14, 0.5), CFrame.new(0.7, 0.2, 0), GROOVE)
+	for i = 0, 6 do
+		for _, z in { -0.14, 0.14 } do
+			newPart(model, "Tooth", Vector3.new(0.1, 0.28, 0.1), CFrame.new(-0.9 + i * 0.3, -0.36, z), IVORY_DARK)
+		end
+	end
+end
+
+BUILDERS.LIOPLEURODON_TOOTH = function(model)
+	local base = CFrame.new(0, -1.2, 0)
+	upCylinder(model, "Root", 0.5, 0.8, base * CFrame.new(0, -0.05, 0), ROOT)
+	local tip = chain(model, "Crown", base * CFrame.new(0, 0.2, 0), 6, 0.36, 0.42, 0.07, math.rad(-4), IVORY)
+	newPart(model, "Tip", Vector3.new(0.14, 0.14, 0.14), tip, IVORY, nil, Enum.PartType.Ball)
+	for k = 0, 3 do
+		newPart(model, "Flute", Vector3.new(0.06, 1.4 - k * 0.1, 0.06), base * CFrame.new(-0.3 + k * 0.2, 0.9, 0.38), GROOVE)
+	end
+end
+
+BUILDERS.DEINOSUCHUS_SCUTE = function(model)
+	newPart(model, "Scute", Vector3.new(1.7, 0.3, 1.7), CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(90), 0, 0), IVORY_DARK)
+	newPart(model, "Keel", Vector3.new(0.3, 0.45, 1.5), CFrame.new(0, 0, 0.2) * CFrame.Angles(math.rad(90), 0, 0), IVORY)
+	for i = 0, 3 do
+		newPart(model, "Pit", Vector3.new(0.26, 0.26, 0.1), CFrame.new(-0.55 + (i % 2) * 1.1, -0.55 + math.floor(i / 2) * 1.1, 0.2), GROOVE, nil, Enum.PartType.Ball)
+	end
+end
+
+BUILDERS.QUETZALCOATLUS_WING_BONE = function(model)
+	upCylinder(model, "Shaft", 2.5, 0.34, CFrame.new(), IVORY)
+	newPart(model, "Shaft2", Vector3.new(0.2, 2.5, 0.2), CFrame.new(0.14, 0, 0), IVORY_DARK)
+	newPart(model, "EndA", Vector3.new(0.6, 0.6, 0.6), CFrame.new(0, 1.3, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+	newPart(model, "EndB", Vector3.new(0.6, 0.6, 0.6), CFrame.new(0, -1.3, 0), IVORY_DARK, nil, Enum.PartType.Ball)
+	newPart(model, "Crest", Vector3.new(0.3, 0.6, 0.12), CFrame.new(-0.2, 0.8, 0), ROOT)
+end
+
+-- Megalodon tooth: a big flat triangle with a fine serrated edge and a dark root.
+BUILDERS.MEGALODON_TOOTH = function(model)
+	local base = CFrame.new(0, -1.3, 0)
+	newPart(model, "Root", Vector3.new(1.5, 0.5, 0.5), base * CFrame.new(0, 0.1, 0), ROOT)
+	newPart(model, "RootNotch", Vector3.new(0.3, 0.3, 0.52), base * CFrame.new(0, -0.1, 0), GROOVE)
+	local cf = base * CFrame.new(0, 0.35, 0)
+	for i = 1, 7 do
+		local w = 1.5 - (i - 1) * 0.2
+		cf = cf * CFrame.new(0, 0.3, 0)
+		newPart(model, "Crown", Vector3.new(w, 0.34, 0.26), cf, IVORY)
+		newPart(model, "SerrationL", Vector3.new(0.07, 0.3, 0.3), cf * CFrame.new(-w / 2, 0, 0), GROOVE)
+		newPart(model, "SerrationR", Vector3.new(0.07, 0.3, 0.3), cf * CFrame.new(w / 2, 0, 0), GROOVE)
+	end
+	newPart(model, "Tip", Vector3.new(0.14, 0.2, 0.2), cf * CFrame.new(0, 0.25, 0), IVORY, nil, Enum.PartType.Ball)
+end
+
 --- A generic bone for fossils without a builder (new FossilConfig entries).
 local function genericBone(model: Model)
 	upCylinder(model, "Shaft", 1.8, 0.4, CFrame.new(), IVORY)
