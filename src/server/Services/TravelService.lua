@@ -98,10 +98,10 @@ function TravelService.getZoneArrival(zoneId: string): CFrame?
 	local toHub = if fromHub.Magnitude > 1 then -fromHub.Unit else Vector3.new(0, 0, -1)
 	local radius = spot:GetAttribute("AreaRadius")
 	local inset = if typeof(radius) == "number" then math.min(ZONE_ARRIVAL_INSET, radius * 0.5) else ZONE_ARRIVAL_INSET
-	-- ground height: terrain only (a sign post or mound must not lift the arrival)
+	-- ground height: terrain and World 1's brick ground only (a sign post or mound must not lift the arrival)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { workspace.Terrain }
+	params.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("Island1Collision", true) }
 	-- solid parts (sign, rocks) to keep out of: try a few spots around the hub side
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Exclude
@@ -109,6 +109,7 @@ function TravelService.getZoneArrival(zoneId: string): CFrame?
 	for _, p in Players:GetPlayers() do
 		if p.Character then table.insert(characters, p.Character) end
 	end
+	table.insert(characters, workspace:FindFirstChild("Island1Collision", true))
 	overlap.FilterDescendantsInstances = characters
 	local first: CFrame? = nil
 	for _, degrees in { 0, 35, -35, 70, -70, 110, -110, 180 } do

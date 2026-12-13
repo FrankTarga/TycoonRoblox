@@ -126,15 +126,16 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
   `Data.Land` (walking, sea and dig spots/mounds live on it; raycasts on MeshParts hit their collision hull, not the bricks).
   Keep each zone's 27-stud circle (`DIG_R`) free of scenery: the dirt mounds need it. Rebuild order: buildTerrain, then buildMap.
   (missing dino models fall back to a block, missing fossil builders to `genericBone`, NPCs without a model are skipped).
-- World 1 has the same studded-brick look as World 2, as a visual skin that keeps the layout, plots, zones and Terrain: ground =
-  `MapBuild/World1Skin.build()` -> `Workspace.Map.Island1` (165 chunks from `Assets.World1Island`, asset 104988261950349, 2-stud
-  cells laid ~0.1-0.7 above the Terrain, no collision, holes where plots/plaza/roads/buildings already cover the ground);
-  scenery = `Kit.brick` (tree, pine, palm, bush, rock, fence, lamp and 4 flower pieces from `Assets.World1Pieces`, asset
-  88365562920209; Kit falls back to the old Parts when it is missing), used by `Nature.build()`. Made by
-  `Desktop/claude roblox/blender/brick_world1.py` + `run_world1.py` from `blender/w1_sample.txt` (4-stud samples of the Terrain
-  surface taken in Studio, role letter + height; capital = covered). Data module `World1SkinData.lua` (generated, InvariantCulture).
-  Plaza, bridges and the 3 zones' own props are still the old Parts (rebuilding Zones/Plaza would use Kit.brick too, but resets
-  more than the look). Atlas of both islands: 1024x512 for World 1; World 2's is 3456x64 (check it in game).- Colossal and Prismatic are 1% each, hard cap `VariantConfig.MaxTopTierChance`; luck upgrades raise fossil rarity
+- World 1 has the same studded-brick look as World 2, and **its land Terrain is gone** (only water and sea bed remain):
+  `MapBuild/World1Skin.build()` -> `Workspace.Map.Island1` (168 visual chunks, `Assets.World1Island`, asset 70754736126774),
+  invisible ground `Workspace.Map.Island1Collision` (~3400 blocks from `World1SkinData.Boxes`), removes the land voxels, and
+  dresses the first area as an excavation site (`Map.ExcavationDressing`). Anything that raycasts for the ground must include
+  `Island1Collision` as well as `workspace.Terrain` (TravelService, UnlockService, Zones.groundAt already do); `Nature.build()`
+  plants on `World1SkinData.Grass` / `.Sand` rectangles. Scenery = `Kit.brick` (`Assets.World1Pieces`, asset 132696479788550).
+  Made by `Desktop/claude roblox/blender/brick_world1.py` + `run_world1.py` from `blender/w1_sample.txt` (4-stud samples of the
+  old Terrain). `Terrain.build()` would bring the old Terrain back: run `World1Skin.build()` after it. Plaza, bridges and the
+  3 zones' own props are still Parts. World 2's palette atlas is 3456x64 (check it in game).
+- Colossal and Prismatic are 1% each, hard cap `VariantConfig.MaxTopTierChance`; luck upgrades raise fossil rarity
   only. More top tiers come from the Merge Station (3 identical → 1 tier up).
 - One-time XP bonuses (discovery, Index milestones, album rows, missions) arriving within 15 s share one
   budget of one level's XP (`capBonusXP`). Curve `300 × (L−1)^1.5`. Aim: a level every 3–5 minutes.

@@ -588,7 +588,7 @@ local function buildBarrier(folder: Instance, spot: Instance, zone: ZoneConfig.Z
 	-- Panels follow the terrain (zones are not flat), sinking a little into it.
 	local groundParams = RaycastParams.new()
 	groundParams.FilterType = Enum.RaycastFilterType.Include
-	groundParams.FilterDescendantsInstances = { workspace.Terrain }
+	groundParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("Island1Collision", true) }
 	local function groundY(x: number, z: number): number
 		local hit = workspace:Raycast(Vector3.new(x, floorY + 40, z), Vector3.new(0, -80, 0), groundParams)
 		return if hit then hit.Position.Y - 0.6 else floorY

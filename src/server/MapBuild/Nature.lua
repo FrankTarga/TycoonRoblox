@@ -7,28 +7,27 @@
 ]]
 
 local Kit = require(script.Parent.Kit)
+local Data = require(script.Parent.World1SkinData)
 
 local Nature = {}
 
-local params = RaycastParams.new()
-params.FilterType = Enum.RaycastFilterType.Include
+--- Is (x, z) inside one of the brick ground's flat rectangles of that kind (World1SkinData; the Terrain is gone).
+local function onGround(rects, x: number, z: number): boolean
+	for _, r in rects do
+		if x >= r[1] and x < r[3] and z >= r[2] and z < r[4] then
+			return true
+		end
+	end
+	return false
+end
 
 local function grassAt(x: number, z: number): boolean
-	params.FilterDescendantsInstances = { workspace.Terrain }
-	local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -200, 0), params)
-	return hit ~= nil
-		and (hit.Material == Enum.Material.Grass or hit.Material == Enum.Material.LeafyGrass)
-		and math.abs(hit.Position.Y) < 1.5 -- the open ground is at Y = 0
-		and hit.Normal.Y > 0.95
+	return onGround(Data.Grass, x, z)
 end
 
 local function sandAt(x: number, z: number): boolean
-	params.FilterDescendantsInstances = { workspace.Terrain }
-	local hit = workspace:Raycast(Vector3.new(x, 120, z), Vector3.new(0, -200, 0), params)
-	-- beach only (mesa tops are sand too, but high up)
-	return hit ~= nil and hit.Material == Enum.Material.Sand and hit.Position.Y > -3 and hit.Position.Y < 1.5
+	return onGround(Data.Sand, x, z)
 end
-
 function Nature.build()
 	local map = Kit.folder(workspace, "Map")
 	local folder = Kit.fresh(map, "Nature")

@@ -510,7 +510,7 @@ end
 local function groundAt(x: number, z: number): RaycastResult?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { workspace.Terrain }
+	params.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("Island1Collision", true) }
 	return workspace:Raycast(Vector3.new(x, 60, z), Vector3.new(0, -120, 0), params)
 end
 
