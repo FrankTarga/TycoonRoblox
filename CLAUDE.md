@@ -137,6 +137,10 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
   3 zones' own props are still Parts. World 2's palette atlas is 3456x64 (check it in game).
 - Colossal and Prismatic are 1% each, hard cap `VariantConfig.MaxTopTierChance`; luck upgrades raise fossil rarity
   only. More top tiers come from the Merge Station (3 identical → 1 tier up).
+- Money balance: estimate with a good cage (best N of ~60–200 digs, luck included), not the average drop: ~$90 /
+  250 / 700 / 2k / 4k / 8k / 15k / 30k per second from area 1 to 8. Unlock prices ≈ 5–10 min (World 1) or 15–40 min
+  (World 2) of the area before; "Earn $X/s" missions must fit these numbers; a mission chain pays less than the
+  World 2 unlocks that follow it. A cage slot holds `IncomeCapSeconds` of income (min `MaxAccumulatedIncome`).
 - One-time XP bonuses (discovery, Index milestones, album rows, missions) arriving within 15 s share one
   budget of one level's XP (`capBonusXP`). Curve `300 × (L−1)^1.5`. Aim: a level every 3–5 minutes.
 - Server announcements: size Titanic/Colossal or Prismatic skin, and first discoveries of Rare+ fossils.

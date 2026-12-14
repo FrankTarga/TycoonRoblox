@@ -120,21 +120,19 @@ return function(CarryingService: any, CageService: any)
 		it("should define the four tiers with their cost, capacity and skin", function()
 			expect(CageConfig.MaxLevel).toBe(6)
 			local expected = {
-				{ 0, 6, "DEFAULT" }, { 20000, 9, "DESERT" }, { 120000, 12, "TUNDRA" }, { 250000, 15, "VOLCANO" },
-				{ 2000000, 18, "LAGOON" }, { 8000000, 21, "SKY" },
+				{ 6, "DEFAULT" }, { 9, "DESERT" }, { 12, "TUNDRA" }, { 15, "VOLCANO" },
+				{ 18, "LAGOON" }, { 21, "SKY" },
 			}
 			for level, row in expected do
 				local tier = CageConfig.getTier(level)
 				expect(tier.Level).toBe(level)
-				expect(tier.Cost).toBe(row[1])
-				expect(tier.Capacity).toBe(row[2])
-				expect(tier.Skin).toBe(row[3])
+				expect(level == 1 or tier.Cost > CageConfig.getTier(level - 1).Cost).toBe(true)
+				expect(tier.Capacity).toBe(row[1])
+				expect(tier.Skin).toBe(row[2])
 				expect(CageConfig.Skins[tier.Skin] ~= nil).toBe(true)
 			end
-			expect(CageConfig.getUpgradeCost(1)).toBe(20000)
-			expect(CageConfig.getUpgradeCost(2)).toBe(120000)
-			expect(CageConfig.getUpgradeCost(3)).toBe(250000)
-			expect(CageConfig.getUpgradeCost(5)).toBe(8000000)
+			expect(CageConfig.getUpgradeCost(1)).toBe(CageConfig.getTier(2).Cost)
+			expect(CageConfig.getUpgradeCost(5)).toBe(CageConfig.getTier(6).Cost)
 			expect(CageConfig.getUpgradeCost(6)).toBeNil()
 		end)
 	end)
@@ -144,8 +142,8 @@ return function(CarryingService: any, CageService: any)
 
 		it("should charge each level's price and raise level, capacity and skin by one step", function()
 			local data = DataService.getPlayerData(userId) :: any
-			data.Money = 20000 + 120000 + 250000 + 7
-			local prices = { 20000, 120000, 250000 }
+			local prices = { CageConfig.getTier(2).Cost, CageConfig.getTier(3).Cost, CageConfig.getTier(4).Cost }
+			data.Money = prices[1] + prices[2] + prices[3] + 7
 			for i, price in prices do
 				local before = data.Money
 				local ok = CageService.upgradeCage(userId)
@@ -163,17 +161,18 @@ return function(CarryingService: any, CageService: any)
 			data.Money = 10 ^ 9
 			expect((CageService.upgradeCage(userId))).toBe(true)
 			expect(data.CageLevel).toBe(2)
-			expect(data.Money).toBe(10 ^ 9 - 20000)
+			expect(data.Money).toBe(10 ^ 9 - CageConfig.getTier(2).Cost)
 		end)
 
 		it("should refuse without enough money and change nothing", function()
 			local data = DataService.getPlayerData(userId) :: any
-			data.Money = 19999
+			local short = CageConfig.getTier(2).Cost - 1
+			data.Money = short
 			local ok, message = CageService.upgradeCage(userId)
 			expect(ok).toBe(false)
 			expect(message).toBe("Not enough money")
 			expect(data.CageLevel).toBe(1)
-			expect(data.Money).toBe(19999)
+			expect(data.Money).toBe(short)
 		end)
 
 		it("should refuse past the max level", function()
@@ -194,7 +193,7 @@ return function(CarryingService: any, CageService: any)
 			for id, cage in data.CageAssignments do
 				if cage.DinosaurItemUID then before[id] = cage.DinosaurItemUID end
 			end
-			data.Money = 20000
+			data.Money = CageConfig.getTier(2).Cost
 			expect((CageService.upgradeCage(userId))).toBe(true)
 			for id, uid in before do
 				expect(data.CageAssignments[id].DinosaurItemUID).toBe(uid)
@@ -257,7 +256,7 @@ return function(CarryingService: any, CageService: any)
 			expect(result.Added).toBe(result.Removed)
 
 			-- an upgrade keeps all 10, and room opens only below the new capacity
-			data.Money = 20000
+			data.Money = CageConfig.getTier(2).Cost
 			expect((CageService.upgradeCage(userId))).toBe(true)
 			expect(CageService.countDinosaurs(userId)).toBe(10)
 			expect(CageService.hasRoom(userId)).toBe(false) -- 10 >= 9

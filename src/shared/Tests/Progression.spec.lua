@@ -187,7 +187,7 @@ return function(ProgressionService: any)
 		it("should buy the next cage level through the RequestBuyCage alias", function()
 			local data = DataService.getPlayerData(userId) :: any
 			data.CageLevel = 1
-			data.Money = 20000 + 5
+			data.Money = require(ReplicatedStorage.Configurations.CageConfig).getTier(2).Cost + 5
 
 			local success, _ = ProgressionService.buyCage(userId)
 			expect(success).toBe(true)

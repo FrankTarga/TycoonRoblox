@@ -201,7 +201,7 @@ QuestConfig.Chains = {
 		} },
 		{ Title = "Colossal Proportions", Reward = 180000, XP = 12000, Objectives = {
 			objective("Cage a Titanic+ dinosaur", 1, cagedWith(sizeAtLeast("Titanic"))),
-			objective("Earn $5,000/s", 5000, QuestConfig.incomePerSecond),
+			objective("Earn $1,500/s", 1500, QuestConfig.incomePerSecond),
 		} },
 		{ Title = "The Tyrant King", Reward = 300000, XP = 18000, Objectives = {
 			objective("Cage a Tyrannosaurus Rex", 1, species("TREX")),
@@ -209,77 +209,77 @@ QuestConfig.Chains = {
 	},
 	-- ===== World 2 (rewards continue from the Volcanic Ridge's; targets are a first guess) =====
 	CAPT_CORAL = {
-		{ Title = "Into the Lagoon", Reward = 400000, XP = 20000, Objectives = {
+		{ Title = "Into the Lagoon", Reward = 200000, XP = 20000, Objectives = {
 			objective("Dig 10 fossils in the Coral Lagoon", 10, zoneDigs("CORAL_LAGOON")),
 		} },
-		{ Title = "Wings Over Water", Reward = 500000, XP = 22000, Objectives = {
+		{ Title = "Wings Over Water", Reward = 250000, XP = 22000, Objectives = {
 			objective("Cage a Pterodactylus or Rhamphorhynchus", 1, species("PTERODACTYLUS", "RHAMPHORHYNCHUS")),
 		} },
-		{ Title = "Shell Collector", Reward = 650000, XP = 25000, Objectives = {
+		{ Title = "Shell Collector", Reward = 300000, XP = 25000, Objectives = {
 			objective("Cage an Archelon", 1, species("ARCHELON")),
 			objective("Clean 15 Uncommon+ fossils", 15, stat("UncommonPlusCleaned")),
 		} },
-		{ Title = "A Bigger Pen", Reward = 900000, XP = 28000, Objectives = {
+		{ Title = "A Bigger Pen", Reward = 450000, XP = 28000, Objectives = {
 			objective("Upgrade your cage to level 5", 5, cageLevel),
-			objective("Earn $15,000/s", 15000, QuestConfig.incomePerSecond),
+			objective("Earn $3,000/s", 3000, QuestConfig.incomePerSecond),
 		} },
-		{ Title = "The Long Neck", Reward = 1400000, XP = 34000, Objectives = {
+		{ Title = "The Long Neck", Reward = 700000, XP = 34000, Objectives = {
 			objective("Cage a Plesiosaurus", 1, species("PLESIOSAURUS")),
 		} },
 	},
 	DR_GALE = {
-		{ Title = "Cliffside Dig", Reward = 1500000, XP = 38000, Objectives = {
+		{ Title = "Cliffside Dig", Reward = 600000, XP = 38000, Objectives = {
 			objective("Dig 15 fossils in the Skyreach Cliffs", 15, zoneDigs("SKYREACH_CLIFFS")),
 		} },
-		{ Title = "Crest and Keel", Reward = 1900000, XP = 42000, Objectives = {
+		{ Title = "Crest and Keel", Reward = 800000, XP = 42000, Objectives = {
 			objective("Cage a Tapejara or Nyctosaurus", 1, species("TAPEJARA", "NYCTOSAURUS")),
 		} },
-		{ Title = "Toothed Flyer", Reward = 2400000, XP = 46000, Objectives = {
+		{ Title = "Toothed Flyer", Reward = 1000000, XP = 46000, Objectives = {
 			objective("Cage a Hesperornis", 1, species("HESPERORNIS")),
 			objective("Merge 5 times", 5, stat("TotalMerges")),
 		} },
-		{ Title = "Sky Pen", Reward = 3200000, XP = 52000, Objectives = {
+		{ Title = "Sky Pen", Reward = 1400000, XP = 52000, Objectives = {
 			objective("Upgrade your cage to level 6", 6, cageLevel),
-			objective("Earn $40,000/s", 40000, QuestConfig.incomePerSecond),
+			objective("Earn $6,000/s", 6000, QuestConfig.incomePerSecond),
 		} },
-		{ Title = "Giant of the Cliffs", Reward = 4500000, XP = 60000, Objectives = {
+		{ Title = "Giant of the Cliffs", Reward = 2200000, XP = 60000, Objectives = {
 			objective("Cage a Hatzegopteryx", 1, species("HATZEGOPTERYX")),
 		} },
 	},
 	ABYSSA = {
-		{ Title = "Into the Dark", Reward = 5000000, XP = 65000, Objectives = {
+		{ Title = "Into the Dark", Reward = 1500000, XP = 65000, Objectives = {
 			objective("Dig 20 fossils in the Abyssal Trench", 20, zoneDigs("ABYSSAL_TRENCH")),
 		} },
-		{ Title = "Armored Jaws", Reward = 6000000, XP = 70000, Objectives = {
+		{ Title = "Armored Jaws", Reward = 2000000, XP = 70000, Objectives = {
 			objective("Cage a Dunkleosteus", 1, species("DUNKLEOSTEUS")),
 		} },
-		{ Title = "Deep Elite", Reward = 7500000, XP = 76000, Objectives = {
+		{ Title = "Deep Elite", Reward = 2500000, XP = 76000, Objectives = {
 			objective("Cage a Titanic+ dinosaur", 1, cagedWith(sizeAtLeast("Titanic"))),
-			objective("Earn $100,000/s", 100000, QuestConfig.incomePerSecond),
+			objective("Earn $12,000/s", 12000, QuestConfig.incomePerSecond),
 		} },
-		{ Title = "Bus-Sized Swimmer", Reward = 9500000, XP = 84000, Objectives = {
+		{ Title = "Bus-Sized Swimmer", Reward = 3500000, XP = 84000, Objectives = {
 			objective("Cage a Shonisaurus", 1, species("SHONISAURUS")),
 		} },
-		{ Title = "Monster of the Deep", Reward = 14000000, XP = 95000, Objectives = {
+		{ Title = "Monster of the Deep", Reward = 5000000, XP = 95000, Objectives = {
 			objective("Cage a Kronosaurus", 1, species("KRONOSAURUS")),
 		} },
 	},
 	ADMIRAL_TIDE = {
-		{ Title = "The Last Frontier", Reward = 15000000, XP = 100000, Objectives = {
+		{ Title = "The Last Frontier", Reward = 4000000, XP = 100000, Objectives = {
 			objective("Dig 25 fossils in Leviathan's Reach", 25, zoneDigs("LEVIATHANS_REACH")),
 		} },
-		{ Title = "Ram and Roar", Reward = 18000000, XP = 110000, Objectives = {
+		{ Title = "Ram and Roar", Reward = 5000000, XP = 110000, Objectives = {
 			objective("Cage a Tylosaurus or Liopleurodon", 1, species("TYLOSAURUS", "LIOPLEURODON")),
 		} },
-		{ Title = "Ancient Whale", Reward = 24000000, XP = 120000, Objectives = {
+		{ Title = "Ancient Whale", Reward = 6000000, XP = 120000, Objectives = {
 			objective("Cage a Basilosaurus", 1, species("BASILOSAURUS")),
 			objective("Cage a Diamond+ dinosaur", 1, cagedWith(skinAtLeast("Diamond"))),
 		} },
-		{ Title = "Rulers of Sea and Sky", Reward = 32000000, XP = 135000, Objectives = {
+		{ Title = "Rulers of Sea and Sky", Reward = 8000000, XP = 135000, Objectives = {
 			objective("Cage a Deinosuchus or Quetzalcoatlus", 1, species("DEINOSUCHUS", "QUETZALCOATLUS")),
-			objective("Earn $300,000/s", 300000, QuestConfig.incomePerSecond),
+			objective("Earn $30,000/s", 30000, QuestConfig.incomePerSecond),
 		} },
-		{ Title = "The Megalodon", Reward = 50000000, XP = 160000, Objectives = {
+		{ Title = "The Megalodon", Reward = 15000000, XP = 160000, Objectives = {
 			objective("Cage a Megalodon", 1, species("MEGALODON")),
 		} },
 	},

@@ -48,12 +48,12 @@ CageConfig.MaxLevel = 6
 
 CageConfig.Tiers = {
 	{ Level = 1, Cost = 0,      Capacity = 6,  Skin = "DEFAULT", Name = "Dino Pen" },
-	{ Level = 2, Cost = 20000,  Capacity = 9,  Skin = "DESERT",  Name = "Canyon Pen" },
-	{ Level = 3, Cost = 120000, Capacity = 12, Skin = "TUNDRA",  Name = "Frozen Pen" },
-	{ Level = 4, Cost = 250000, Capacity = 15, Skin = "VOLCANO", Name = "Volcano Pen" },
+	{ Level = 2, Cost = 40000,  Capacity = 9,  Skin = "DESERT",  Name = "Canyon Pen" },
+	{ Level = 3, Cost = 200000, Capacity = 12, Skin = "TUNDRA",  Name = "Frozen Pen" },
+	{ Level = 4, Cost = 600000, Capacity = 15, Skin = "VOLCANO", Name = "Volcano Pen" },
 	-- World 2
-	{ Level = 5, Cost = 2000000, Capacity = 18, Skin = "LAGOON", Name = "Lagoon Pen" },
-	{ Level = 6, Cost = 8000000, Capacity = 21, Skin = "SKY",    Name = "Skyreach Pen" },
+	{ Level = 5, Cost = 4000000, Capacity = 18, Skin = "LAGOON", Name = "Lagoon Pen" },
+	{ Level = 6, Cost = 12000000, Capacity = 21, Skin = "SKY",    Name = "Skyreach Pen" },
 } :: { CageTier }
 
 CageConfig.Skins = {

@@ -17,7 +17,11 @@ EconomyConfig.IncomeTickInterval   = 15    -- Income values are "per 15 s" (a Me
 -- …but they are paid in steps this long, at the same rate (the T-Rex above: ~$1.67 each
 -- second), so the money board climbs every second. Earnings per minute are unchanged.
 EconomyConfig.IncomeStepSeconds    = 1
-EconomyConfig.MaxAccumulatedIncome = 10000 -- Max income a cage can accumulate before collection
+-- A cage slot holds at most IncomeCapSeconds of its dinosaur's income before it must be
+-- collected, and never less than MaxAccumulatedIncome (+ the Collection Vault bonus). A
+-- flat cap alone filled in seconds with World 2 dinosaurs.
+EconomyConfig.MaxAccumulatedIncome = 10000
+EconomyConfig.IncomeCapSeconds     = 20 * 60
 -- Every dinosaur's income is multiplied by this (was 2; back to 1 to slow progression). Income per tick =
 -- BaseIncome × this × size × skin (ItemUtils.getDinosaurIncomePerTick).
 -- Sell prices and the Index discovery reward still use the plain BaseIncome.

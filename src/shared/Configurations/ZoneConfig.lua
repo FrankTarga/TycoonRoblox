@@ -65,10 +65,11 @@ ZoneConfig.Zones = {
 		ZoneID = "DESERT_CANYON",
 		Name = "Desert Canyon",
 		-- Levels/prices spread out so players enjoy each area (≈45 min, 3.5 h and 6.5 h of
-		-- play with the XP curve in EconomyConfig); each price ≈ 10 min of the income a
-		-- player is expected to have at that level.
+		-- play with the XP curve in EconomyConfig).
+		-- Unlock prices: about 5-10 min (World 1) or 15-40 min (World 2) of what a good cage
+		-- of the area before earns (~$90, $250, $700, $2k, $4k, $8k, $15k per second).
 		RequiredLevel = 8,
-		UnlockCost = 7000,
+		UnlockCost = 15000,
 		AvailableFossils = { "GALLIMIMUS_FOOT", "PROTOCERATOPS_FRILL", "OVIRAPTOR_BEAK", "OURANOSAURUS_SAIL", "ANKYLOSAURUS_CLUB",
 			"THERIZINOSAURUS_CLAW", "RAPTOR_CLAW", "STEGOSAURUS_PLATE", "PACHYCEPHALOSAURUS_DOME" },
 		-- earlier areas fade out: the Beginner Site only via Stegosaurus / Pachycephalosaurus (4%)
@@ -91,7 +92,7 @@ ZoneConfig.Zones = {
 		ZoneID = "FROZEN_TUNDRA",
 		Name = "Frozen Tundra",
 		RequiredLevel = 20,
-		UnlockCost = 22000,
+		UnlockCost = 75000,
 		-- no Beginner Site fossils; Desert Canyon ones are rare (5% together)
 		AvailableFossils = { "EDMONTOSAURUS_TEETH", "PACHYRHINOSAURUS_BOSS", "TROODON_SKULL", "NANUQSAURUS_FANG", "CRYOLOPHOSAURUS_CREST",
 			"TRICERATOPS_HORN", "BRACHIOSAURUS_VERTEBRA", "ANKYLOSAURUS_CLUB", "THERIZINOSAURUS_CLAW" },
@@ -114,7 +115,7 @@ ZoneConfig.Zones = {
 		ZoneID = "VOLCANIC_RIDGE",
 		Name = "Volcanic Ridge",
 		RequiredLevel = 32,
-		UnlockCost = 42000,
+		UnlockCost = 250000,
 		-- no Beginner Site or Desert Canyon fossils; Frozen Tundra ones are rare (6% together)
 		AvailableFossils = { "PTERANODON_CREST", "ALLOSAURUS_SKULL", "CARNOTAURUS_HORN", "SPINOSAURUS_SPINE", "MOSASAURUS_JAW",
 			"GIGANOTOSAURUS_FEMUR", "TREX_TOOTH", "CRYOLOPHOSAURUS_CREST", "NANUQSAURUS_FANG" },
@@ -141,7 +142,7 @@ ZoneConfig.Zones = {
 		Name = "Coral Lagoon",
 		World = 2,
 		RequiredLevel = 40,
-		UnlockCost = 500000,
+		UnlockCost = 1500000,
 		RequiresZones = { "BEGINNER_SITE", "DESERT_CANYON", "FROZEN_TUNDRA", "VOLCANIC_RIDGE" },
 		AvailableFossils = { "NOTHOSAURUS_JAW", "PLACODUS_TOOTH_PLATE", "PTERODACTYLUS_WING_FINGER", "ICHTHYOSAURUS_PADDLE",
 			"RHAMPHORHYNCHUS_TAIL_VANE", "ARCHELON_SHELL_PLATE", "PLESIOSAURUS_NECK_VERTEBRA" },
@@ -158,7 +159,7 @@ ZoneConfig.Zones = {
 		Name = "Skyreach Cliffs",
 		World = 2,
 		RequiredLevel = 50,
-		UnlockCost = 1500000,
+		UnlockCost = 4000000,
 		RequiresZones = { "CORAL_LAGOON" },
 		AvailableFossils = { "DIMORPHODON_BEAK", "TAPEJARA_CREST", "NYCTOSAURUS_CREST", "ANHANGUERA_JAW_TIP", "TROPEOGNATHUS_KEEL",
 			"HESPERORNIS_TOOTHED_BEAK", "HATZEGOPTERYX_SKULL", "ARCHELON_SHELL_PLATE", "ICHTHYOSAURUS_PADDLE" },
@@ -176,7 +177,7 @@ ZoneConfig.Zones = {
 		Name = "Abyssal Trench",
 		World = 2,
 		RequiredLevel = 60,
-		UnlockCost = 4000000,
+		UnlockCost = 10000000,
 		RequiresZones = { "SKYREACH_CLIFFS" },
 		AvailableFossils = { "OPHTHALMOSAURUS_EYE_RING", "XIPHACTINUS_FANG", "METRIORHYNCHUS_FLIPPER", "DUNKLEOSTEUS_ARMOR_PLATE",
 			"ELASMOSAURUS_NECK_BONE", "SHONISAURUS_RIB", "KRONOSAURUS_JAW", "TROPEOGNATHUS_KEEL", "HESPERORNIS_TOOTHED_BEAK" },
@@ -194,7 +195,7 @@ ZoneConfig.Zones = {
 		Name = "Leviathan's Reach",
 		World = 2,
 		RequiredLevel = 70,
-		UnlockCost = 10000000,
+		UnlockCost = 25000000,
 		RequiresZones = { "ABYSSAL_TRENCH" },
 		AvailableFossils = { "PLATECARPUS_PADDLE", "TYLOSAURUS_SNOUT", "LIOPLEURODON_TOOTH", "BASILOSAURUS_VERTEBRA", "DEINOSUCHUS_SCUTE",
 			"QUETZALCOATLUS_WING_BONE", "MEGALODON_TOOTH", "DUNKLEOSTEUS_ARMOR_PLATE", "ELASMOSAURUS_NECK_BONE" },

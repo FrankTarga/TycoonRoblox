@@ -12,7 +12,7 @@
 	  6. Placing into an already occupied cage is rejected.
 	  7. Empty cages do not generate income.
 	  8. Occupied cages accumulate passive income over time based on BaseIncome.
-	  9. Accumulated income cannot exceed EconomyConfig.MaxAccumulatedIncome.
+	  9. Accumulated income stops at the cap: IncomeCapSeconds of income, at least MaxAccumulatedIncome.
 	  10. Collecting income adds money to PlayerData, updates statistics, and resets accumulated balance.
 	  11. Collecting from an empty cage or zero-balance cage is rejected.
 	  12. Retrieving a dinosaur clears the cage, deposits dinosaur back into inventory, and collects pending income.
@@ -211,7 +211,7 @@ return function(CarryingService: any, CageService: any)
 			end
 		end)
 
-		it("should cap accumulated income at MaxAccumulatedIncome", function()
+		it("should cap accumulated income at IncomeCapSeconds of the dinosaur's income", function()
 			local dino = makeDinosaur("TREX")
 			if dino then
 				InventoryService.addItem(userId, dino)
@@ -222,7 +222,27 @@ return function(CarryingService: any, CageService: any)
 				CageService.simulateElapsedTime(userId, cageId, EconomyConfig.IncomeTickInterval * 10000)
 
 				local pending = CageService.calculatePendingIncome(userId, cageId)
-				expect(pending).toBe(EconomyConfig.MaxAccumulatedIncome)
+				local capped = math.floor(ItemUtils.getDinosaurIncomePerSecond(dino) * EconomyConfig.IncomeCapSeconds)
+				expect(pending).toBe(math.max(EconomyConfig.MaxAccumulatedIncome, capped))
+
+				-- collecting pays exactly the cap once, never the whole time away
+				local data = DataService.getPlayerData(userId) :: any
+				local before = data.Money
+				expect((CageService.collectIncome(userId, cageId))).toBe(true)
+				expect(data.Money - before).toBe(pending)
+				expect(CageService.calculatePendingIncome(userId, cageId)).toBe(0)
+			end
+		end)
+
+		it("should never cap a slow earner below MaxAccumulatedIncome", function()
+			local fossil = ItemUtils.createFossilItem("IGUANODON_THUMB") :: any
+			local dino = ItemUtils.createDinosaurItem(ItemUtils.createEggItem(fossil) :: any)
+			if dino then
+				InventoryService.addItem(userId, dino)
+				CarryingService.setCarriedItem(userId, dino.ItemUID)
+				CageService.placeDinosaur(userId, cageId)
+				CageService.simulateElapsedTime(userId, cageId, EconomyConfig.IncomeTickInterval * 10000)
+				expect(CageService.calculatePendingIncome(userId, cageId)).toBe(EconomyConfig.MaxAccumulatedIncome)
 			end
 		end)
 

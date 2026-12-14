@@ -7,7 +7,7 @@
 	  1. Validates dinosaur placement into cages (ownership, item type, cage occupancy).
 	  2. Consumes dinosaur from carrying and inventory on placement.
 	  3. Calculates passive income based on dinosaur BaseIncome and elapsed time intervals.
-	  4. Caps accumulated income at EconomyConfig.MaxAccumulatedIncome.
+	  4. Caps accumulated income per slot (EconomyConfig.IncomeCapSeconds, at least MaxAccumulatedIncome).
 	  5. Handles authoritative income collection and PlayerData updates.
 	  6. Supports dinosaur retrieval back to player inventory.
 	  7. Adds prompts to the cages PlotService builds in each player's plot; only the
@@ -717,10 +717,10 @@ local function withFriendBonus(userId: number, amount: number): number
 	return math.floor(amount * FriendService.getIncomeMultiplier(userId))
 end
 
---- Income waiting in a cage, with its fraction of a dollar (not capped).
-local function rawPendingIncome(userId: number, cageId: string): number
-	local cage = getOrCreateCageData(userId, cageId)
-	if not cage or not cage.DinosaurID then
+--- What the dinosaur in a cage pays every IncomeTickInterval, with its owner's bonuses
+--- (0 for an empty cage).
+local function cageIncomePerTick(userId: number, cage: Types.CageData): number
+	if not cage.DinosaurID then
 		return 0
 	end
 
@@ -733,9 +733,18 @@ local function rawPendingIncome(userId: number, cageId: string): number
 	-- × Park Upgrade "Park Hype"
 	-- × Species Mastery (Variant Album: +25% for a species with every size and skin)
 	local owner = DataService.getPlayerData(userId)
-	local perTick = ItemUtils.getDinosaurIncomePerTick(item)
+	return ItemUtils.getDinosaurIncomePerTick(item)
 		* UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(owner, "INCOME"))
 		* AlbumConfig.incomeMultiplier(owner, cage.DinosaurID)
+end
+
+--- Income waiting in a cage, with its fraction of a dollar (not capped).
+local function rawPendingIncome(userId: number, cageId: string): number
+	local cage = getOrCreateCageData(userId, cageId)
+	if not cage or not cage.DinosaurID then
+		return 0
+	end
+	local perTick = cageIncomePerTick(userId, cage)
 
 	-- Paid in small steps (EconomyConfig.IncomeStepSeconds, 1 s) at the same rate as one
 	-- perTick every IncomeTickInterval, so the money visibly climbs every second.
@@ -747,23 +756,26 @@ local function rawPendingIncome(userId: number, cageId: string): number
 	return cage.AccumulatedIncome + paidSeconds * perTick / EconomyConfig.IncomeTickInterval
 end
 
---- A cage's income cap: MaxAccumulatedIncome + the "Collection Vault" upgrade.
-local function incomeCap(userId: number): number
-	return EconomyConfig.MaxAccumulatedIncome
+--- A cage's income cap: IncomeCapSeconds of its dinosaur's income, at least
+--- MaxAccumulatedIncome, + the "Collection Vault" upgrade.
+local function incomeCap(userId: number, cageId: string): number
+	local cage = getOrCreateCageData(userId, cageId)
+	local perSecond = if cage then cageIncomePerTick(userId, cage) / EconomyConfig.IncomeTickInterval else 0
+	return math.max(EconomyConfig.MaxAccumulatedIncome, math.floor(perSecond * EconomyConfig.IncomeCapSeconds))
 		+ UpgradeConfig.storageBonus(UpgradeConfig.getLevel(DataService.getPlayerData(userId), "STORAGE"))
 end
 
 --- Calculates current pending income for a given cage (whole dollars, capped).
 function CageService.calculatePendingIncome(userId: number, cageId: string): number
 	local raw = rawPendingIncome(userId, cageId)
-	return math.clamp(math.floor(raw), 0, incomeCap(userId))
+	return math.clamp(math.floor(raw), 0, incomeCap(userId, cageId))
 end
 
 --- After paying a cage's pending income: restart its clock and keep the fraction of a
 --- dollar that was not paid (nothing is lost between collections; dropped at the cap).
 local function settleCollected(userId: number, cageId: string, cage: Types.CageData)
 	local raw = rawPendingIncome(userId, cageId)
-	cage.AccumulatedIncome = if raw < incomeCap(userId) then raw - math.floor(raw) else 0
+	cage.AccumulatedIncome = if raw < incomeCap(userId, cageId) then raw - math.floor(raw) else 0
 	cage.LastCollectionTime = os.time()
 end
 
