@@ -185,9 +185,34 @@ function ItemUtils.canPlaceInCage(item: Types.ItemData): boolean
 	return item.ItemType == "Dinosaur" or item.ItemType == "Egg"
 end
 
---- Eggs and other items that never leave their owner (no trade, no sale).
+--- A boss reward (egg or dinosaur): never traded, sold or merged.
+function ItemUtils.isBoss(item: Types.ItemData): boolean
+	return item.DinosaurID ~= nil and DinosaurConfig.isBoss(item.DinosaurID)
+end
+
+--- Eggs and boss rewards never leave their owner (no trade, no sale).
 function ItemUtils.isTradeable(item: Types.ItemData): boolean
-	return item.ItemType ~= "Egg"
+	return item.ItemType ~= "Egg" and not ItemUtils.isBoss(item)
+end
+
+--- The egg a player wins from a boss (Medium / Normal; no fossil behind it).
+function ItemUtils.createBossEgg(dinosaurID: string): Types.ItemData?
+	local info = DinosaurConfig.Bosses[dinosaurID]
+	if not info then return nil end
+	local HatchConfig = require(ReplicatedStorage.Configurations.HatchConfig)
+	return {
+		ItemUID    = ItemUtils.generateUID(),
+		ItemType   = "Egg",
+		ConfigID   = dinosaurID .. "_EGG",
+		DinosaurID = dinosaurID,
+		Rarity     = info.Rarity,
+		Quality    = 100,
+		IsCleaned  = false,
+		ObtainedAt = os.time(),
+		SizeTier   = VariantConfig.DefaultSize,
+		SkinTier   = VariantConfig.DefaultSkin,
+		HatchSeconds = HatchConfig.getHatchSeconds(VariantConfig.DefaultSize, info.Rarity),
+	}
 end
 
 ----------------------------------------------------------------------

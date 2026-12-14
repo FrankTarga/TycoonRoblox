@@ -54,7 +54,10 @@ local orderDetail: TextLabel? = nil
 local orderReward: TextLabel? = nil
 local orderButton: TextButton? = nil
 local function getDinosaurs(): { Types.ItemData }
-	local dinos = if InventoryController then InventoryController.getDinosaurs() else {}
+	local dinos: { Types.ItemData } = {}
+	for _, item in if InventoryController then InventoryController.getDinosaurs() else {} do
+		if not ItemUtils.isBoss(item) then table.insert(dinos, item) end
+	end
 	table.sort(dinos, function(a, b)
 		return ItemUtils.getDinosaurSellPrice(a) > ItemUtils.getDinosaurSellPrice(b)
 	end)

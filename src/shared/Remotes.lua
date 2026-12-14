@@ -60,6 +60,10 @@ Remotes.Events = {
 	TradeUpdated         = "TradeUpdated",          -- Server -> Client (trade state or nil: TradeService)
 	TradeInvite          = "TradeInvite",           -- Server -> Client ({ FromUserId, FromName, ExpiresIn })
 
+	-- Boss fights (BossService)
+	BossFight = "BossFight",                        -- Server → Client (kind, payload)
+	BossInput = "BossInput",                        -- Client → Server ("Hit" | "Leave")
+
 	-- Player Data
 	PlayerDataLoaded = "PlayerDataLoaded",          -- Server → Client (initial sync)
 }

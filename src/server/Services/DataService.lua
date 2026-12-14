@@ -313,6 +313,17 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 		raw.NpcQuests = clean
 	end
 
+	-- Boss fights already won: BossID → true
+	do
+		local clean = {}
+		if typeof(raw.BossWins) == "table" then
+			for bossId, won in raw.BossWins do
+				if typeof(bossId) == "string" and won == true then clean[bossId] = true end
+			end
+		end
+		raw.BossWins = clean
+	end
+
 	-- Fossil Delivery: a known fossil and area or no order; the wait never exceeds one cooldown
 	do
 		local DeliveryConfig = require(ReplicatedStorage.Configurations.DeliveryConfig)

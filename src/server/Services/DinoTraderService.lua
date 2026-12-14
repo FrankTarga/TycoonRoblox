@@ -230,7 +230,7 @@ function DinoTraderService.sell(userId: number, itemUIDs: { string }): (boolean,
 	local earned, sold = 0, 0
 	for _, uid in itemUIDs do
 		local item = InventoryService.getItem(userId, uid)
-		if item and item.ItemType == "Dinosaur" then
+		if item and item.ItemType == "Dinosaur" and not ItemUtils.isBoss(item) then
 			if CarryingService.getCarriedUID(userId) == uid then
 				CarryingService.clearCarriedItem(userId)
 			end

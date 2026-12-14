@@ -76,6 +76,8 @@ DinoModels.CageLength = {
 	DEINOSUCHUS = 9,
 	QUETZALCOATLUS = 10,
 	MEGALODON = 11,
+	-- boss rewards
+	BONE_REX = 9.5,
 } :: { [string]: number }
 
 --- The source model of a species, or nil.

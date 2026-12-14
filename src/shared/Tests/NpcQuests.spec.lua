@@ -150,9 +150,11 @@ return function(QuestService: any, DataService: any)
 			expect(data.XP <= EconomyConfig.getXPForLevel(2)).toBe(true)
 		end)
 
-		it("past the last mission the chain is Done", function()
+		it("past the last mission the NPC offers its boss, then the chain is Done", function()
 			local data = fresh()
 			data.NpcQuests.PROF_CROC = { Step = 6, Accepted = false }
+			expect(QuestService.getDialog(data, "PROF_CROC").Mode).toBe("Boss")
+			data.BossWins = { BONE_REX = true }
 			expect(QuestService.getDialog(data, "PROF_CROC").Mode).toBe("Done")
 		end)
 

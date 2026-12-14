@@ -172,7 +172,8 @@ end
 --- Returns whether this call discovered it, and the reward paid.
 function CageService.registerDiscovery(userId: number, dinosaurId: string): (boolean, number)
 	local data = DataService and DataService.getPlayerData(userId)
-	if not data or not DinosaurConfig.getDinosaur(dinosaurId) then
+	-- boss rewards are not part of the Index
+	if not data or not DinosaurConfig.getDinosaur(dinosaurId) or DinosaurConfig.isBoss(dinosaurId) then
 		return false, 0
 	end
 	data.DiscoveredDinosaurs = data.DiscoveredDinosaurs or {}
@@ -238,7 +239,7 @@ function CageService.registerVariant(userId: number, item: any): boolean
 	local data = DataService and DataService.getPlayerData(userId)
 	local dinosaurId = item and item.DinosaurID
 	local dino = dinosaurId and DinosaurConfig.getDinosaur(dinosaurId)
-	if not data or not dino then return false end
+	if not data or not dino or DinosaurConfig.isBoss(dinosaurId) then return false end
 	local size = item.SizeTier or VariantConfig.DefaultSize
 	local skin = item.SkinTier or VariantConfig.DefaultSkin
 	if not VariantConfig.Sizes[size] or not VariantConfig.Skins[skin] then return false end
@@ -1169,6 +1170,7 @@ function CageService.sellCagedDinosaur(userId: number, cageId: any): (boolean, a
 	end
 	local item = cagedItem(cage)
 	if not item then return false, "No dinosaur in this cage" end
+	if ItemUtils.isBoss(item) then return false, "Boss dinosaurs cannot be sold" end
 
 	payPending(userId, data, cageId)
 	local price = ItemUtils.getDinosaurSellPrice(item)
@@ -1342,7 +1344,8 @@ function CageService.getManagerState(userId: number): any
 				IncomePerSecond = ItemUtils.getDinosaurIncomePerSecond(item)
 					* UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(data, "INCOME"))
 					* QuestConfig.chainMultiplier(data),
-				SellPrice = ItemUtils.getDinosaurSellPrice(item),
+				SellPrice = if ItemUtils.isBoss(item) then 0 else ItemUtils.getDinosaurSellPrice(item),
+				Boss = ItemUtils.isBoss(item),
 				Pending = CageService.calculatePendingIncome(userId, cageId),
 			})
 		end

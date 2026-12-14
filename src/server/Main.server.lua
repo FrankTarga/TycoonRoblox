@@ -91,6 +91,7 @@ local NpcService           = require(Services.NpcService)
 local DinoTraderService    = require(Services.DinoTraderService)
 local DeliveryService      = require(Services.DeliveryService)
 local TutorialService      = require(Services.TutorialService)
+local BossService          = require(Services.BossService)
 
 DataService.init()
 InventoryService.init()
@@ -121,6 +122,7 @@ NpcService.init()
 DinoTraderService.init()
 DeliveryService.init() -- Fossil Delivery, the Dino Trader's side quest
 TutorialService.init() -- first-cycle guide for new players
+BossService.init() -- NPC boss fights (BossConfig)
 
 print("[Server] Services initialized.")
 

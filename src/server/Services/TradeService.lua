@@ -229,7 +229,7 @@ function TradeService.setOffer(userId: number, uids: any): (boolean, string)
 			return false, "Item not found"
 		end
 		if not ItemUtils.isTradeable(item) then
-			return false, "Eggs cannot be traded"
+			return false, "Eggs and boss dinosaurs cannot be traded"
 		end
 		seen[uid] = true
 		table.insert(offer, uid)

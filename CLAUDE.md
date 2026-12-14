@@ -98,6 +98,12 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
 - Fossil Buyer (`SellController`, `ShopService.sell`): tick boxes (rarity / size / skin, `ItemUtils.matchesSellFilter`:
   any tick within a group, every ticked group) and a star per fossil (`ItemData.Favorite`, saved;
   `InventoryService.setFavorite`). Starred fossils are never sold or delivered; a trade removes the star.
+- `BossService` + `BossController` — NPC boss fights (`BossConfig`; only Prof. Croc's Bone Rex so far, the owner
+  tests it before the other areas): claiming a whole chain unlocks FIGHT in the NPC dialog → private arena built at
+  runtime far off the map → dodge floor warnings, hit with the shovel when the boss is tired → once, its egg
+  (`PlayerData.BossWins`). Boss species live in `DinosaurConfig.Bosses` (no fossil, not in the Index / Album, never
+  traded, sold or merged); income rule: the most basic dinosaur two areas up, never below the area's best.
+  Model source: `sp_bone_rex` in `blender/brick_dinos.py`.
 - `DinoTraderService` — the Dino Trader tent buys hatched dinosaurs from the backpack (RemoteFunction
   `SellDinosaurs`, price `ItemUtils.getDinosaurSellPrice`); window `DinoTraderController`.
 - Others: `PlotService`, `ShopService`, `ProgressionService`, `UnlockService`, `ParkUpgradeService`, `TravelService`,

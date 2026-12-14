@@ -586,9 +586,30 @@ DinosaurConfig.Dinosaurs = {
 	},
 } :: { [string]: DinosaurInfo }
 
---- Returns a single dinosaur definition by ID, or nil.
+--- Boss rewards (BossConfig). Kept out of Dinosaurs on purpose: they have no fossil, so
+--- they stay out of the Index, the Variant Album and every loop over the roster. They
+--- cannot be traded, sold or merged (ItemUtils.isBoss).
+DinosaurConfig.Bosses = {
+	BONE_REX = {
+		DinosaurID = "BONE_REX",
+		Name = "Bone Rex",
+		Rarity = "Legendary",
+		-- per income tick, like every species; above the best Beginner Site dinosaur (35)
+		BaseIncome = 40,
+		IncubationTime = 0,
+		ModelName = "BoneRexModel",
+		Icon = "rbxthumb://type=Asset&id=73478616198502&w=150&h=150",
+		Description = "A living skeleton dug up by Prof. Croc. Beat it to get its egg.",
+	},
+} :: { [string]: DinosaurInfo }
+
+function DinosaurConfig.isBoss(dinosaurID: string): boolean
+	return DinosaurConfig.Bosses[dinosaurID] ~= nil
+end
+
+--- Returns a single dinosaur definition by ID (boss rewards included), or nil.
 function DinosaurConfig.getDinosaur(dinosaurID: string): DinosaurInfo?
-	return DinosaurConfig.Dinosaurs[dinosaurID]
+	return DinosaurConfig.Dinosaurs[dinosaurID] or DinosaurConfig.Bosses[dinosaurID]
 end
 
 --- Dinosaur Index: money paid once, the first time this species is placed in a cage.

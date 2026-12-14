@@ -25,6 +25,7 @@ local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig
 local UpgradeConfig = require(ReplicatedStorage.Configurations.UpgradeConfig)
 local RewardConfig = require(ReplicatedStorage.Configurations.RewardConfig)
 local NpcConfig = require(ReplicatedStorage.Configurations.NpcConfig)
+local BossConfig = require(ReplicatedStorage.Configurations.BossConfig)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 
 local QuestService = {}
@@ -153,6 +154,11 @@ function QuestService.getDialog(data: any, npcId: string): any
 	local state = stateOf(data, npcId)
 	local quest = QuestConfig.getQuest(npcId, state.Step)
 	if not quest then
+		-- every mission claimed: the NPC's boss waits until it is beaten
+		local boss = BossConfig.getByNpc(npcId)
+		if boss and not BossConfig.isBeaten(data, boss) then
+			return { NpcID = npcId, Mode = "Boss", BossName = boss.Name }
+		end
 		return { NpcID = npcId, Mode = "Done" }
 	end
 	local view = questView(data, npcId, quest)
@@ -179,7 +185,7 @@ local function sendQuests(player: Player, data: any)
 	local marks = {}
 	for _, npc in NpcConfig.Npcs do
 		local dialog = QuestService.getDialog(data, npc.NpcID)
-		local mark = if not dialog then nil elseif dialog.Mode == "Offer" then "!" elseif dialog.Mode == "Ready" then "?" else nil
+		local mark = if not dialog then nil elseif dialog.Mode == "Offer" or dialog.Mode == "Boss" then "!" elseif dialog.Mode == "Ready" then "?" else nil
 		if mark then
 			marks[npc.NpcID] = mark
 			table.insert(keyParts, npc.NpcID .. mark)
@@ -243,6 +249,10 @@ function QuestService.claim(player: Player, npcId: string): (boolean, string)
 	if state.Step > QuestConfig.chainLength(npcId) then
 		QuestService.notice(player, "Quest", "All missions done!", string.format(
 			"Money and XP ×%.2f forever (total ×%.2f)", QuestConfig.ChainBonus, QuestConfig.chainMultiplier(data)))
+		local boss = BossConfig.getByNpc(npcId)
+		if boss then
+			QuestService.notice(player, "Quest", "Boss unlocked!", "Fight the " .. boss.Name)
+		end
 	end
 	lastSent[player.UserId] = nil
 	sendQuests(player, data)
@@ -323,6 +333,11 @@ function QuestService.init()
 				ok, message = QuestService.accept(player, npcId)
 			elseif kind == "Claim" then
 				ok, message = QuestService.claim(player, npcId)
+			elseif kind == "Boss" then
+				local BossService = require(script.Parent.BossService)
+				ok, message = BossService.start(player, npcId)
+				-- no dialog back: the fight starts (or the NPC says why not)
+				return { Success = ok, Message = message }
 			else
 				return { Success = false, Message = "Unknown action" }
 			end

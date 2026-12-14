@@ -204,7 +204,7 @@ function showDialog(dialog: any)
 	dialogGui, dialogNpc = gui, npc.NpcID
 
 	local objectives = if typeof(dialog.Objectives) == "table" then dialog.Objectives else {}
-	local h = 132 + #objectives * 24 + 48
+	local h = if mode == "Boss" then 170 else 132 + #objectives * 24 + 48
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 1)
 	frame.Position = UDim2.new(0.5, 0, 1, -110)
@@ -230,13 +230,15 @@ function showDialog(dialog: any)
 	local name = UIKit.label(band, npc.Name, 22, UIKit.Colors.Text, UIKit.Theme.Font)
 	name.Position = UDim2.fromOffset(14, 0)
 	name.Size = UDim2.new(0.6, 0, 1, 0)
-	local step = UIKit.label(band, string.format("MISSION %d/%d", tonumber(dialog.Step) or 0, tonumber(dialog.Total) or 0), 16, UIKit.Colors.Text, UIKit.Theme.Font)
+	local step = UIKit.label(band, if mode == "Boss" then "BOSS FIGHT"
+		else string.format("MISSION %d/%d", tonumber(dialog.Step) or 0, tonumber(dialog.Total) or 0), 16, UIKit.Colors.Text, UIKit.Theme.Font)
 	step.TextXAlignment = Enum.TextXAlignment.Right
 	step.AnchorPoint = Vector2.new(1, 0)
 	step.Position = UDim2.new(1, -14, 0, 0)
 	step.Size = UDim2.new(0.4, 0, 1, 0)
 
-	local title = UIKit.label(frame, tostring(dialog.Title or ""), 24, UIKit.Colors.Gold, UIKit.Theme.Font)
+	local title = UIKit.label(frame, if mode == "Boss" then tostring(dialog.BossName or "") else tostring(dialog.Title or ""),
+		24, UIKit.Colors.Gold, UIKit.Theme.Font)
 	title.Position = UDim2.fromOffset(16, 46)
 	title.Size = UDim2.new(1, -32, 0, 30)
 
@@ -257,7 +259,8 @@ function showDialog(dialog: any)
 		y += 24
 	end
 
-	local reward = UIKit.label(frame, string.format("Reward:  💵 $%s   ⭐ %s XP", ItemFormat(tonumber(dialog.Reward) or 0), ItemFormat(tonumber(dialog.XP) or 0)), 16, UIKit.Colors.Text)
+	local reward = UIKit.label(frame, if mode == "Boss" then "Reward:  🥚 " .. tostring(dialog.BossName or "") .. " Egg"
+		else string.format("Reward:  💵 $%s   ⭐ %s XP", ItemFormat(tonumber(dialog.Reward) or 0), ItemFormat(tonumber(dialog.XP) or 0)), 16, UIKit.Colors.Text)
 	reward.Position = UDim2.fromOffset(16, y + 6)
 	reward.Size = UDim2.new(1, -32, 0, 24)
 
@@ -272,7 +275,10 @@ function showDialog(dialog: any)
 		b.Activated:Connect(onClick)
 	end
 	local npcId = npc.NpcID
-	if mode == "Offer" then
+	if mode == "Boss" then
+		button("FIGHT!", UIKit.Colors.Danger, -80, 150, function() act(npcId, "Boss") end)
+		button("LATER", UIKit.Colors.Disabled, 80, 150, closeDialog)
+	elseif mode == "Offer" then
 		button("ACCEPT", UIKit.Colors.Buy, -80, 150, function() act(npcId, "Accept") end)
 		button("LATER", UIKit.Colors.Disabled, 80, 150, closeDialog)
 	elseif mode == "Ready" then

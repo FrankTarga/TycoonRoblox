@@ -178,6 +178,7 @@ DinoTraderController.init()
 EggController.init()
 FootstepController.init()
 TutorialController.init()
+require(Controllers:WaitForChild("BossController")).init() -- NPC boss fights
 
 -- Controllers to be hooked in future phases:
 -- local UIController = require(Controllers.UIController)

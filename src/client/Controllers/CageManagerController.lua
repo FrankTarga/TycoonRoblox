@@ -245,6 +245,7 @@ local function buildRow(entry: any, order: number)
 	sell.AnchorPoint = Vector2.new(1, 0.5)
 	sell.Position = UDim2.new(1, -8, 0.5, 0)
 	sell.Size = UDim2.fromOffset(100, 46)
+	sell.Visible = not entry.Boss -- boss rewards are never sold
 
 	-- Two presses: the first only arms the button for a moment.
 	local armedAt = 0

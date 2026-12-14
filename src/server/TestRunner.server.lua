@@ -79,6 +79,7 @@ local function runAllSuites()
 	rewardsSpec(require(ServerScriptService.Services.RewardService)) -- promo code that gives a dinosaur
 	mergeSpec() -- Merge Station: chances, items taken and given once
 	deliverySpec() -- Fossil Delivery: items taken and paid once, migration
+	require(TestsFolder:WaitForChild("Boss.spec"))(require(ServerScriptService.Services.BossService)) -- boss reward
 
 	local results = TestFramework.runAll()
 

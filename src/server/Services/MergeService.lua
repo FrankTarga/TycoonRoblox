@@ -225,6 +225,9 @@ function MergeService.validate(userId: number, itemUIDs: any, mode: any): ({ Typ
 		if item.ItemType ~= "Dinosaur" then
 			return nil, "Only dinosaurs can be merged"
 		end
+		if ItemUtils.isBoss(item) then
+			return nil, "Boss dinosaurs cannot be merged"
+		end
 		table.insert(items, item)
 	end
 
