@@ -9,7 +9,6 @@
 	      ExtractorInsertPrompt   holding a clean fossil, extractor idle
 	      ExtractorCollectPrompt  extractor has an egg ready
 	      CagePlacementPrompt     holding a dinosaur (an egg: click the cage floor, CageController)
-	      CageCollectPrompt       the cage has income waiting (shown on the collect pad)
 	It also highlights the physical buttons under the mouse (machine upgrades, tag
 	UpgradeButton, and zone unlock consoles, tag UnlockButton), and presses them through
 	RequestMachineUpgrade / RequestZoneUnlock when the click comes while a tool is held.
@@ -68,13 +67,6 @@ local function machineAttribute(prompt: ProximityPrompt, name: string): any
 	return nil
 end
 
-local function incomeWaiting(plot: Instance): boolean
-	local pad = plot:FindFirstChild("SpawnPad")
-	local board = if pad then pad:FindFirstChild("IncomeDisplay") else nil
-	local amount = if board then board:FindFirstChild("Amount") else nil
-	return amount ~= nil and amount:IsA("TextLabel") and amount.Text ~= "$0"
-end
-
 --- Whether an action prompt on the player's own plot is useful right now
 --- (nil: not an action prompt, leave it as the server set it).
 local RULES: { [string]: (prompt: ProximityPrompt, plot: Instance) -> boolean } = {
@@ -97,9 +89,6 @@ local RULES: { [string]: (prompt: ProximityPrompt, plot: Instance) -> boolean } 
 	CagePlacementPrompt = function(prompt)
 		if prompt.ActionText ~= "Place Dinosaur" then prompt.ActionText = "Place Dinosaur" end
 		return heldItem() == "Dinosaur"
-	end,
-	CageCollectPrompt = function(_, plot)
-		return incomeWaiting(plot)
 	end,
 }
 

@@ -210,12 +210,6 @@ local function cleaning(t: Model)
 	boneAt(crate * CFrame.new(0.35, 1.7, 0.2) * CFrame.Angles(0, 0, math.rad(70)), 1, 0.26)
 	local label = part("CrateLabel", Vector3.new(1.05, 0.5, 0.06), crate * CFrame.new(0, 0.7, -0.79), Color3.fromRGB(236, 214, 164))
 	Kit.sign(label, Enum.NormalId.Front, "BONES", darkWood)
-
-	-- level post by the right post
-	local post = at(-4.55, floorY, -2.5)
-	part("LevelPost", Vector3.new(0.3, 1.6, 0.3), post * CFrame.new(0, 0.8, 0), darkWood, Mat.Wood)
-	local board = part("LevelBoard", Vector3.new(1.55, 0.9, 0.25), post * CFrame.new(0, 2, 0), wood, Mat.WoodPlanks)
-	Kit.sign(board, Enum.NormalId.Front, "LV. 1", Color3.fromRGB(255, 238, 205))
 end
 
 --- Redresses only the Cleaning Station template (the other builders replace parts).

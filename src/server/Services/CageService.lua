@@ -1368,6 +1368,11 @@ local function attachPromptsToCage(cage: Instance)
 	end
 	if not basePart then return end
 
+	-- income is collected on the plot's pad, not at the cage (templates saved earlier
+	-- may still carry the old prompt)
+	local old = basePart:FindFirstChild("CageCollectPrompt")
+	if old then old:Destroy() end
+
 	if not basePart:FindFirstChild("CagePlacementPrompt") then
 		local placePrompt = Instance.new("ProximityPrompt")
 		placePrompt.Name = "CagePlacementPrompt"
@@ -1377,15 +1382,6 @@ local function attachPromptsToCage(cage: Instance)
 		placePrompt.MaxActivationDistance = 12
 		placePrompt.RequiresLineOfSight = false
 		placePrompt.Parent = basePart
-
-		local collectPrompt = Instance.new("ProximityPrompt")
-		collectPrompt.Name = "CageCollectPrompt"
-		collectPrompt.ActionText = "Collect Income"
-		collectPrompt.ObjectText = "Dinosaur Cage"
-		collectPrompt.HoldDuration = 0
-		collectPrompt.MaxActivationDistance = 12
-		collectPrompt.RequiresLineOfSight = false
-		collectPrompt.Parent = basePart
 
 		local retrievePrompt = Instance.new("ProximityPrompt")
 		retrievePrompt.Name = "CageRetrievePrompt"
@@ -1400,15 +1396,10 @@ local function attachPromptsToCage(cage: Instance)
 	-- One key per action: prompts sharing a key on Exclusivity OnePerButton hide each
 	-- other, which left "Place Dinosaur" unreachable behind "Retrieve Dinosaur".
 	local placePrompt = basePart:FindFirstChild("CagePlacementPrompt") :: ProximityPrompt?
-	local collectPrompt = basePart:FindFirstChild("CageCollectPrompt") :: ProximityPrompt?
 	local retrievePrompt = basePart:FindFirstChild("CageRetrievePrompt") :: ProximityPrompt?
 	if placePrompt then
 		placePrompt.KeyboardKeyCode = Enum.KeyCode.E
 		placePrompt.GamepadKeyCode = Enum.KeyCode.ButtonX
-	end
-	if collectPrompt then
-		collectPrompt.KeyboardKeyCode = Enum.KeyCode.F
-		collectPrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
 	end
 	if retrievePrompt then
 		retrievePrompt.KeyboardKeyCode = Enum.KeyCode.R

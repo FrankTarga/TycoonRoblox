@@ -7,8 +7,7 @@
 	  1. CagePlacementPrompt: Validates carried dinosaur and fires RequestPlaceDinosaur.
 	     Eggs: a click on the player's own cage floor while holding one fires
 	     RequestPlaceEgg(cage, point); a ring on the floor shows the spot.
-	  2. CageCollectPrompt: Fires RequestCollectIncome.
-	  3. Listens to CageUpdated and MoneyUpdated events to provide player feedback.
+	  2. Listens to CageUpdated and MoneyUpdated events to provide player feedback.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -26,7 +25,6 @@ local player = Players.LocalPlayer
 local CarryController = nil
 
 local requestPlaceDinosaurRemote: RemoteEvent? = nil
-local requestCollectIncomeRemote: RemoteEvent? = nil
 local cageUpdatedRemote: RemoteEvent? = nil
 local moneyUpdatedRemote: RemoteEvent? = nil
 
@@ -96,16 +94,6 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 		pendingRequest = true
 		if requestPlaceDinosaurRemote then
 			requestPlaceDinosaurRemote:FireServer(cage, cageId)
-		end
-		task.delay(1.5, function() pendingRequest = false end)
-
-	-- -----------------------------------------------------------
-	-- Collect Income
-	-- -----------------------------------------------------------
-	elseif prompt.Name == "CageCollectPrompt" then
-		pendingRequest = true
-		if requestCollectIncomeRemote then
-			requestCollectIncomeRemote:FireServer(cage, cageId)
 		end
 		task.delay(1.5, function() pendingRequest = false end)
 	end
@@ -249,7 +237,6 @@ function CageController.init()
 	if remoteEvents then
 		requestPlaceDinosaurRemote = remoteEvents:WaitForChild("RequestPlaceDinosaur", 5) :: RemoteEvent?
 		requestPlaceEggRemote      = remoteEvents:WaitForChild("RequestPlaceEgg", 5) :: RemoteEvent?
-		requestCollectIncomeRemote = remoteEvents:WaitForChild("RequestCollectIncome", 5) :: RemoteEvent?
 		cageUpdatedRemote          = remoteEvents:WaitForChild("CageUpdated", 5) :: RemoteEvent?
 		moneyUpdatedRemote         = remoteEvents:WaitForChild("MoneyUpdated", 5) :: RemoteEvent?
 
