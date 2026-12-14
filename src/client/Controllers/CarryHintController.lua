@@ -2,8 +2,8 @@
 --[[
 	CarryHintController
 	The inventory is the Backpack window (BackpackController; the items are Tools made
-	by BackpackService). This controller only adds a small bar above the Backpack
-	button while an item is held, saying what it is and where it goes next.
+	by BackpackService). This controller only shows a small bar above the hotbar for a
+	few seconds after an item is picked up, saying what it is and where it goes next.
 ]]
 
 local Players = game:GetService("Players")
@@ -18,6 +18,9 @@ local CarryHintController = {}
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
+
+local SHOW_SECONDS = 4
+local shown = 0 -- counts showings, so an older timer does not hide a newer one
 
 local CarryController = nil
 local bar: Frame? = nil
@@ -49,6 +52,11 @@ local function refresh()
 	hint.Text = nextStep(item)
 	stripe.BackgroundColor3 = color
 	bar.Visible = true
+	shown += 1
+	local this = shown
+	task.delay(SHOW_SECONDS, function()
+		if this == shown and bar then bar.Visible = false end
+	end)
 end
 
 local function build()

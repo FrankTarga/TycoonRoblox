@@ -350,8 +350,9 @@ function TradeController.init()
 	gui.Parent = playerGui
 	sideGui = gui
 
-	-- side button (right column)
-	local button = UIKit.sideButton("TradeButton", "🤝", "Trade", PINK, "Right", 4)
+	-- in the right column's Social menu
+	local social = UIKit.sideMenu("SocialButton", "👥", "Social", Color3.fromRGB(70, 190, 90), "Right", 3)
+	local button = UIKit.menuButton(social, "TradeButton", "🤝", "Trade", PINK, 3)
 
 	local w = UIKit.window(playerGui, "TradePickGui", "🤝 TRADE WITH…", 420, 380)
 	pickWindow = w

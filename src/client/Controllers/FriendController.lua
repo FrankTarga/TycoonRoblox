@@ -55,8 +55,9 @@ local function refresh()
 end
 
 local function build()
-	-- right column, under the cage manager (paw)
-	local button = UIKit.sideButton("InviteButton", "👥", "Invite", GREEN, "Right", 2)
+	-- in the right column's Social menu
+	local social = UIKit.sideMenu("SocialButton", "👥", "Social", GREEN, "Right", 3)
+	local button = UIKit.menuButton(social, "InviteButton", "💌", "Invite", GREEN, 1)
 
 	-- current bonus, a badge on the corner ("+10%" = what one friend gives)
 	local badge = Instance.new("TextLabel")
@@ -76,8 +77,8 @@ local function build()
 	hint.Visible = false
 	hint.BackgroundTransparency = 0.2
 	hint.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
-	hint.AnchorPoint = Vector2.new(1, 0.5)
-	hint.Position = UDim2.new(0, -8, 0.5, 0) -- to the left of the button (right edge of the screen)
+	hint.AnchorPoint = Vector2.new(0.5, 0)
+	hint.Position = UDim2.new(0.5, 0, 1, 6) -- under the button (the menu has buttons beside it)
 	hint.ZIndex = 4
 	hint.Size = UDim2.fromOffset(240, 24)
 	hint.TextXAlignment = Enum.TextXAlignment.Center

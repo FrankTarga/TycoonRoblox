@@ -89,7 +89,7 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   `SellDinosaurs`, price `ItemUtils.getDinosaurSellPrice`); window `DinoTraderController`.
 - Others: `PlotService`, `ShopService`, `ProgressionService`, `UnlockService`, `ParkUpgradeService`, `TravelService`,
   `RewardService`, `AnnounceService`, `EventService`, `LeaderboardService`, `FriendService`, `VisitService`, `TradeService`.
-- UI is built in code (`src/client/UI/UIKit.lua` for windows, buttons, side buttons).
+- UI is built in code (`src/client/UI/UIKit.lua` for windows, buttons, side buttons). Keep the screen light (owner's request): side buttons are small squares, rarer ones go in the `Social` / `More` menus (`UIKit.sideMenu`), Daily shows only while claimable, the hotbar is the game's own (`BackpackController`; Roblox's is off) and only the nearest caged dinosaur shows its name tag.
 
 Locked areas: `ZoneAreaConfig` (gate on the map's arch + the ground that needs the unlock), `ZoneGates` (toy-brick
 wall in World 1 and on the lagoon's neck, padlocked gate on the World 2 bridges; `Persistent` models) and

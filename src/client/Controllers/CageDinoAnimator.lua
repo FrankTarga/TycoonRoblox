@@ -13,9 +13,12 @@
 	rotates around the point of it nearest to the body; a Jaw (modelled closed) follows the
 	head and opens around its back-top edge every few seconds.
 	Only dinosaurs within ANIMATE_DISTANCE of the camera are animated.
+	Name tags (DinoTag, CageService): only the one of the dinosaur nearest the player shows,
+	within TAG_DISTANCE, so a full cage is not a pile of overlapping signs.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -23,6 +26,7 @@ local CageDinoAnimator = {}
 
 local TAG = "CageDinosaur"
 local ANIMATE_DISTANCE = 140
+local TAG_DISTANCE = 22 -- studs on the ground, from the player
 local WALK_SPEED = 2.4 -- studs per second
 local TURN_SPEED = 3 -- radians per second
 local MOUTH_OPEN_ANGLE = 0.38 -- radians the jaw drops when the mouth opens
@@ -308,7 +312,37 @@ local function step(dino: Dino, dt: number, now: number)
 	Workspace:BulkMoveTo(dino.parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
+local function showNearestTag()
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local nearest: BillboardGui? = nil
+	local best = TAG_DISTANCE
+	for _, model in CollectionService:GetTagged(TAG) do
+		local tag = model:FindFirstChild("DinoTag", true)
+		if tag and tag:IsA("BillboardGui") then
+			tag.Enabled = false
+			local adornee = tag.Adornee
+			if root and root:IsA("BasePart") and adornee and adornee:IsA("BasePart") then
+				local distance = ((adornee.Position - root.Position) * Vector3.new(1, 0, 1)).Magnitude
+				if distance < best then
+					nearest, best = tag, distance
+				end
+			end
+		end
+	end
+	if nearest then
+		nearest.Enabled = true
+	end
+end
+
 function CageDinoAnimator.init()
+	task.spawn(function()
+		while true do
+			showNearestTag()
+			task.wait(0.2)
+		end
+	end)
+
 	local function added(instance: Instance)
 		if instance:IsA("Model") then
 			-- wait a frame so all of the model's parts have arrived

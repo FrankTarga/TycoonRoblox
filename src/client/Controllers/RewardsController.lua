@@ -33,6 +33,7 @@ local HUDController = nil
 
 local sideGui: ScreenGui? = nil
 local dailyBadge: TextLabel? = nil
+local dailySideButton: TextButton? = nil -- shown only while there is a reward to claim
 local dailyWindow: UIKit.Window? = nil
 local dayCards: { Frame } = {}
 local claimButton: TextButton? = nil
@@ -82,6 +83,9 @@ end
 local function renderDaily()
 	if dailyBadge then
 		dailyBadge.Visible = status ~= nil and status.CanClaim == true
+	end
+	if dailySideButton then
+		dailySideButton.Visible = status ~= nil and status.CanClaim == true
 	end
 	if not dailyWindow or not status then return end
 	for i, card in dayCards do
@@ -316,9 +320,11 @@ function RewardsController.init()
 	gui.Parent = playerGui
 	sideGui = gui
 
-	-- left column, under Índice
+	-- left column, under Index, only while today's reward is waiting
 	local daily = UIKit.sideButton("DailyButton", "🎁", "Daily", Color3.fromRGB(90, 215, 40), "Left", 2)
 	daily.Activated:Connect(RewardsController.openDaily)
+	daily.Visible = false
+	dailySideButton = daily
 	local badge = UIKit.label(daily, "!", 20, Color3.new(1, 1, 1), Enum.Font.FredokaOne)
 	badge.TextXAlignment = Enum.TextXAlignment.Center
 	badge.BackgroundTransparency = 0
@@ -332,7 +338,11 @@ function RewardsController.init()
 	UIKit.stroke(badge, UIKit.Theme.Outline, 2.5)
 	dailyBadge = badge
 
-	local codes = UIKit.sideButton("CodesButton", "🎟️", "Codes", PURPLE, "Left", 3)
+	-- Codes (and Daily, any time) in the right column's More menu
+	local more = UIKit.sideMenu("MoreButton", "➕", "More", Color3.fromRGB(110, 120, 150), "Right", 4)
+	local dailyEntry = UIKit.menuButton(more, "DailyMenuButton", "🎁", "Daily", Color3.fromRGB(90, 215, 40), 1)
+	dailyEntry.Activated:Connect(RewardsController.openDaily)
+	local codes = UIKit.menuButton(more, "CodesButton", "🎟️", "Codes", PURPLE, 2)
 	codes.Activated:Connect(function()
 		if codeWindow then
 			codeWindow.Gui.Enabled = not codeWindow.Gui.Enabled

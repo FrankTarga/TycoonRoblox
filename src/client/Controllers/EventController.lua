@@ -48,6 +48,7 @@ local function render()
 	local now = Workspace:GetServerTimeNow()
 	local lines = {}
 	local color: Color3? = nil
+	local soon = false -- the shower starts within a minute
 	for id, endsAt in getActive() do
 		local info = EventConfig.Events[id]
 		if info then
@@ -58,14 +59,17 @@ local function render()
 	if #lines == 0 then
 		local nextShower = ReplicatedStorage:GetAttribute("NextMeteorShower")
 		if typeof(nextShower) == "number" then
-			table.insert(lines, string.format('☄️ Meteors in %s', clock(nextShower - now)))
+			soon = nextShower - now <= 60
+			table.insert(lines, string.format(if soon then "☄️ Meteors in %s" else "☄️ %s", clock(nextShower - now)))
 		end
 	end
-	label.TextSize = if color then 20 else 24
+	label.TextSize = if color then 20 elseif soon then 22 else 16
 	label.Text = table.concat(lines, "\n")
 	label.Visible = #lines > 0
-	-- the countdown alone fits a short pill; running events need room for their text
-	label.Size = UDim2.fromOffset(if color then 540 else 360, 44 * math.max(1, #lines))
+	-- the countdown alone is a small pill (longer in its last minute); running events
+	-- need room for their text
+	label.Size = if color then UDim2.fromOffset(540, 44 * math.max(1, #lines))
+		else UDim2.fromOffset(if soon then 260 else 96, if soon then 40 else 28)
 	if stroke then
 		stroke.Color = color or Color3.fromRGB(90, 100, 130)
 	end

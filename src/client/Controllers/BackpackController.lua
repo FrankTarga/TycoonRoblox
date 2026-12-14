@@ -1,8 +1,9 @@
 --!strict
 --[[
 	BackpackController
-	The inventory window ("🎒 Backpack"): a sorted view next to Roblox's own hotbar/inventory
-	(both stay on; the hotbar lists every fossil, egg and dinosaur mixed together).
+	The inventory window ("🎒 Backpack"), a sorted view, and the game's own hotbar (it
+	replaces Roblox's, which wrote long names): the first HOTBAR_SLOTS items as squares
+	with a picture and the rarity colour, keys 1-9 and gamepad L1/R1, "+N" for the rest.
 
 	  - A Backpack button in the left side column (with the item count) and the B key open it.
 	  - Three tabs: 🦴 Fossils, 🦖 Dinosaurs, 🥚 Eggs, each with its count. Cards are sorted
@@ -10,8 +11,8 @@
 	  - Clicking a card holds that item (RequestCarryItem, through CarryController);
 	    clicking the held item again puts it away. The held card has a green outline.
 
-	The items are Tools in the player's Backpack (BackpackService on the server), so they
-	also show in Roblox's hotbar. Holding goes through CarryingService.
+	The items are Tools in the player's Backpack (BackpackService on the server). Holding
+	goes through CarryingService.
 ]]
 
 local Players = game:GetService("Players")
@@ -49,6 +50,10 @@ local emptyLabel: TextLabel? = nil
 local tabButtons: { [string]: TextButton } = {}
 local countBadge: TextLabel? = nil
 local currentTab = "Fossil"
+
+local HOTBAR_SLOTS = 9
+local SLOT = 56
+local hotbar: Frame? = nil
 
 -------------------------------------------------------------------------
 -- HELPERS
@@ -230,6 +235,166 @@ function BackpackController.toggle()
 end
 
 -------------------------------------------------------------------------
+-- HOTBAR
+-------------------------------------------------------------------------
+
+local function toggleHold(itemUID: string)
+	if not CarryController then return end
+	if CarryController.getCarriedUID() == itemUID then
+		CarryController.dropItem()
+	else
+		CarryController.carryItem(itemUID)
+	end
+end
+
+local function hotbarItems(): { any }
+	return if InventoryController then InventoryController.getInventory() else {}
+end
+
+local function slotButton(order: number): TextButton
+	local b = Instance.new("TextButton")
+	b.Name = "Slot" .. order
+	b.Text = ""
+	b.LayoutOrder = order
+	b.Size = UDim2.fromOffset(SLOT, SLOT)
+	b.BackgroundColor3 = UIKit.Colors.Panel
+	b.BackgroundTransparency = 0.2
+	b.BorderSizePixel = 0
+	b.Parent = hotbar
+	UIKit.corner(b, 8)
+	return b
+end
+
+local function renderHotbar()
+	local frame = hotbar
+	if not frame then return end
+	for _, child in frame:GetChildren() do
+		if child:IsA("GuiObject") then child:Destroy() end
+	end
+	local items = hotbarItems()
+	local heldUID = if CarryController then CarryController.getCarriedUID() else nil
+
+	for i = 1, math.min(#items, HOTBAR_SLOTS) do
+		local item = items[i]
+		local held = item.ItemUID == heldUID
+		local b = slotButton(i)
+		if held then b.BackgroundColor3 = Color3.fromRGB(52, 96, 66) end
+		UIKit.stroke(b, if held then HELD else ItemUtils.getRarityColor(item), if held then 4 else 2.5)
+
+		local image = if item.ItemType == "Dinosaur" then speciesIcon(item) else nil
+		if image then
+			local pic = Instance.new("ImageLabel")
+			pic.BackgroundTransparency = 1
+			pic.Image = image
+			pic.ScaleType = Enum.ScaleType.Fit
+			pic.Position = UDim2.fromOffset(5, 5)
+			pic.Size = UDim2.new(1, -10, 1, -10)
+			pic.Parent = b
+		else
+			local emoji = if item.ItemType == "Fossil" then "🦴" elseif item.ItemType == "Egg" then "🥚" else "🦖"
+			local icon = UIKit.label(b, emoji, 14, UIKit.Colors.Text, Enum.Font.GothamBold)
+			icon.TextScaled = true
+			icon.TextXAlignment = Enum.TextXAlignment.Center
+			icon.Position = UDim2.fromOffset(10, 8)
+			icon.Size = UDim2.new(1, -20, 1, -20)
+		end
+
+		local number = UIKit.label(b, tostring(i), 11, UIKit.Colors.SubText, Enum.Font.GothamBold)
+		number.Position = UDim2.fromOffset(4, 1)
+		number.Size = UDim2.fromOffset(12, 14)
+		if item.ItemType == "Fossil" and item.IsCleaned then
+			local clean = UIKit.label(b, "✨", 12, UIKit.Colors.Text, Enum.Font.GothamBold)
+			clean.TextXAlignment = Enum.TextXAlignment.Right
+			clean.Position = UDim2.new(1, -20, 0, 1)
+			clean.Size = UDim2.fromOffset(17, 15)
+		end
+		-- a special skin, else a special size, in its colour
+		local size = VariantConfig.getSize(item.SizeTier)
+		local skin = VariantConfig.getSkin(item.SkinTier)
+		local variant = if skin.Name ~= VariantConfig.DefaultSkin then skin
+			elseif size.Name ~= VariantConfig.DefaultSize then size
+			else nil
+		if variant then
+			local tag = UIKit.label(b, variant.DisplayName, 10, variant.Color, Enum.Font.GothamBlack)
+			tag.TextXAlignment = Enum.TextXAlignment.Center
+			tag.TextStrokeTransparency = 0.2
+			tag.Position = UDim2.new(0, 2, 1, -13)
+			tag.Size = UDim2.new(1, -4, 0, 12)
+		end
+
+		b.Activated:Connect(function()
+			toggleHold(item.ItemUID)
+		end)
+	end
+
+	if #items > HOTBAR_SLOTS then
+		local more = slotButton(HOTBAR_SLOTS + 1)
+		UIKit.stroke(more, UIKit.Colors.Stroke, 2)
+		local t = UIKit.label(more, "+" .. (#items - HOTBAR_SLOTS), 18, UIKit.Colors.Text, UIKit.Theme.Font)
+		t.TextXAlignment = Enum.TextXAlignment.Center
+		t.Size = UDim2.fromScale(1, 1)
+		more.Activated:Connect(BackpackController.toggle)
+	end
+end
+
+local function buildHotbar()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Hotbar"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 2
+	gui.Parent = playerGui
+
+	local frame = Instance.new("Frame")
+	frame.Name = "Slots"
+	frame.BackgroundTransparency = 1
+	frame.AnchorPoint = Vector2.new(0.5, 1)
+	frame.Position = UDim2.new(0.5, 0, 1, -10)
+	frame.Size = UDim2.fromOffset(0, SLOT)
+	frame.AutomaticSize = Enum.AutomaticSize.X
+	frame.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = frame
+	-- smaller on narrow screens, so it stays clear of the money and level block
+	local scale = Instance.new("UIScale")
+	scale.Parent = frame
+	local function fit()
+		scale.Scale = math.clamp(gui.AbsoluteSize.X / 1400, 0.65, 1)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+	hotbar = frame
+end
+
+--- Keys 1-9 pick a slot; L1/R1 walk the slots (and past the end, hands free).
+local function onHotbarInput(key: Enum.KeyCode)
+	local items = hotbarItems()
+	local count = math.min(#items, HOTBAR_SLOTS)
+	local digits = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five,
+		Enum.KeyCode.Six, Enum.KeyCode.Seven, Enum.KeyCode.Eight, Enum.KeyCode.Nine }
+	local slot = table.find(digits, key)
+	if slot then
+		if slot <= count then toggleHold(items[slot].ItemUID) end
+		return
+	end
+	local step = if key == Enum.KeyCode.ButtonR1 then 1 elseif key == Enum.KeyCode.ButtonL1 then -1 else 0
+	if step == 0 or count == 0 or not CarryController then return end
+	local current = 0
+	for i = 1, count do
+		if items[i].ItemUID == CarryController.getCarriedUID() then current = i end
+	end
+	local nextSlot = (current + step) % (count + 1)
+	if nextSlot == 0 then
+		CarryController.dropItem()
+	else
+		CarryController.carryItem(items[nextSlot].ItemUID)
+	end
+end
+
+-------------------------------------------------------------------------
 -- BUILD
 -------------------------------------------------------------------------
 
@@ -299,7 +464,7 @@ local function build()
 	empty.Visible = false
 	emptyLabel = empty
 
-	-- Backpack button in the left column, under Teleport (Roblox's hotbar stays at the bottom)
+	-- Backpack button in the left column, under Teleport
 	local button = UIKit.sideButton("BackpackButton", "🎒", "Backpack", BROWN, "Left", 5)
 	local badge = UIKit.label(button, "0", 16, UIKit.Colors.Text, UIKit.Theme.Font)
 	badge.Name = "Count"
@@ -324,11 +489,11 @@ function BackpackController.init()
 	InventoryController = require(script.Parent:WaitForChild("InventoryController"))
 	CarryController = require(script.Parent:WaitForChild("CarryController"))
 
-	-- Roblox's own hotbar/inventory stays on too: the window is an extra, sorted view.
+	-- Roblox's own hotbar is off: the game draws its own (buildHotbar).
 	task.spawn(function()
 		for _ = 1, 10 do
 			local ok = pcall(function()
-				StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
+				StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 			end)
 			if ok then break end
 			task.wait(0.5)
@@ -336,14 +501,20 @@ function BackpackController.init()
 	end)
 
 	build()
+	buildHotbar()
 	InventoryController.InventoryChanged:Connect(refresh)
 	CarryController.CarriedItemChanged:Connect(refresh)
+	InventoryController.InventoryChanged:Connect(renderHotbar)
+	CarryController.CarriedItemChanged:Connect(renderHotbar)
 	refresh()
+	renderHotbar()
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then return end
 		if input.KeyCode == Enum.KeyCode.B then
 			BackpackController.toggle()
+		else
+			onHotbarInput(input.KeyCode)
 		end
 	end)
 

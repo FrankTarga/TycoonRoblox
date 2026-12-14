@@ -133,8 +133,9 @@ local function build()
 		w.Gui.Enabled = false
 	end)
 
-	-- side button (right column)
-	local button = UIKit.sideButton("VisitButton", "🏞️", "Visit", TEAL, "Right", 3)
+	-- in the right column's Social menu
+	local social = UIKit.sideMenu("SocialButton", "👥", "Social", Color3.fromRGB(70, 190, 90), "Right", 3)
+	local button = UIKit.menuButton(social, "VisitButton", "🏞️", "Visit", TEAL, 2)
 	button.Activated:Connect(VisitController.open)
 end
 

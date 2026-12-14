@@ -10,7 +10,7 @@
 	  UIKit.corner / stroke / textStroke / gradient
 	  UIKit.label / button / setButton / window
 	  UIKit.pressFeedback(btn, lip?)  hover grow + press sink
-	  UIKit.sideButton(...)       the big buttons on the screen edges:
+	  UIKit.sideButton(...)       the square buttons on the screen edges (sideMenu groups some):
 	                               "Left"  = wide (icon + name), left column
 	                               "Right" = square (icon + small name), right column
 ]]
@@ -280,7 +280,9 @@ end
 -- SIDE BUTTONS (screen edges)
 -------------------------------------------------------------------------
 
+local SIDE_SIZE = 66 -- side buttons are squares of this size
 local sideColumns: { [string]: Frame } = {}
+local flyouts: { [string]: Frame } = {} -- menu name → its row of buttons
 
 local function column(side: string): Frame
 	local existing = sideColumns[side]
@@ -305,15 +307,15 @@ local function column(side: string): Frame
 	if side == "Left" then
 		f.AnchorPoint = Vector2.new(0, 0.5)
 		f.Position = UDim2.new(0, 16, 0.5, -30)
-		f.Size = UDim2.fromOffset(206, 0)
+		f.Size = UDim2.fromOffset(SIDE_SIZE, 0)
 	else
 		f.AnchorPoint = Vector2.new(1, 0.5)
 		f.Position = UDim2.new(1, -14, 0.5, 0)
-		f.Size = UDim2.fromOffset(84, 0)
+		f.Size = UDim2.fromOffset(SIDE_SIZE, 0)
 	end
 	f.Parent = gui
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 12)
+	layout.Padding = UDim.new(0, 10)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.HorizontalAlignment = if side == "Left" then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Right
 	layout.Parent = f
@@ -341,22 +343,18 @@ local function column(side: string): Frame
 	return f
 end
 
---- A big side button. side "Left": wide, icon on the left and the name in big
---- text; "Right": square with the icon and a small name. `order` sorts the column.
---- Badges can be parented to the returned button (top-right corner = (1, 0)).
-function UIKit.sideButton(name: string, icon: string, caption: string, color: Color3, side: string, order: number): TextButton
-	local wide = side == "Left"
+local function squareButton(parent: Instance, name: string, icon: string, caption: string, color: Color3, order: number): TextButton
 	local b = Instance.new("TextButton")
 	b.Name = name
 	b.AutoButtonColor = true
 	b.Text = ""
 	b.LayoutOrder = order
-	b.Size = if wide then UDim2.fromOffset(200, 64) else UDim2.fromOffset(78, 78)
+	b.Size = UDim2.fromOffset(SIDE_SIZE, SIDE_SIZE)
 	b.BackgroundColor3 = color
 	b.BorderSizePixel = 0
-	b.Parent = column(side)
+	b.Parent = parent
 	UIKit.corner(b, 10)
-	UIKit.stroke(b, UIKit.Theme.Outline, 3.5)
+	UIKit.stroke(b, UIKit.Theme.Outline, 3)
 	UIKit.gradient(b, 0.3)
 
 	local iconLabel = Instance.new("TextLabel")
@@ -365,6 +363,8 @@ function UIKit.sideButton(name: string, icon: string, caption: string, color: Co
 	iconLabel.Font = Enum.Font.GothamBold
 	iconLabel.TextScaled = true
 	iconLabel.Text = icon
+	iconLabel.Position = UDim2.fromScale(0.1, 0.05)
+	iconLabel.Size = UDim2.fromScale(0.8, 0.56)
 	iconLabel.Parent = b
 
 	local text = Instance.new("TextLabel")
@@ -374,22 +374,60 @@ function UIKit.sideButton(name: string, icon: string, caption: string, color: Co
 	text.TextScaled = true
 	text.TextColor3 = Color3.new(1, 1, 1)
 	text.Text = caption
+	text.Position = UDim2.fromScale(0.04, 0.62)
+	text.Size = UDim2.fromScale(0.92, 0.32)
 	text.Parent = b
-	UIKit.textStroke(text, if wide then 3 else 2)
-
-	if wide then
-		iconLabel.Position = UDim2.fromOffset(8, 7)
-		iconLabel.Size = UDim2.fromOffset(50, 50)
-		text.TextXAlignment = Enum.TextXAlignment.Left
-		text.Position = UDim2.fromOffset(64, 10)
-		text.Size = UDim2.new(1, -72, 1, -20)
-	else
-		iconLabel.Position = UDim2.fromScale(0.1, 0.05)
-		iconLabel.Size = UDim2.fromScale(0.8, 0.58)
-		text.Position = UDim2.fromScale(0.04, 0.63)
-		text.Size = UDim2.fromScale(0.92, 0.32)
-	end
+	UIKit.textStroke(text, 2)
 	return b
 end
 
+--- A square side button (icon over a small name). side "Left" or "Right"; `order`
+--- sorts the column. Badges can be parented to it (top-right corner = (1, 0)).
+function UIKit.sideButton(name: string, icon: string, caption: string, color: Color3, side: string, order: number): TextButton
+	return squareButton(column(side), name, icon, caption, color, order)
+end
+
+--- A side button that opens a row of buttons beside it (Social, More), to keep the
+--- screen edges short. Returns the row; calling it again with the same name returns
+--- the same one. Add entries with UIKit.menuButton.
+function UIKit.sideMenu(name: string, icon: string, caption: string, color: Color3, side: string, order: number): Frame
+	local existing = flyouts[name]
+	if existing and existing.Parent then
+		return existing
+	end
+	local opener = squareButton(column(side), name, icon, caption, color, order)
+	local row = Instance.new("Frame")
+	row.Name = "Menu"
+	row.BackgroundTransparency = 1
+	row.AnchorPoint = Vector2.new(if side == "Left" then 0 else 1, 0.5)
+	row.Position = if side == "Left" then UDim2.new(1, 10, 0.5, 0) else UDim2.new(0, -10, 0.5, 0)
+	row.Size = UDim2.fromOffset(0, SIDE_SIZE)
+	row.AutomaticSize = Enum.AutomaticSize.X
+	row.Visible = false
+	row.ZIndex = 10
+	row.Parent = opener
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = row
+	flyouts[name] = row
+	opener.Activated:Connect(function()
+		local open = not row.Visible
+		for _, other in flyouts do
+			other.Visible = false
+		end
+		row.Visible = open
+	end)
+	return row
+end
+
+--- A button inside a side menu; clicking it closes the menu.
+function UIKit.menuButton(menu: Frame, name: string, icon: string, caption: string, color: Color3, order: number): TextButton
+	local b = squareButton(menu, name, icon, caption, color, order)
+	b.Activated:Connect(function()
+		menu.Visible = false
+	end)
+	return b
+end
 return UIKit
