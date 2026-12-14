@@ -89,6 +89,28 @@ local function row(parent: Instance, order: number, height: number, color: Color
 	return b
 end
 
+--- A drawn arrow ("v", or "^" when `up`) at `right` pixels from the row's right edge: it
+--- shows the row opens (the ▸ ▾ characters do not render in the game's fonts).
+local function chevron(parent: Instance, right: number, up: boolean, color: Color3)
+	local holder = Instance.new("Frame")
+	holder.Name = "Chevron"
+	holder.AnchorPoint = Vector2.new(1, 0.5)
+	holder.Position = UDim2.new(1, -right, 0.5, 0)
+	holder.Size = UDim2.fromOffset(12, 8)
+	holder.BackgroundTransparency = 1
+	holder.Parent = parent
+	for side, x in { 3.8, 8.2 } do
+		local arm = Instance.new("Frame")
+		arm.AnchorPoint = Vector2.new(0.5, 0.5)
+		arm.Position = UDim2.new(0, x, 0.5, 0)
+		arm.Size = UDim2.fromOffset(7, 2)
+		arm.Rotation = (if side == 1 then 45 else -45) * (if up then -1 else 1)
+		arm.BackgroundColor3 = color
+		arm.BorderSizePixel = 0
+		arm.Parent = holder
+	end
+end
+
 local function renderTracker()
 	local frame = tracker
 	if not frame then return end
@@ -110,11 +132,7 @@ local function renderTracker()
 		13, UIKit.Colors.Gold, UIKit.Theme.Font)
 	headText.Position = UDim2.fromOffset(8, 0)
 	headText.Size = UDim2.new(1, -32, 1, 0)
-	local headArrow = UIKit.label(head, if trackerOpen then "▾" else "▸", 14, UIKit.Colors.Text, UIKit.Theme.Font)
-	headArrow.TextXAlignment = Enum.TextXAlignment.Right
-	headArrow.AnchorPoint = Vector2.new(1, 0)
-	headArrow.Position = UDim2.new(1, -8, 0, 0)
-	headArrow.Size = UDim2.new(0, 20, 1, 0)
+	chevron(head, 8, trackerOpen, UIKit.Colors.Gold)
 	head.Activated:Connect(function()
 		trackerOpen = not trackerOpen
 		renderTracker()
@@ -148,10 +166,12 @@ local function renderTracker()
 		-- mission line: opens its objectives (closing the other mission's)
 		local line = row(frame, order, LINE_H, ROW_DARK, 0.2)
 		order += 1
-		local title = UIKit.label(line, string.format("%s %s · %s", if isOpen then "▾" else "▸", tostring(q.NpcName), tostring(q.Title)),
+		local statusW = if q.Complete then 62 else 22
+		chevron(line, statusW + 14, isOpen, UIKit.Colors.Text)
+		local title = UIKit.label(line, string.format("%s · %s", tostring(q.NpcName), tostring(q.Title)),
 			12, if q.Complete then UIKit.Colors.Money else UIKit.Colors.Text, UIKit.Theme.Font)
 		title.Position = UDim2.fromOffset(8, 0)
-		title.Size = UDim2.new(1, -74, 1, 0)
+		title.Size = UDim2.new(1, -(statusW + 38), 1, 0)
 		title.TextTruncate = Enum.TextTruncate.AtEnd
 		local doneCount = 0
 		for _, o in objectives do
@@ -162,7 +182,7 @@ local function renderTracker()
 		status.TextXAlignment = Enum.TextXAlignment.Right
 		status.AnchorPoint = Vector2.new(1, 0)
 		status.Position = UDim2.new(1, -8, 0, 0)
-		status.Size = UDim2.fromOffset(62, LINE_H)
+		status.Size = UDim2.fromOffset(statusW, LINE_H)
 		line.Activated:Connect(function()
 			openNpc = if isOpen then "" else npcId
 			renderTracker()
@@ -199,10 +219,11 @@ local function renderTracker()
 
 	if #ordered > MAX_LINES then
 		local more = row(frame, order, SUB_H, ROW_DARK, 0.2)
-		local t = UIKit.label(more, if showAll then "▴ show less" else string.format("▾ +%d more", #ordered - MAX_LINES), 11, UIKit.Colors.SubText)
+		local t = UIKit.label(more, if showAll then "show less" else string.format("+%d more", #ordered - MAX_LINES), 11, UIKit.Colors.SubText)
 		t.Position = UDim2.fromOffset(8, 0)
 		t.Size = UDim2.new(1, -16, 1, 0)
 		t.TextXAlignment = Enum.TextXAlignment.Center
+		chevron(more, 8, showAll, UIKit.Colors.SubText)
 		more.Activated:Connect(function()
 			showAll = not showAll
 			renderTracker()
