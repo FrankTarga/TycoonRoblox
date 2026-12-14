@@ -6,7 +6,8 @@
 	    left to do; past MAX_LINES the rest hide behind "+N more". Hidden with no mission.
 	  - Big banner for level ups and finished missions.
 	  - Short toasts (HUDController.notify) for purchase feedback.
-	  - The Fossil Delivery side quest, as its own line under the missions.
+	  - The Fossil Delivery side quest, as its own line under the missions, and a "!"
+	    over the Dino Trader while it has an order.
 	Driven by the server: QuestUpdated (mission + progress) and ProgressNotice.
 ]]
 
@@ -290,11 +291,47 @@ function renderTracker()	local frame = tracker
 	end
 	renderDelivery(frame, order + 1)
 end
+-- "!" over the Dino Trader while an order is open (green once it can be handed in)
+local TRADER_MARK_HEIGHT = 11 -- studs above the counter, clear of the tent's canopy
+local traderMark: BillboardGui? = nil
+
+local function updateTraderMark()
+	local tent = workspace:FindFirstChild("DinoTrader")
+	local counter = tent and tent:FindFirstChild("CounterTop")
+	local gui = traderMark
+	if not gui or not gui.Parent then
+		gui = Instance.new("BillboardGui")
+		gui.Name = "DeliveryMark"
+		gui.Size = UDim2.fromOffset(60, 70)
+		gui.MaxDistance = 250
+		gui.ResetOnSpawn = false
+		local mark = UIKit.label(gui, "!", 58, UIKit.Colors.Gold, UIKit.Theme.Font)
+		mark.Name = "Mark"
+		mark.TextXAlignment = Enum.TextXAlignment.Center
+		mark.Size = UDim2.fromScale(1, 1)
+		UIKit.textStroke(mark, 4)
+		gui.Parent = playerGui
+		traderMark = gui
+		-- a gentle bob, so it catches the eye
+		gui.StudsOffsetWorldSpace = Vector3.new(0, TRADER_MARK_HEIGHT, 0)
+		TweenService:Create(gui, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+			{ StudsOffsetWorldSpace = Vector3.new(0, TRADER_MARK_HEIGHT + 1, 0) }):Play()
+	end
+	-- the tent may stream in later
+	gui.Adornee = counter :: BasePart?
+	gui.Enabled = counter ~= nil and delivery ~= nil and delivery.Name ~= nil
+	local label = gui:FindFirstChild("Mark") :: TextLabel?
+	if label and gui.Enabled then
+		label.TextColor3 = if delivery.Have >= delivery.Need then UIKit.Colors.Money else UIKit.Colors.Gold
+	end
+end
+
 local function updateDelivery(state: any)
 	if typeof(state) ~= "table" then return end
 	delivery = state
 	deliveryReadyAt = os.clock() + (tonumber(state.ReadyIn) or 0)
 	renderTracker()
+	updateTraderMark()
 end
 
 local function updateCard(payload: any)
@@ -435,6 +472,7 @@ function QuestController.init()
 		end
 		while true do
 			task.wait(1)
+			updateTraderMark()
 			if deliveryTimer and deliveryTimer.Parent then
 				deliveryTimer.Text = waitText()
 			end
