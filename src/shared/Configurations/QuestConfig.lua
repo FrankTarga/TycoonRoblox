@@ -110,6 +110,27 @@ local function cageLevel(data: any): number
 	return data.CageLevel or 1
 end
 
+--- Every NPC whose whole chain is done multiplies cage income and XP by this, forever
+--- (the chains stack: 2 done = ×1.1025). Derived from the saved NpcQuests steps.
+QuestConfig.ChainBonus = 1.05
+
+--- How many NPC chains the player has finished.
+function QuestConfig.completedChains(data: any): number
+	local count = 0
+	for npcId, chain in QuestConfig.Chains do
+		local state = data and data.NpcQuests and data.NpcQuests[npcId]
+		if state and (state.Step or 1) > #chain then
+			count += 1
+		end
+	end
+	return count
+end
+
+--- The × on cage income and XP from the finished chains (1 = none).
+function QuestConfig.chainMultiplier(data: any): number
+	return QuestConfig.ChainBonus ^ QuestConfig.completedChains(data)
+end
+
 --- What the cage pays per second (with the Park Hype upgrade), like the leaderboard.
 function QuestConfig.incomePerSecond(data: any): number
 	local ItemUtils = require(script.Parent.Parent.Modules.ItemUtils)
@@ -118,7 +139,8 @@ function QuestConfig.incomePerSecond(data: any): number
 	for _, item in cagedItems(data) do
 		total += ItemUtils.getDinosaurIncomePerSecond(item)
 	end
-	return math.floor(total * UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(data, "INCOME")))
+	return math.floor(total * UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(data, "INCOME"))
+		* QuestConfig.chainMultiplier(data))
 end
 
 local function objective(text: string, target: number, progress: (data: any) -> number): Objective

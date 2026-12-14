@@ -75,6 +75,31 @@ return function(QuestService: any, DataService: any)
 		end)
 	end)
 
+	describe("NPC missions - finished chain bonus", function()
+		local UpgradeConfig = require(ReplicatedStorage.Configurations.UpgradeConfig)
+
+		it("each finished chain multiplies cage income and XP by 1.05, unfinished ones do not", function()
+			local data = fresh()
+			data.CageAssignments.CAGE_1 = { DinosaurItem = { ItemType = "Dinosaur", DinosaurID = "TREX", ConfigID = "TREX",
+				Rarity = "Mythic", SizeTier = "Colossal", SkinTier = "Prismatic" } }
+			local baseIncome = QuestConfig.incomePerSecond(data)
+			local baseXP = UpgradeConfig.scaleXP(data, 1000)
+
+			data.NpcQuests = { PROF_CROC = { Step = QuestConfig.chainLength("PROF_CROC"), Accepted = true } }
+			expect(QuestConfig.completedChains(data)).toBe(0)
+			expect(QuestConfig.chainMultiplier(data)).toBe(1)
+
+			data.NpcQuests.PROF_CROC = { Step = QuestConfig.chainLength("PROF_CROC") + 1, Accepted = false }
+			expect(QuestConfig.completedChains(data)).toBe(1)
+			expect(QuestConfig.chainMultiplier(data)).toBe(QuestConfig.ChainBonus)
+			expect(UpgradeConfig.scaleXP(data, 1000)).toBe(math.floor(baseXP * QuestConfig.ChainBonus + 0.5))
+			local boosted = QuestConfig.incomePerSecond(data)
+			expect(math.abs(boosted - baseIncome * QuestConfig.ChainBonus) <= 2).toBe(true)
+
+			data.NpcQuests.MAYA = { Step = QuestConfig.chainLength("MAYA") + 1, Accepted = false }
+			expect(QuestConfig.chainMultiplier(data)).toBe(QuestConfig.ChainBonus ^ 2)
+		end)
+	end)
 	describe("NPC missions - accept and claim", function()
 		it("a closed zone's NPC is Locked; the Beginner NPC offers mission 1", function()
 			local data = fresh()

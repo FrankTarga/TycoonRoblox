@@ -220,6 +220,8 @@ function QuestService.claim(player: Player, npcId: string): (boolean, string)
 	if not dialog or dialog.Mode ~= "Ready" then return false, "Mission not finished yet" end
 	local state = stateOf(data, npcId)
 	local quest = QuestConfig.getQuest(npcId, state.Step) :: QuestConfig.Quest
+	-- XP as the dialog showed it (a chain's last mission does not boost itself)
+	local scaledXP = UpgradeConfig.scaleXP(data, quest.XP or 0)
 	-- step first, so a repeated request can never pay twice
 	state.Step += 1
 	state.Accepted = false
@@ -227,7 +229,7 @@ function QuestService.claim(player: Player, npcId: string): (boolean, string)
 	data.Money += quest.Reward
 	data.Statistics.TotalMoneyEarned = (data.Statistics.TotalMoneyEarned or 0) + quest.Reward
 	-- a one-time bonus: shares the burst budget with discoveries (EconomyConfig.capBonusXP)
-	local xp = EconomyConfig.capBonusXP(data, UpgradeConfig.scaleXP(data, quest.XP or 0))
+	local xp = EconomyConfig.capBonusXP(data, scaledXP)
 	data.XP = (data.XP or 0) + xp
 	local leveled = EconomyConfig.syncLevel(data)
 
@@ -238,6 +240,10 @@ function QuestService.claim(player: Player, npcId: string): (boolean, string)
 	end
 	QuestService.notice(player, "Quest", "Mission complete!",
 		string.format("%s  ·  +%s  ·  +%d XP", quest.Title, ItemUtils.formatMoney(quest.Reward), xp))
+	if state.Step > QuestConfig.chainLength(npcId) then
+		QuestService.notice(player, "Quest", "All missions done!", string.format(
+			"Money and XP ×%.2f forever (total ×%.2f)", QuestConfig.ChainBonus, QuestConfig.chainMultiplier(data)))
+	end
 	lastSent[player.UserId] = nil
 	sendQuests(player, data)
 	return true, "Mission complete!"

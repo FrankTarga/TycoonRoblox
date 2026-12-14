@@ -31,6 +31,7 @@ local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 local UpgradeConfig = require(ReplicatedStorage.Configurations.UpgradeConfig)
+local QuestConfig = require(ReplicatedStorage.Configurations.QuestConfig)
 local AlbumConfig = require(ReplicatedStorage.Configurations.AlbumConfig)
 local CageConfig = require(ReplicatedStorage.Configurations.CageConfig)
 local CageSkins = require(script.Parent.CageSkins)
@@ -563,7 +564,8 @@ local function spawnCageVisual(userId: number, cageId: string, dino: Types.ItemD
 	label.TextWrapped = true
 	label.Text = string.format("%s %s — %s\n%s", tags, ItemUtils.getBaseName(dino),
 		ItemUtils.formatIncomePerSecond(ItemUtils.getDinosaurIncomePerSecond(dino)
-			* UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(DataService.getPlayerData(userId), "INCOME"))),
+			* UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(DataService.getPlayerData(userId), "INCOME"))
+			* QuestConfig.chainMultiplier(DataService.getPlayerData(userId))),
 		tag(dino.Rarity, ItemUtils.getRarityColor(dino)))
 	label.Parent = billboard
 	billboard.Parent = part
@@ -752,6 +754,7 @@ local function cageIncomePerTick(userId: number, cage: Types.CageData): number
 	return ItemUtils.getDinosaurIncomePerTick(item)
 		* UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(owner, "INCOME"))
 		* AlbumConfig.incomeMultiplier(owner, cage.DinosaurID)
+		* QuestConfig.chainMultiplier(owner)
 end
 
 --- Income waiting in a cage, with its fraction of a dollar (not capped).
@@ -1337,7 +1340,8 @@ function CageService.getManagerState(userId: number): any
 				SizeTier = ItemUtils.getSizeTier(item),
 				SkinTier = ItemUtils.getSkinTier(item),
 				IncomePerSecond = ItemUtils.getDinosaurIncomePerSecond(item)
-					* UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(data, "INCOME")),
+					* UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(data, "INCOME"))
+					* QuestConfig.chainMultiplier(data),
 				SellPrice = ItemUtils.getDinosaurSellPrice(item),
 				Pending = CageService.calculatePendingIncome(userId, cageId),
 			})

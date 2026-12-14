@@ -145,9 +145,11 @@ function UpgradeConfig.eventXPMultiplier(): number
 	return multiplier
 end
 
---- XP actually gained from `amount`: the player's XP upgrade and any XP event.
+--- XP actually gained from `amount`: the XP upgrade, any XP event and finished NPC chains.
 function UpgradeConfig.scaleXP(data: any, amount: number): number
-	return math.floor(amount * UpgradeConfig.xpMultiplier(UpgradeConfig.getLevel(data, "XP")) * UpgradeConfig.eventXPMultiplier() + 0.5)
+	local QuestConfig = require(script.Parent.QuestConfig) -- here: QuestConfig uses this module too
+	return math.floor(amount * UpgradeConfig.xpMultiplier(UpgradeConfig.getLevel(data, "XP")) * UpgradeConfig.eventXPMultiplier()
+		* QuestConfig.chainMultiplier(data) + 0.5)
 end
 
 --- Short text of an upgrade's effect at `level` (for the console window).
