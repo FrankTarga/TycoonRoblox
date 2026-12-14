@@ -1,7 +1,7 @@
 --!strict
 --[[
 	QuestController
-	  - Mission tracker (top centre), kept small: a "QUESTS" header that folds the list and
+	  - Mission tracker (top left, beside Roblox's buttons), kept small: a "QUESTS" header that folds the list and
 	    one line per accepted mission. Only one mission is open at a time, showing what is
 	    left to do; past MAX_LINES the rest hide behind "+N more". Hidden with no mission.
 	  - Big banner for level ups and finished missions.
@@ -44,24 +44,31 @@ local function build()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Mission tracker (top centre): a "QUESTS" header that folds the whole list, then
-	-- one row per accepted NPC mission that folds its objectives (a nested cascade).
+	-- Mission tracker: a "QUESTS" header that folds the whole list, then one row per
+	-- accepted NPC mission that opens its objectives. It sits in the free part of
+	-- Roblox's top bar (right of the menu buttons), clear of the game's side buttons.
+	local trackerGui = Instance.new("ScreenGui")
+	trackerGui.Name = "QuestTrackerGui"
+	trackerGui.ResetOnSpawn = false
+	trackerGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	trackerGui.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+	trackerGui.Parent = playerGui
+
 	local frame = Instance.new("Frame")
 	frame.Name = "QuestTracker"
-	frame.AnchorPoint = Vector2.new(0.5, 0)
-	frame.Position = UDim2.new(0.5, 0, 0, 6)
+	frame.Position = UDim2.fromOffset(24, 12)
 	frame.Size = UDim2.fromOffset(TRACKER_W, 0)
 	frame.AutomaticSize = Enum.AutomaticSize.Y
 	frame.BackgroundTransparency = 1
 	frame.Visible = false
-	frame.Parent = gui
+	frame.Parent = trackerGui
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, 2)
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Parent = frame
 
-	-- Banner area (top centre, under the mission line)
+	-- Banner area (top centre)
 	local holder = Instance.new("Frame")
 	holder.Name = "Banners"
 	holder.AnchorPoint = Vector2.new(0.5, 0)
