@@ -323,6 +323,11 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 			skinTier = "Silver"
 		end
 	end
+	-- One-time find (the 35th dig ever: Titanic Prismatic)
+	local gift = EconomyConfig.getGuaranteedDig(playerData.Statistics.TotalFossilsExcavated)
+	if gift then
+		sizeTier, skinTier = gift.SizeTier, gift.SkinTier
+	end
 	local fossilItem = ItemUtils.createFossilItem(chosenFossilId, {
 		SizeTier = sizeTier,
 		SkinTier = skinTier,

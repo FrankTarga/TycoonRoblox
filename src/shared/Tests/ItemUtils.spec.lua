@@ -14,6 +14,28 @@ local it = TestFramework.it
 local expect = TestFramework.expect
 
 return function()
+	describe("One-time dig finds", function()
+		local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
+
+		it("should give a Titanic Prismatic fossil on the 35th dig and on no other", function()
+			local found = {}
+			for digsDone = 0, 500 do
+				if EconomyConfig.getGuaranteedDig(digsDone) then
+					table.insert(found, digsDone + 1)
+				end
+			end
+			expect(#found).toBe(1)
+			expect(found[1]).toBe(35)
+
+			local gift = EconomyConfig.getGuaranteedDig(34) :: any
+			local fossil = ItemUtils.createFossilItem("TREX_TOOTH", gift)
+			expect(fossil).toNotBeNil()
+			if fossil then
+				expect(fossil.SizeTier).toBe("Titanic")
+				expect(fossil.SkinTier).toBe("Prismatic")
+			end
+		end)
+	end)
 	describe("ItemUtils - Item Creation", function()
 		it("should create a valid Fossil item from FossilID", function()
 			local fossil = ItemUtils.createFossilItem("TREX_TOOTH")

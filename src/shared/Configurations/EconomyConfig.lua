@@ -44,6 +44,18 @@ EconomyConfig.OnboardingDigs = 5
 EconomyConfig.OnboardingDigCooldownFactor = 0.5
 EconomyConfig.OnboardingMachineTimeFactor = 0.25
 
+---------- One-time finds ----------
+-- The player's dig with this number (lifetime count, saved) finds this size and skin.
+-- The count never goes back, so each one happens once.
+EconomyConfig.GuaranteedDigs = {
+	[35] = { SizeTier = "Titanic", SkinTier = "Prismatic" },
+}
+
+--- The guaranteed find of the next dig, or nil. `digsDone` = digs before this one.
+function EconomyConfig.getGuaranteedDig(digsDone: number): { SizeTier: string, SkinTier: string }?
+	return EconomyConfig.GuaranteedDigs[digsDone + 1]
+end
+
 ---------- XP Rewards ----------
 -- About double the first rebalance (it felt stuck). A dig also scales with the fossil's
 -- rarity and size (getExcavationXP): a Common Small = 20, a Rare Giant = 75, a Mythic
