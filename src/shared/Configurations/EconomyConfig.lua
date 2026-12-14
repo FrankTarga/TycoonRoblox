@@ -57,7 +57,7 @@ EconomyConfig.XPPerMerge          = 40 -- collecting a dinosaur from the Merge S
 -- Cage income collected also gives a little XP (CageService): 1 XP per IncomePerXP
 -- dollars, but never faster than IncomeXPLevelSharePerMinute of the current level's XP.
 -- Late cages earn $30k/s, so a flat rate alone gave levels for just collecting.
-EconomyConfig.IncomePerXP = 1000
+EconomyConfig.IncomePerXP = 100
 EconomyConfig.IncomeXPLevelSharePerMinute = 0.03 -- ~12% of a level in 4 minutes
 EconomyConfig.IncomeXPSavedMinutes = 5 -- unused allowance piles up to this long
 EconomyConfig.IncomeXPStartMinutes = 1 -- allowance when joining
