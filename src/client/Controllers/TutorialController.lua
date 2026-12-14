@@ -23,15 +23,15 @@ local DONE_SECONDS = 8
 
 -- {Tap} / {tap} become "Tap" on touch screens and "Click" elsewhere
 local TEXTS: { [string]: string } = {
-	Dig = "1/5  Dig up a fossil! Follow the arrow to a dirt mound.",
-	Clean = "2/5  {Tap} your fossil in the bar below, then clean it at your Cleaning Station.",
-	Extract = "3/5  Hold the clean fossil and use your DNA Extractor.",
-	Extracting = "3/5  Your egg is being made... wait at the DNA Extractor.",
-	Collect = "3/5  Your egg is ready! Take it from the DNA Extractor.",
-	Place = "4/5  Hold the egg, then {tap} the floor of your cage.",
-	Hatching = "5/5  Your egg is hatching! Dig more fossils while you wait.",
-	Open = "5/5  It is ready! {Tap} the Eggs button and open your egg.",
-	Done = "🎉 Your first dinosaur! It now earns money for your park.",
+	Dig = "1/5  Dig up a fossil",
+	Clean = "2/5  Hold your fossil and clean it",
+	Extract = "3/5  Take it to the DNA Extractor",
+	Extracting = "3/5  Making your egg...",
+	Collect = "3/5  Take your egg",
+	Place = "4/5  {Tap} your cage floor to place it",
+	Hatching = "5/5  Hatching... keep digging",
+	Open = "5/5  Open your egg in Eggs",
+	Done = "🎉 First dinosaur! It earns money now",
 }
 
 -- structure of the player's own plot each step points to
@@ -117,22 +117,31 @@ local function update()
 	arrow.Enabled = true
 end
 
+--- The banner shares the top bar with the quest tracker: it waits while the banner is up.
+local function showBanner(visible: boolean)
+	if banner then banner.Visible = visible end
+	local tracker = playerGui:FindFirstChild("QuestTrackerGui")
+	if tracker and tracker:IsA("ScreenGui") then
+		tracker.Enabled = not visible
+	end
+end
+
 local function showStep()
 	local label = banner
 	if not label then return end
 	local step = player:GetAttribute(ATTRIBUTE)
 	local text = if typeof(step) == "string" then TEXTS[step] else nil
 	if not text then
-		label.Visible = false
+		showBanner(false)
 		return
 	end
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local verb = if touch then "Tap" else "Click"
 	label.Text = (string.gsub(string.gsub(text, "{Tap}", verb), "{tap}", string.lower(verb)))
-	label.Visible = true
+	showBanner(true)
 	if step == "Done" then
 		task.delay(DONE_SECONDS, function()
-			if player:GetAttribute(ATTRIBUTE) == "Done" then label.Visible = false end
+			if player:GetAttribute(ATTRIBUTE) == "Done" then showBanner(false) end
 		end)
 	end
 end
@@ -146,7 +155,6 @@ local function build()
 
 	local label = Instance.new("TextLabel")
 	label.Name = "Banner"
-	label.AnchorPoint = Vector2.new(0.5, 0)
 	label.BackgroundColor3 = UIKit.Colors.Panel
 	label.BackgroundTransparency = 0.1
 	label.TextColor3 = Color3.new(1, 1, 1)
@@ -164,10 +172,16 @@ local function build()
 	padding.PaddingLeft = UDim.new(0, 10)
 	padding.PaddingRight = UDim.new(0, 10)
 	padding.Parent = label
+	-- it lives in the free part of Roblox's top bar, so it never covers the game
+	gui.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.5)
+	label.Size = UDim2.new(1, -16, 0, 38)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(360, 38)
+	limit.Parent = label
 	UIKit.watchCompact(function(compact)
-		label.Position = UDim2.new(0.5, 0, 0, if compact then 90 else 84)
-		label.Size = UDim2.fromOffset(if compact then 300 else 480, if compact then 46 else 56)
-		label.TextSize = if compact then 15 else 20
+		label.TextSize = if compact then 14 else 17
 	end)
 	banner = label
 
