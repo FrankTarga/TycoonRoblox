@@ -116,6 +116,7 @@ Remotes.Functions = {
 
 	-- Fossil Delivery (DeliveryService): () → the order or the wait
 	GetDelivery = "GetDelivery",
+	DeliveryAction = "DeliveryAction", -- ("Accept" | "Deliver") → { Success, Message, Money, State }
 
 	-- NPC missions (QuestService): (NpcID, "Accept" | "Claim") → { Success, Message, Dialog }
 	NpcQuestAction = "NpcQuestAction",

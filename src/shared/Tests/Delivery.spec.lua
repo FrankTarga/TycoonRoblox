@@ -27,7 +27,7 @@ local FOSSIL = "IGUANODON_THUMB"
 
 local function fresh(): any
 	local data = Types.getDefaultPlayerData()
-	data.Delivery = { FossilID = FOSSIL, ZoneID = "BEGINNER_SITE", Count = 2, NextAt = 0 }
+	data.Delivery = { FossilID = FOSSIL, ZoneID = "BEGINNER_SITE", Count = 2, NextAt = 0, Accepted = true }
 	DataService.setPlayerData(USER_ID, data)
 	return data
 end
@@ -53,6 +53,21 @@ return function()
 			expect(has(clean)).toBe(true)
 			expect(has(dirty)).toBe(true)
 			expect(data.Money).toBe(money)
+		end)
+
+		it("cannot be handed in before it is accepted", function()
+			local data = fresh()
+			data.Delivery.Accepted = false
+			local first, second = fossil(true, "Normal"), fossil(true, "Normal")
+			local money = data.Money
+			expect((DeliveryService.deliver(USER_ID))).toBe(false)
+			expect(has(first)).toBe(true)
+			expect(data.Money).toBe(money)
+
+			expect((DeliveryService.accept(USER_ID))).toBe(true)
+			expect((DeliveryService.accept(USER_ID))).toBe(false)
+			expect((DeliveryService.deliver(USER_ID))).toBe(true)
+			expect(has(second)).toBe(false)
 		end)
 
 		it("takes the least valuable ones, pays once and then waits", function()

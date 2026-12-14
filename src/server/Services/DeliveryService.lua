@@ -1,10 +1,11 @@
 --!strict
 --[[
 	DeliveryService
-	Fossil Delivery (DeliveryConfig): each player has one order for cleaned fossils and
-	hands it in at the Dino Trader tent (prompt "DeliverPrompt").
+	Fossil Delivery (DeliveryConfig): the Dino Trader offers each player one order for
+	cleaned fossils; it is accepted and handed in on the Delivery tab of the trader's
+	window (DinoTraderController).
 
-	- The order is saved in PlayerData.Delivery = { FossilID?, ZoneID?, Count, NextAt },
+	- The order is saved in PlayerData.Delivery = { FossilID?, ZoneID?, Count, NextAt, Accepted },
 	  so rejoining never rolls another one and the wait keeps running offline.
 	- deliver(): every check first; the fossils are taken (the least valuable ones), the
 	  order is closed and only then the money and XP are paid, so it pays once.
@@ -25,8 +26,6 @@ local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
 local UpgradeConfig = require(ReplicatedStorage.Configurations.UpgradeConfig)
 
 local DeliveryService = {}
-
-local PROMPT_NAME = "DeliverPrompt"
 
 local DataService = nil
 local InventoryService = nil
@@ -130,6 +129,7 @@ function DeliveryService.getClientState(userId: number): any
 	local money, xp = payFor(order.ZoneID :: string, {})
 	return {
 		Name = if info then info.Name else order.FossilID,
+		Accepted = order.Accepted == true,
 		Have = math.min(#have, order.Count),
 		Need = order.Count,
 		Money = money,
@@ -143,21 +143,45 @@ local function push(userId: number)
 	end
 end
 
+--- True if the player stands at the tent. Calls without a Player (tests) count as there.
+local function atTent(userId: number): boolean
+	local player = Players:GetPlayerByUserId(userId)
+	if not player then return true end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return root ~= nil and DinoTraderService.isNear(root.Position)
+end
+
+--- Takes the open order, so it shows with the player's quests and can be handed in.
+function DeliveryService.accept(userId: number): (boolean, string)
+	if not atTent(userId) then
+		return false, "Visit the Dino Trader to accept"
+	end
+	local order = DeliveryService.getOrder(userId)
+	if not order or not order.FossilID then
+		return false, "No order right now"
+	end
+	if order.Accepted then
+		return false, "Already accepted"
+	end
+	order.Accepted = true
+	push(userId)
+	return true, "Order accepted!"
+end
+
 --- Hands in the order. Returns ok, a message and the money paid.
 function DeliveryService.deliver(userId: number): (boolean, string, number)
 	local data = DataService.getPlayerData(userId)
 	if not data then return false, "Data not loaded", 0 end
-	local player = Players:GetPlayerByUserId(userId)
-	if player then -- calls without a Player (tests) count as at the tent
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not root or not DinoTraderService.isNear(root.Position) then
-			return false, "Go to the Dino Trader to deliver", 0
-		end
+	if not atTent(userId) then
+		return false, "Go to the Dino Trader to deliver", 0
 	end
 	local order = DeliveryService.getOrder(userId)
 	if not order or not order.FossilID then
 		local wait = math.max(0, data.Delivery.NextAt - os.time())
 		return false, string.format("Next order in %d:%02d", wait // 60, wait % 60), 0
+	end
+	if not order.Accepted then
+		return false, "Accept the order first", 0
 	end
 	local fossilID, zoneID, count = order.FossilID :: string, order.ZoneID :: string, order.Count
 	local have = matching(userId, fossilID)
@@ -199,37 +223,12 @@ function DeliveryService.deliver(userId: number): (boolean, string, number)
 	return true, "Delivered! +" .. ItemUtils.formatMoney(money), money
 end
 
-local function bindPrompt()
-	local tent = workspace:FindFirstChild("DinoTrader")
-	local sell = tent and tent:FindFirstChild("DinoSellPrompt", true)
-	if not sell or not sell.Parent then
-		warn("[DeliveryService] Dino Trader tent not found; no delivery prompt.")
-		return
-	end
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = PROMPT_NAME
-	prompt.ActionText = "Deliver Fossils"
-	prompt.ObjectText = "Fossil Delivery"
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
-	prompt.HoldDuration = 0.3
-	prompt.MaxActivationDistance = 10
-	prompt.RequiresLineOfSight = false
-	prompt.UIOffset = Vector2.new(0, 80) -- below "Sell Dinosaurs"
-	prompt.Parent = sell.Parent
-	prompt.Triggered:Connect(function(player: Player)
-		local ok, message = DeliveryService.deliver(player.UserId)
-		fire(player.UserId, "ProgressNotice", { Kind = if ok then "Info" else "Error", Title = message })
-	end)
-end
-
 function DeliveryService.init()
 	DataService = require(ServerScriptService.Services.DataService)
 	InventoryService = require(ServerScriptService.Services.InventoryService)
 	CarryingService = require(ServerScriptService.Services.CarryingService)
 	DinoTraderService = require(ServerScriptService.Services.DinoTraderService)
 
-	bindPrompt()
 	local functions = ReplicatedStorage:WaitForChild("RemoteFunctions", 10)
 	local remote = functions and functions:WaitForChild("GetDelivery", 5) :: RemoteFunction?
 	if remote then
@@ -237,8 +236,25 @@ function DeliveryService.init()
 			return DeliveryService.getClientState(player.UserId)
 		end
 	end
-	InventoryService.onChanged(push)
-	DataService.onPlayerDataLoaded(function(userId: number)
+	local action = functions and functions:WaitForChild("DeliveryAction", 5) :: RemoteFunction?
+	if action then
+		action.OnServerInvoke = function(player: Player, what: any)
+			local ok, message = false, "Invalid request"
+			if what == "Accept" then
+				ok, message = DeliveryService.accept(player.UserId)
+			elseif what == "Deliver" then
+				ok, message = DeliveryService.deliver(player.UserId)
+			end
+			local data = DataService.getPlayerData(player.UserId)
+			return {
+				Success = ok,
+				Message = message,
+				Money = if data then data.Money else nil,
+				State = DeliveryService.getClientState(player.UserId),
+			}
+		end
+	end
+	InventoryService.onChanged(push)	DataService.onPlayerDataLoaded(function(userId: number)
 		push(userId)
 		local data = DataService.getPlayerData(userId)
 		if data and data.Delivery.NextAt > os.time() then

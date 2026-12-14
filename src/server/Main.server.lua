@@ -118,7 +118,7 @@ TradeService.init()
 ParkUpgradeService.init()
 NpcService.init()
 DinoTraderService.init()
-DeliveryService.init() -- after the tent: its prompt is on the trader's counter
+DeliveryService.init() -- Fossil Delivery, the Dino Trader's side quest
 
 print("[Server] Services initialized.")
 

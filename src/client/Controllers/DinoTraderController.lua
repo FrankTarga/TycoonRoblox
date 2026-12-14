@@ -1,11 +1,13 @@
 --!strict
 --[[
 	DinoTraderController
-	The Dino Trader window at the market tent ("Sell Dinosaurs" prompt, F).
-	Lists the hatched dinosaurs in the backpack (not the caged ones) with the price the
+	The Dino Trader window at the market tent ("Open Shop" prompt, F), with two tabs.
+	Sell: lists the hatched dinosaurs in the backpack (not the caged ones) with the price the
 	trader pays (ItemUtils.getDinosaurSellPrice, the same formula the server uses) and
 	what each one would earn in a cage, and sells one or all through the SellDinosaurs
-	RemoteFunction (DinoTraderService). Closes when the player walks away.
+	RemoteFunction (DinoTraderService).
+	Delivery: the Fossil Delivery order (DeliveryService): accept it, then hand it in
+	here (RemoteFunction DeliveryAction). Closes when the player walks away.
 ]]
 
 local Players = game:GetService("Players")
@@ -38,6 +40,19 @@ local sellAllButton: TextButton? = nil
 local counterPart: BasePart? = nil
 local busy = false
 
+local tab = "Sell"
+local sellPage: Frame? = nil
+local deliveryPage: Frame? = nil
+local sellTab: TextButton? = nil
+local deliveryTab: TextButton? = nil
+
+-- the order (DeliveryUpdated), or the wait until readyAt (os.clock)
+local delivery: any = nil
+local readyAt = 0
+local orderTitle: TextLabel? = nil
+local orderDetail: TextLabel? = nil
+local orderReward: TextLabel? = nil
+local orderButton: TextButton? = nil
 local function getDinosaurs(): { Types.ItemData }
 	local dinos = if InventoryController then InventoryController.getDinosaurs() else {}
 	table.sort(dinos, function(a, b)
@@ -70,9 +85,75 @@ local function sell(uids: { string })
 	end
 end
 
+local function renderDelivery()
+	local title, detail, reward, button = orderTitle, orderDetail, orderReward, orderButton
+	if not title or not detail or not reward or not button then return end
+	if not delivery then
+		title.Text, detail.Text, reward.Text = "No order", "", ""
+		UIKit.setButton(button, "Nothing to accept", UIKit.Colors.Disabled, false)
+	elseif delivery.Name == nil then
+		local left = math.max(0, math.ceil(readyAt - os.clock()))
+		title.Text = "No order right now"
+		detail.Text = "Come back for the next one. Hatch some eggs meanwhile!"
+		reward.Text = ""
+		UIKit.setButton(button, string.format("Next order in %d:%02d", left // 60, left % 60), UIKit.Colors.Disabled, false)
+	else
+		title.Text = string.format("Bring me %d %s", delivery.Need, delivery.Name)
+		reward.Text = string.format("Reward: %s + %d XP (more for better fossils)", ItemUtils.formatMoney(delivery.Money), delivery.XP)
+		if not delivery.Accepted then
+			detail.Text = "The fossils must be cleaned."
+			UIKit.setButton(button, "Accept", UIKit.Colors.Buy, not busy)
+		else
+			detail.Text = string.format("Cleaned in your backpack: %d/%d", delivery.Have, delivery.Need)
+			local ready = delivery.Have >= delivery.Need
+			UIKit.setButton(button, if ready then "Deliver" else "Clean the fossils first",
+				if ready then UIKit.Colors.Gold else UIKit.Colors.Disabled, ready and not busy)
+		end
+	end
+end
+
+local function applyDelivery(state: any)
+	if typeof(state) ~= "table" then return end
+	delivery = state
+	readyAt = os.clock() + (tonumber(state.ReadyIn) or 0)
+	renderDelivery()
+end
+
+local function deliveryAction()
+	if busy or not delivery or delivery.Name == nil then return end
+	local folder = ReplicatedStorage:FindFirstChild("RemoteFunctions")
+	local remote = if folder then folder:FindFirstChild("DeliveryAction") :: RemoteFunction? else nil
+	if not remote then return end
+	local what = if delivery.Accepted then "Deliver" else "Accept"
+	busy = true
+	local ok, result = pcall(function()
+		return remote:InvokeServer(what)
+	end)
+	busy = false
+	if not ok or typeof(result) ~= "table" then
+		if HUDController then
+			HUDController.notify("The Dino Trader is busy, try again.", UIKit.Colors.Danger)
+		end
+		renderDelivery()
+		return
+	end
+	PlayerState.apply(result)
+	applyDelivery(result.State)
+	if HUDController then
+		HUDController.notify(tostring(result.Message), if result.Success then UIKit.Colors.Money else UIKit.Colors.Danger)
+	end
+end
+
+local function showTab(name: string)
+	tab = name
+	if sellPage then sellPage.Visible = tab == "Sell" end
+	if deliveryPage then deliveryPage.Visible = tab == "Delivery" end
+	if sellTab then sellTab.BackgroundColor3 = if tab == "Sell" then UIKit.Colors.Equip else UIKit.Colors.Card end
+	if deliveryTab then deliveryTab.BackgroundColor3 = if tab == "Delivery" then UIKit.Colors.Equip else UIKit.Colors.Card end
+end
+
 local function render()
-	if not window or not window.Gui.Enabled or not list then return end
-	for _, child in list:GetChildren() do
+	if not window or not window.Gui.Enabled or not list then return end	for _, child in list:GetChildren() do
 		if child:IsA("GuiObject") then
 			child:Destroy()
 		end
@@ -130,13 +211,65 @@ local function render()
 		end
 	end
 	window.HeaderRight.Text = "$" .. PlayerState.Money
+	renderDelivery()
 end
 
 local function build()
 	local w = UIKit.window(playerGui, "DinoTraderGui", "DINO TRADER", WIDTH, HEIGHT)
 	window = w
 
-	local tip = UIKit.label(w.Body, "I buy hatched dinosaurs from your backpack. Caged ones keep earning money, so keep your best!", 12, UIKit.Colors.SubText)
+	local function tabButton(name: string, text: string, xScale: number, offset: number): TextButton
+		local b = UIKit.button(w.Body, text, UIKit.Colors.Card)
+		b.Name = name .. "Tab"
+		b.TextSize = 15
+		b.Position = UDim2.new(xScale, offset, 0, 0)
+		b.Size = UDim2.new(0.5, -4, 0, 32)
+		b.Activated:Connect(function()
+			showTab(name)
+			render()
+		end)
+		return b
+	end
+	sellTab = tabButton("Sell", "Sell", 0, 0)
+	deliveryTab = tabButton("Delivery", "Delivery", 0.5, 4)
+
+	local function page(name: string): Frame
+		local f = Instance.new("Frame")
+		f.Name = name .. "Page"
+		f.BackgroundTransparency = 1
+		f.Position = UDim2.fromOffset(0, 42)
+		f.Size = UDim2.new(1, 0, 1, -42)
+		f.Parent = w.Body
+		return f
+	end
+	local sell_ = page("Sell")
+	sellPage = sell_
+	local order = page("Delivery")
+	deliveryPage = order
+
+	local function line(y: number, height: number, size: number, color: Color3, font: Enum.Font): TextLabel
+		local l = UIKit.label(order, "", size, color, font)
+		l.TextXAlignment = Enum.TextXAlignment.Center
+		l.TextWrapped = true
+		l.TextTruncate = Enum.TextTruncate.None
+		l.Position = UDim2.fromOffset(0, y)
+		l.Size = UDim2.new(1, 0, 0, height)
+		return l
+	end
+	orderTitle = line(50, 34, 22, UIKit.Colors.Gold, UIKit.Theme.Font)
+	orderDetail = line(96, 36, 14, UIKit.Colors.Text, Enum.Font.GothamMedium)
+	orderReward = line(146, 26, 15, UIKit.Colors.Money, Enum.Font.GothamBold)
+	local action = UIKit.button(order, "", UIKit.Colors.Buy)
+	action.Name = "DeliveryAction"
+	action.TextSize = 18
+	action.Position = UDim2.new(0, 0, 1, -44)
+	action.Size = UDim2.new(1, 0, 0, 44)
+	action.Activated:Connect(function()
+		if action.Active then deliveryAction() end
+	end)
+	orderButton = action
+
+	local tip = UIKit.label(sell_, "I buy hatched dinosaurs from your backpack. Caged ones keep earning money, so keep your best!", 12, UIKit.Colors.SubText)
 	tip.Size = UDim2.new(1, 0, 0, 32)
 	tip.TextWrapped = true
 	tip.TextTruncate = Enum.TextTruncate.None
@@ -150,7 +283,7 @@ local function build()
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollBarThickness = 6
-	scroll.Parent = w.Body
+	scroll.Parent = sell_
 	list = scroll
 
 	local layout = Instance.new("UIListLayout")
@@ -158,14 +291,14 @@ local function build()
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroll
 
-	local empty = UIKit.label(w.Body, "No dinosaurs in your backpack. Hatch eggs in your cage!", 14, UIKit.Colors.SubText, Enum.Font.GothamMedium)
+	local empty = UIKit.label(sell_, "No dinosaurs in your backpack. Hatch eggs in your cage!", 14, UIKit.Colors.SubText, Enum.Font.GothamMedium)
 	empty.TextXAlignment = Enum.TextXAlignment.Center
 	empty.Position = UDim2.fromOffset(0, 120)
 	empty.Size = UDim2.new(1, 0, 0, 30)
 	empty.Visible = false
 	emptyLabel = empty
 
-	local sellAll = UIKit.button(w.Body, "", UIKit.Colors.Buy)
+	local sellAll = UIKit.button(sell_, "", UIKit.Colors.Buy)
 	sellAll.Name = "SellAll"
 	sellAll.TextSize = 15
 	sellAll.Position = UDim2.new(0, 0, 1, -40)
@@ -179,6 +312,8 @@ local function build()
 		sell(uids)
 	end)
 	sellAllButton = sellAll
+
+	showTab(tab)
 
 	w.Close.Activated:Connect(function()
 		DinoTraderController.close()
@@ -197,7 +332,16 @@ function DinoTraderController.open(part: BasePart)
 	counterPart = part
 	window.Gui.Enabled = true
 	render()
-
+	task.spawn(function()
+		local folder = ReplicatedStorage:FindFirstChild("RemoteFunctions")
+		local get = if folder then folder:FindFirstChild("GetDelivery") :: RemoteFunction? else nil
+		if get then
+			local ok, state = pcall(function()
+				return get:InvokeServer()
+			end)
+			if ok then applyDelivery(state) end
+		end
+	end)
 	task.spawn(function()
 		while counterPart == part and window and window.Gui.Enabled do
 			local character = player.Character
@@ -207,6 +351,7 @@ function DinoTraderController.open(part: BasePart)
 				break
 			end
 			task.wait(0.3)
+			if delivery and delivery.Name == nil then renderDelivery() end -- the countdown
 		end
 	end)
 end
@@ -219,6 +364,12 @@ function DinoTraderController.init()
 	build()
 	InventoryController.InventoryChanged:Connect(render)
 	PlayerState.Changed:Connect(render)
+
+	local events = ReplicatedStorage:WaitForChild("RemoteEvents", 10)
+	local updated = events and events:WaitForChild("DeliveryUpdated", 10) :: RemoteEvent?
+	if updated then
+		updated.OnClientEvent:Connect(applyDelivery)
+	end
 
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
 		if prompt.Name ~= PROMPT_NAME then return end

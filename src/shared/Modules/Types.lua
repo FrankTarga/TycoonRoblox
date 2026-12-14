@@ -91,7 +91,7 @@ export type PlayerStatistics = {
 --- in progress (past the end = chain finished), Accepted = taken from the NPC.
 export type NpcQuestState = { Step: number, Accepted: boolean }
 -- Fossil Delivery (DeliveryService): the open order (FossilID nil = waiting until NextAt)
-export type DeliveryState = { FossilID: string?, ZoneID: string?, Count: number, NextAt: number }
+export type DeliveryState = { FossilID: string?, ZoneID: string?, Count: number, NextAt: number, Accepted: boolean? }
 
 ----------------------------------------------------------------------
 -- Full player data (persisted to DataStore)

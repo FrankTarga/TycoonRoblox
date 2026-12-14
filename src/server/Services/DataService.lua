@@ -325,6 +325,7 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 			clean.FossilID = d.FossilID
 			clean.ZoneID = d.ZoneID
 			clean.Count = math.clamp(math.floor(d.Count), 1, 3)
+			clean.Accepted = d.Accepted == true
 		end
 		raw.Delivery = clean
 	end

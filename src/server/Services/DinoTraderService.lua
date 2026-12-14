@@ -12,7 +12,7 @@
 	- The merchant model is ReplicatedStorage.Assets.Npcs.DINO_TRADER (pivot at the feet,
 	  facing -Z), standing behind the counter. Missing → the tent works without him.
 	- ProximityPrompt "DinoSellPrompt" (F) on the counter opens the window on the client
-	  (DinoTraderController).
+	  (DinoTraderController): tabs Sell and Delivery (DeliveryService).
 	- RemoteFunction SellDinosaurs({ itemUID }) → { Success, Message, Money, Earned }.
 	  Only next to the tent; only Dinosaur items in the inventory; a carried one is put
 	  down first. Price = ItemUtils.getDinosaurSellPrice (same as the Cage Manager).
@@ -132,7 +132,7 @@ local function buildTent(base: CFrame): Model
 	local top = part(tent, base, "CounterTop", Vector3.new(10.6, 0.3, 2), CFrame.new(0, 3.55, -3.4), WOOD_LIGHT, Enum.Material.Wood)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = PROMPT_NAME
-	prompt.ActionText = "Sell Dinosaurs"
+	prompt.ActionText = "Open Shop"
 	prompt.ObjectText = "Dino Trader"
 	prompt.KeyboardKeyCode = Enum.KeyCode.F
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonY

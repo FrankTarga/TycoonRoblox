@@ -136,7 +136,7 @@ end
 --- The side quest line (and its two detail lines when open).
 local function renderDelivery(frame: Frame, order: number)
 	deliveryTimer = nil
-	if not delivery then return end
+	if not delivery or not delivery.Accepted then return end
 	local waiting = delivery.Name == nil
 	local ready = not waiting and delivery.Have >= delivery.Need
 
@@ -178,7 +178,8 @@ function renderTracker()	local frame = tracker
 		if child:IsA("GuiObject") then child:Destroy() end
 	end
 	local quests = lastQuests
-	frame.Visible = #quests > 0 or delivery ~= nil
+	local accepted = delivery ~= nil and delivery.Accepted == true
+	frame.Visible = #quests > 0 or accepted
 	if not frame.Visible then return end
 
 	local ready = 0
@@ -188,7 +189,7 @@ function renderTracker()	local frame = tracker
 
 	-- header: folds the whole list
 	local head = row(frame, 0, HEAD_H, UIKit.Colors.Panel, 0.15)
-	local headText = UIKit.label(head, string.format("📜 QUESTS (%d)%s", #quests + (if delivery then 1 else 0), if ready > 0 then string.format("  ·  %d ready!", ready) else ""),
+	local headText = UIKit.label(head, string.format("📜 QUESTS (%d)%s", #quests + (if accepted then 1 else 0), if ready > 0 then string.format("  ·  %d ready!", ready) else ""),
 		13, UIKit.Colors.Gold, UIKit.Theme.Font)
 	headText.Position = UDim2.fromOffset(8, 0)
 	headText.Size = UDim2.new(1, -32, 1, 0)
@@ -291,7 +292,8 @@ function renderTracker()	local frame = tracker
 	end
 	renderDelivery(frame, order + 1)
 end
--- "!" over the Dino Trader while an order is open (green once it can be handed in)
+-- Over the Dino Trader: "!" while an order waits to be accepted, "?" when the accepted
+-- one can be handed in
 local TRADER_MARK_HEIGHT = 11 -- studs above the counter, clear of the tent's canopy
 local traderMark: BillboardGui? = nil
 
@@ -319,13 +321,15 @@ local function updateTraderMark()
 	end
 	-- the tent may stream in later
 	gui.Adornee = counter :: BasePart?
-	gui.Enabled = counter ~= nil and delivery ~= nil and delivery.Name ~= nil
+	local offer = delivery ~= nil and delivery.Name ~= nil and not delivery.Accepted
+	local ready = delivery ~= nil and delivery.Name ~= nil and delivery.Accepted and delivery.Have >= delivery.Need
+	gui.Enabled = counter ~= nil and (offer or ready)
 	local label = gui:FindFirstChild("Mark") :: TextLabel?
 	if label and gui.Enabled then
-		label.TextColor3 = if delivery.Have >= delivery.Need then UIKit.Colors.Money else UIKit.Colors.Gold
+		label.Text = if ready then "?" else "!"
+		label.TextColor3 = if ready then UIKit.Colors.Money else UIKit.Colors.Gold
 	end
 end
-
 local function updateDelivery(state: any)
 	if typeof(state) ~= "table" then return end
 	delivery = state
