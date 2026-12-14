@@ -136,12 +136,13 @@ end
 --- The side quest line (and its two detail lines when open).
 local function renderDelivery(frame: Frame, order: number)
 	deliveryTimer = nil
-	if not delivery or not delivery.Accepted then return end
+	if not delivery then return end
 	local waiting = delivery.Name == nil
+	if not waiting and not delivery.Accepted then return end
 	local ready = not waiting and delivery.Have >= delivery.Need
 
 	local line = row(frame, order, LINE_H, ROW_DARK, 0.2)
-	local title = UIKit.label(line, if waiting then "Delivery · next order" else string.format("Delivery · %d %s", delivery.Need, delivery.Name),
+	local title = UIKit.label(line, if waiting then "⏳ New delivery in" else string.format("Delivery · %d %s", delivery.Need, delivery.Name),
 		12, if ready then UIKit.Colors.Money else UIKit.Colors.Gold, UIKit.Theme.Font)
 	title.Position = UDim2.fromOffset(8, 0)
 	title.Size = UDim2.new(1, -96, 1, 0)
@@ -179,7 +180,8 @@ function renderTracker()	local frame = tracker
 	end
 	local quests = lastQuests
 	local accepted = delivery ~= nil and delivery.Accepted == true
-	frame.Visible = #quests > 0 or accepted
+	local waiting = delivery ~= nil and delivery.Name == nil -- the countdown to the next one
+	frame.Visible = #quests > 0 or accepted or waiting
 	if not frame.Visible then return end
 
 	local ready = 0
@@ -304,7 +306,7 @@ local function updateTraderMark()
 	if not gui or not gui.Parent then
 		gui = Instance.new("BillboardGui")
 		gui.Name = "DeliveryMark"
-		gui.Size = UDim2.fromOffset(60, 70)
+		gui.Size = UDim2.fromOffset(170, 70)
 		gui.MaxDistance = 250
 		gui.ResetOnSpawn = false
 		local mark = UIKit.label(gui, "!", 58, UIKit.Colors.Gold, UIKit.Theme.Font)
@@ -323,11 +325,13 @@ local function updateTraderMark()
 	gui.Adornee = counter :: BasePart?
 	local offer = delivery ~= nil and delivery.Name ~= nil and not delivery.Accepted
 	local ready = delivery ~= nil and delivery.Name ~= nil and delivery.Accepted and delivery.Have >= delivery.Need
-	gui.Enabled = counter ~= nil and (offer or ready)
+	local waiting = delivery ~= nil and delivery.Name == nil
+	gui.Enabled = counter ~= nil and (offer or ready or waiting)
 	local label = gui:FindFirstChild("Mark") :: TextLabel?
 	if label and gui.Enabled then
-		label.Text = if ready then "?" else "!"
-		label.TextColor3 = if ready then UIKit.Colors.Money else UIKit.Colors.Gold
+		label.Text = if waiting then "⏳ " .. waitText() elseif ready then "?" else "!"
+		label.TextSize = if waiting then 30 else 58
+		label.TextColor3 = if waiting then Color3.new(1, 1, 1) elseif ready then UIKit.Colors.Money else UIKit.Colors.Gold
 	end
 end
 local function updateDelivery(state: any)
@@ -468,14 +472,20 @@ function QuestController.init()
 	task.spawn(function()
 		local functions = ReplicatedStorage:WaitForChild("RemoteFunctions", 10)
 		local get = functions and functions:WaitForChild("GetDelivery", 10) :: RemoteFunction?
-		if get then
+		local function fetch()
+			if not get then return end
 			local ok, state = pcall(function()
 				return get:InvokeServer()
 			end)
 			if ok then updateDelivery(state) end
 		end
+		fetch()
 		while true do
 			task.wait(1)
+			-- the countdown is over: ask for the new order (the server makes it on request)
+			if delivery and delivery.Name == nil and os.clock() >= deliveryReadyAt + 0.5 then
+				fetch()
+			end
 			updateTraderMark()
 			if deliveryTimer and deliveryTimer.Parent then
 				deliveryTimer.Text = waitText()

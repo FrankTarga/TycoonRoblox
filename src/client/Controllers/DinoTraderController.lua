@@ -351,7 +351,17 @@ function DinoTraderController.open(part: BasePart)
 				break
 			end
 			task.wait(0.3)
-			if delivery and delivery.Name == nil then renderDelivery() end -- the countdown
+			if delivery and delivery.Name == nil then
+				renderDelivery() -- the countdown
+				if os.clock() >= readyAt + 0.5 then -- over: ask for the new order
+					local folder = ReplicatedStorage:FindFirstChild("RemoteFunctions")
+					local get = if folder then folder:FindFirstChild("GetDelivery") :: RemoteFunction? else nil
+					local ok, state = pcall(function()
+						return (get :: RemoteFunction):InvokeServer()
+					end)
+					if ok then applyDelivery(state) end
+				end
+			end
 		end
 	end)
 end
