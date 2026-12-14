@@ -85,6 +85,9 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   `HatchConfig` 40 × size × rarity, fixed at creation; max 6 eggs incl. backpack and extractor slots; no trade/sale).
   Open → dinosaur + hatch XP + Index discovery. Window `EggController` ("Growing Eggs", Grow All = open the ready ones).
   The Incubator was removed; old DNA / incubator saves migrate to eggs in `DataService`. Day/night (4 min + 30 s, `HatchConfig`): eggs hatch 8x faster at night; it is a function of os.time only (nothing saved), so use `HatchConfig.getFinishTime` / `isReady`, never `StartTime + HatchSeconds`; `EventController` darkens the sky.
+- `DeliveryService` — Fossil Delivery side quest (`DeliveryConfig`): one order of cleaned fossils from an unlocked
+  area, handed in at the Dino Trader (prompt `DeliverPrompt`); saved in `PlayerData.Delivery`, 5 min wait; its line
+  sits under the missions in the quest tracker.
 - `DinoTraderService` — the Dino Trader tent buys hatched dinosaurs from the backpack (RemoteFunction
   `SellDinosaurs`, price `ItemUtils.getDinosaurSellPrice`); window `DinoTraderController`.
 - Others: `PlotService`, `ShopService`, `ProgressionService`, `UnlockService`, `ParkUpgradeService`, `TravelService`,

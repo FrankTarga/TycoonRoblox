@@ -313,6 +313,22 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 		raw.NpcQuests = clean
 	end
 
+	-- Fossil Delivery: a known fossil and area or no order; the wait never exceeds one cooldown
+	do
+		local DeliveryConfig = require(ReplicatedStorage.Configurations.DeliveryConfig)
+		local FossilConfig = require(ReplicatedStorage.Configurations.FossilConfig)
+		local d = if typeof(raw.Delivery) == "table" then raw.Delivery else {}
+		local nextAt = if typeof(d.NextAt) == "number" then d.NextAt else 0
+		local clean: any = { Count = 0, NextAt = math.clamp(nextAt, 0, os.time() + DeliveryConfig.Cooldown) }
+		if typeof(d.FossilID) == "string" and FossilConfig.getFossil(d.FossilID)
+			and typeof(d.ZoneID) == "string" and DeliveryConfig.ZonePay[d.ZoneID] and typeof(d.Count) == "number" then
+			clean.FossilID = d.FossilID
+			clean.ZoneID = d.ZoneID
+			clean.Count = math.clamp(math.floor(d.Count), 1, 3)
+		end
+		raw.Delivery = clean
+	end
+
 	-- Dinosaur Index: keep only DinosaurID (string) → true entries; older profiles get {}.
 	if typeof(raw.DiscoveredDinosaurs) ~= "table" then
 		raw.DiscoveredDinosaurs = default.DiscoveredDinosaurs

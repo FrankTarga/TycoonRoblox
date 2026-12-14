@@ -6,6 +6,7 @@
 	    left to do; past MAX_LINES the rest hide behind "+N more". Hidden with no mission.
 	  - Big banner for level ups and finished missions.
 	  - Short toasts (HUDController.notify) for purchase feedback.
+	  - The Fossil Delivery side quest, as its own line under the missions.
 	Driven by the server: QuestUpdated (mission + progress) and ProgressNotice.
 ]]
 
@@ -15,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local UIKit = require(UI:WaitForChild("UIKit"))
+local ItemUtils = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("ItemUtils"))
 
 local QuestController = {}
 
@@ -32,6 +34,11 @@ local trackerOpen = true
 local openNpc: string? = nil
 local showAll = false
 local lastQuests: { any } = {}
+-- Fossil Delivery (DeliveryUpdated): the order, or the wait until readyAt (os.clock)
+local delivery: any = nil
+local deliveryReadyAt = 0
+local deliveryOpen = false
+local deliveryTimer: TextLabel? = nil
 
 local TRACKER_W = 240
 local HEAD_H, LINE_H, SUB_H = 22, 20, 16
@@ -118,15 +125,60 @@ local function chevron(parent: Instance, right: number, up: boolean, color: Colo
 	end
 end
 
-local function renderTracker()
-	local frame = tracker
+local renderTracker: () -> ()
+
+local function waitText(): string
+	local left = math.max(0, math.ceil(deliveryReadyAt - os.clock()))
+	return string.format("%d:%02d", left // 60, left % 60)
+end
+
+--- The side quest line (and its two detail lines when open).
+local function renderDelivery(frame: Frame, order: number)
+	deliveryTimer = nil
+	if not delivery then return end
+	local waiting = delivery.Name == nil
+	local ready = not waiting and delivery.Have >= delivery.Need
+
+	local line = row(frame, order, LINE_H, ROW_DARK, 0.2)
+	local title = UIKit.label(line, if waiting then "Delivery · next order" else string.format("Delivery · %d %s", delivery.Need, delivery.Name),
+		12, if ready then UIKit.Colors.Money else UIKit.Colors.Gold, UIKit.Theme.Font)
+	title.Position = UDim2.fromOffset(8, 0)
+	title.Size = UDim2.new(1, -96, 1, 0)
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	local status = UIKit.label(line, if waiting then waitText() elseif ready then "Deliver!" else string.format("%d/%d", delivery.Have, delivery.Need),
+		11, if ready then UIKit.Colors.Money else UIKit.Colors.SubText, UIKit.Theme.Font)
+	status.TextXAlignment = Enum.TextXAlignment.Right
+	status.AnchorPoint = Vector2.new(1, 0)
+	status.Position = UDim2.new(1, -8, 0, 0)
+	status.Size = UDim2.fromOffset(52, LINE_H)
+	if waiting then
+		deliveryTimer = status
+		return
+	end
+	chevron(line, 66, deliveryOpen, UIKit.Colors.Text)
+	line.Activated:Connect(function()
+		deliveryOpen = not deliveryOpen
+		renderTracker()
+	end)
+	if not deliveryOpen then return end
+	for i, text in { "• Clean them, then go to the Dino Trader", "• Pays " .. ItemUtils.formatMoney(delivery.Money) .. "+ and " .. delivery.XP .. " XP" } do
+		local sub = row(frame, order + i, SUB_H, ROW_DARK, 0.45)
+		sub.Active = false
+		local t = UIKit.label(sub, text, 11, UIKit.Colors.SubText)
+		t.Position = UDim2.fromOffset(18, 0)
+		t.Size = UDim2.new(1, -24, 1, 0)
+		t.TextTruncate = Enum.TextTruncate.AtEnd
+	end
+end
+
+function renderTracker()	local frame = tracker
 	if not frame then return end
 	for _, child in frame:GetChildren() do
 		if child:IsA("GuiObject") then child:Destroy() end
 	end
 	local quests = lastQuests
-	frame.Visible = #quests > 0
-	if #quests == 0 then return end
+	frame.Visible = #quests > 0 or delivery ~= nil
+	if not frame.Visible then return end
 
 	local ready = 0
 	for _, q in quests do
@@ -135,7 +187,7 @@ local function renderTracker()
 
 	-- header: folds the whole list
 	local head = row(frame, 0, HEAD_H, UIKit.Colors.Panel, 0.15)
-	local headText = UIKit.label(head, string.format("📜 QUESTS (%d)%s", #quests, if ready > 0 then string.format("  ·  %d ready!", ready) else ""),
+	local headText = UIKit.label(head, string.format("📜 QUESTS (%d)%s", #quests + (if delivery then 1 else 0), if ready > 0 then string.format("  ·  %d ready!", ready) else ""),
 		13, UIKit.Colors.Gold, UIKit.Theme.Font)
 	headText.Position = UDim2.fromOffset(8, 0)
 	headText.Size = UDim2.new(1, -32, 1, 0)
@@ -236,7 +288,15 @@ local function renderTracker()
 			renderTracker()
 		end)
 	end
+	renderDelivery(frame, order + 1)
 end
+local function updateDelivery(state: any)
+	if typeof(state) ~= "table" then return end
+	delivery = state
+	deliveryReadyAt = os.clock() + (tonumber(state.ReadyIn) or 0)
+	renderTracker()
+end
+
 local function updateCard(payload: any)
 	if typeof(payload) ~= "table" or typeof(payload.Quests) ~= "table" then return end
 	lastQuests = payload.Quests
@@ -359,6 +419,27 @@ function QuestController.init()
 	if noticeRemote then
 		noticeRemote.OnClientEvent:Connect(onNotice)
 	end
+
+	local deliveryRemote = remotes:WaitForChild("DeliveryUpdated", 10) :: RemoteEvent?
+	if deliveryRemote then
+		deliveryRemote.OnClientEvent:Connect(updateDelivery)
+	end
+	task.spawn(function()
+		local functions = ReplicatedStorage:WaitForChild("RemoteFunctions", 10)
+		local get = functions and functions:WaitForChild("GetDelivery", 10) :: RemoteFunction?
+		if get then
+			local ok, state = pcall(function()
+				return get:InvokeServer()
+			end)
+			if ok then updateDelivery(state) end
+		end
+		while true do
+			task.wait(1)
+			if deliveryTimer and deliveryTimer.Parent then
+				deliveryTimer.Text = waitText()
+			end
+		end
+	end)
 
 	print("[QuestController] Initialized.")
 end

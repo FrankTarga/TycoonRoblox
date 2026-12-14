@@ -48,6 +48,7 @@ Remotes.Events = {
 	EquipmentUpdated     = "EquipmentUpdated",      -- Server → Client
 	ZonesUpdated         = "ZonesUpdated",          -- Server → Client
 	PlotUpdated          = "PlotUpdated",           -- Server → Client
+	DeliveryUpdated      = "DeliveryUpdated",       -- Server → Client (the Fossil Delivery order, DeliveryService)
 	QuestUpdated         = "QuestUpdated",          -- Server → Client ({ Quests }: accepted NPC missions + progress)
 	NpcDialog            = "NpcDialog",             -- Server → Client (talked to an NPC: QuestService.getDialog)
 	EggsUpdated          = "EggsUpdated",           -- Server → Client (eggs hatching in the cage: EggService.getState)
@@ -112,6 +113,9 @@ Remotes.Functions = {
 
 	-- Dino Trader tent (DinoTraderService): ({ ItemUID }) → { Success, Message, Money, Earned }
 	SellDinosaurs = "SellDinosaurs",
+
+	-- Fossil Delivery (DeliveryService): () → the order or the wait
+	GetDelivery = "GetDelivery",
 
 	-- NPC missions (QuestService): (NpcID, "Accept" | "Claim") → { Success, Message, Dialog }
 	NpcQuestAction = "NpcQuestAction",

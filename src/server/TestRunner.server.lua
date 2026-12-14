@@ -52,6 +52,7 @@ local function runAllSuites()
 	local npcQuestsSpec     = require(TestsFolder:WaitForChild("NpcQuests.spec"))
 	local rewardsSpec       = require(TestsFolder:WaitForChild("Rewards.spec"))
 	local mergeSpec         = require(TestsFolder:WaitForChild("Merge.spec"))
+	local deliverySpec      = require(TestsFolder:WaitForChild("Delivery.spec"))
 	local DiggingService    = require(ServerScriptService.Services.DiggingService)
 	local MoundService      = require(ServerScriptService.Services.MoundService)
 
@@ -77,6 +78,7 @@ local function runAllSuites()
 	npcQuestsSpec(require(ServerScriptService.Services.QuestService), require(ServerScriptService.Services.DataService)) -- NPC missions
 	rewardsSpec(require(ServerScriptService.Services.RewardService)) -- promo code that gives a dinosaur
 	mergeSpec() -- Merge Station: chances, items taken and given once
+	deliverySpec() -- Fossil Delivery: items taken and paid once, migration
 
 	local results = TestFramework.runAll()
 

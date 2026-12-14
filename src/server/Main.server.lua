@@ -89,6 +89,7 @@ local MoundService         = require(Services.MoundService)
 local ParkUpgradeService   = require(Services.ParkUpgradeService)
 local NpcService           = require(Services.NpcService)
 local DinoTraderService    = require(Services.DinoTraderService)
+local DeliveryService      = require(Services.DeliveryService)
 
 DataService.init()
 InventoryService.init()
@@ -117,6 +118,7 @@ TradeService.init()
 ParkUpgradeService.init()
 NpcService.init()
 DinoTraderService.init()
+DeliveryService.init() -- after the tent: its prompt is on the trader's counter
 
 print("[Server] Services initialized.")
 

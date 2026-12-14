@@ -90,6 +90,8 @@ export type PlayerStatistics = {
 --- One NPC's mission chain (QuestConfig.Chains[NpcID]): Step = the mission offered or
 --- in progress (past the end = chain finished), Accepted = taken from the NPC.
 export type NpcQuestState = { Step: number, Accepted: boolean }
+-- Fossil Delivery (DeliveryService): the open order (FossilID nil = waiting until NextAt)
+export type DeliveryState = { FossilID: string?, ZoneID: string?, Count: number, NextAt: number }
 
 ----------------------------------------------------------------------
 -- Full player data (persisted to DataStore)
@@ -113,6 +115,7 @@ export type PlayerData = {
 	MachineUpgrades: { [string]: number },         -- MachineID → speed upgrade level (0 = none)
 	ParkUpgrades: { [string]: number },            -- Park Upgrades console: UpgradeID → level (UpgradeConfig)
 	QuestIndex: number,                            -- legacy (old automatic mission chain), ignored
+	Delivery: DeliveryState,                       -- Fossil Delivery side quest
 	NpcQuests: { [string]: NpcQuestState },        -- NPC missions: NpcID → step + accepted (QuestService)
 	DiscoveredDinosaurs: { [string]: boolean },    -- Dinosaur Index: DinosaurID → true once first placed in a cage (reward paid)
 	DiscoveredFossils: { [string]: boolean },      -- FossilID → true once dug (the first dig of each gets the big reveal)
@@ -152,6 +155,7 @@ function Types.getDefaultPlayerData(): PlayerData
 		ParkUpgrades = {},
 		QuestIndex = 1,
 		NpcQuests = {},
+		Delivery = { Count = 0, NextAt = 0 },
 		DiscoveredDinosaurs = {},
 		DiscoveredFossils = {},
 		IndexAlbum = {},
