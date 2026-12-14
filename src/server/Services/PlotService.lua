@@ -10,7 +10,8 @@
 	    CleaningStationAnchor   where the Cleaning Station goes
 	    CagesAnchor             centre of the row of cages
 	    SpawnPad                where the owner spawns
-	    SignBoard.OwnerSign     BillboardGui (OwnerNameLabel, StatusLabel, AvatarFrame)
+	    SignBoard               OwnerSign / OwnerSignBack SurfaceGuis (OwnerNameLabel, StatusLabel,
+	                        AvatarFrame, IncomeLabel; built by MapBuild/Plots)
 
 	Structure templates come from ServerStorage.PlotTemplates (one model per structure).
 	If a template is missing, the old shared model in Workspace (Machines, Cages,
@@ -251,33 +252,28 @@ local function extractorSlots(userId: number?): number
 	return require(game:GetService("ReplicatedStorage").Configurations.MachineConfig).getExtractorSlots(data)
 end
 
---- Shows the owner on the plot sign. `owner` is a Player or a { UserId, Name, DisplayName? } stand-in.
+--- Shows the owner on the plot sign (both faces). `owner` is a Player or a
+--- { UserId, Name, DisplayName? } stand-in.
 local function setSign(plot: Model, owner: any?)
-	local sign = plot:FindFirstChild("OwnerSign", true)
-	if not sign then return end
+	local board = plot:FindFirstChild("SignBoard")
+	if not board then return end
 
-	local nameLabel = sign:FindFirstChild("OwnerNameLabel", true) :: TextLabel?
-	local statusLabel = sign:FindFirstChild("StatusLabel", true) :: TextLabel?
-	local avatar = sign:FindFirstChild("AvatarFrame", true) :: ImageLabel?
-
-	if owner then
-		local name = tostring(owner.Name)
-		if nameLabel then nameLabel.Text = tostring(owner.DisplayName or name) end
-		if statusLabel then statusLabel.Text = "@" .. name .. "'s PARK" end
-		if avatar then
-			avatar.Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", owner.UserId)
-			avatar.Visible = owner.UserId > 0
-		end
-	else
-		if nameLabel then nameLabel.Text = "" end
-		if statusLabel then statusLabel.Text = "UNCLAIMED PLOT" end
-		if avatar then
-			avatar.Image = ""
-			avatar.Visible = false
+	local name = if owner then tostring(owner.Name) else ""
+	for _, d in board:GetDescendants() do
+		if d.Name == "OwnerNameLabel" and d:IsA("TextLabel") then
+			d.Text = if owner then tostring(owner.DisplayName or name) else ""
+		elseif d.Name == "StatusLabel" and d:IsA("TextLabel") then
+			d.Text = if owner then "@" .. name .. "'s PARK" else "UNCLAIMED PLOT"
+		elseif d.Name == "IncomeLabel" and d:IsA("TextLabel") then
+			-- VisitService writes the income; nothing to show on an empty plot
+			d.Text = ""
+			d.Visible = false
+		elseif d.Name == "AvatarFrame" and d:IsA("ImageLabel") then
+			d.Image = if owner then string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", owner.UserId) else ""
+			d.Visible = owner ~= nil and owner.UserId > 0
 		end
 	end
 end
-
 local function getStructuresFolder(plot: Model): Folder
 	local folder = plot:FindFirstChild(STRUCTURES_FOLDER_NAME)
 	if not folder then

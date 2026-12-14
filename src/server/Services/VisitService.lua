@@ -4,7 +4,7 @@
 	Visiting other players' parks:
 	  - RemoteFunction VisitPlot(targetUserId) teleports the caller to that player's plot
 	    (SpawnPad); targetUserId = own id / nil goes home. 3 s cooldown.
-	  - Every plot's sign shows its income: "@name's PARK · $x/s" (refreshed every 5 s),
+	  - Every plot's sign shows its owner's income per second (refreshed every 5 s),
 	    and the plot Model carries the attribute "IncomePerSecond" for the client list.
 	  - The owner is told when someone visits ("Someone is visiting your park!").
 ]]
@@ -63,10 +63,12 @@ local function refreshSigns()
 		if plot and data then
 			local income = LeaderboardService.getIncomeScore(data)
 			plot:SetAttribute("IncomePerSecond", income)
-			local sign = plot:FindFirstChild("OwnerSign", true)
-			local status = sign and sign:FindFirstChild("StatusLabel", true) :: TextLabel?
-			if status then
-				status.Text = string.format("@%s's PARK · %s/s", player.Name, ItemUtils.formatMoney(income))
+			local board = plot:FindFirstChild("SignBoard")
+			for _, d in if board then board:GetDescendants() else {} do
+				if d.Name == "IncomeLabel" and d:IsA("TextLabel") then
+					d.Text = ItemUtils.formatMoney(income) .. "/s"
+					d.Visible = true
+				end
 			end
 		end
 	end

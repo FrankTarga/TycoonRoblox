@@ -330,6 +330,130 @@ local function restylePlots()
 	end
 end
 
+-------------------------------------------------------------------------
+-- Owner sign at the front of each plot: a framed board on two posts, readable from
+-- both sides (the road and the park). PlotService and VisitService fill the labels
+-- (StatusLabel, OwnerNameLabel, AvatarFrame, IncomeLabel) on both faces.
+-------------------------------------------------------------------------
+
+local function signFace(board: BasePart, face: Enum.NormalId, name: string)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = name
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50 -- 8 × 4.4 studs = 400 × 220
+	gui.LightInfluence = 0.3 -- still readable at night
+
+	local ink = Color3.fromRGB(78, 46, 24)
+	local function rounded(parent: Instance, radius: number)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, radius)
+		c.Parent = parent
+	end
+	local panel = Instance.new("Frame")
+	panel.Name = "Panel"
+	panel.Position = UDim2.fromOffset(12, 12)
+	panel.Size = UDim2.new(1, -24, 1, -24)
+	panel.BackgroundColor3 = Color3.fromRGB(246, 232, 196)
+	panel.BorderSizePixel = 0
+	panel.Parent = gui
+	rounded(panel, 18)
+
+	local function text(labelName: string, x: number, y: number, w: number, h: number, color: Color3, value: string)
+		local l = Instance.new("TextLabel")
+		l.Name = labelName
+		l.BackgroundTransparency = 1
+		l.Position = UDim2.fromOffset(x, y)
+		l.Size = UDim2.fromOffset(w, h)
+		l.Font = Enum.Font.FredokaOne
+		l.TextScaled = true
+		l.TextColor3 = color
+		l.Text = value
+		l.Parent = panel
+		return l
+	end
+	text("StatusLabel", 12, 10, 352, 54, ink, "UNCLAIMED PLOT")
+	local line = Instance.new("Frame")
+	line.Position = UDim2.fromOffset(24, 70)
+	line.Size = UDim2.fromOffset(328, 4)
+	line.BackgroundColor3 = Color3.fromRGB(190, 150, 100)
+	line.BorderSizePixel = 0
+	line.Parent = panel
+
+	local avatar = Instance.new("ImageLabel")
+	avatar.Name = "AvatarFrame"
+	avatar.Position = UDim2.fromOffset(20, 84)
+	avatar.Size = UDim2.fromOffset(100, 100)
+	avatar.BackgroundColor3 = Color3.fromRGB(139, 178, 108)
+	avatar.BorderSizePixel = 0
+	avatar.Visible = false
+	avatar.Parent = panel
+	rounded(avatar, 50)
+
+	text("OwnerNameLabel", 134, 88, 230, 42, ink, "")
+	local income = text("IncomeLabel", 134, 136, 230, 46, Color3.new(1, 1, 1), "")
+	income.BackgroundTransparency = 0
+	income.BackgroundColor3 = Color3.fromRGB(62, 160, 82)
+	income.Visible = false
+	rounded(income, 12)
+	gui.Parent = board
+end
+
+local function ownerSign(plot: Instance)
+	local board = plot:FindFirstChild("SignBoard")
+	local floor = plot:FindFirstChild("PlotFloor")
+	if not board or not floor then return end
+	local old = plot:FindFirstChild("SignDecor")
+	if old then old:Destroy() end
+	for _, child in board:GetChildren() do
+		if child:IsA("BillboardGui") or child:IsA("SurfaceGui") then child:Destroy() end
+	end
+	local oldPost = plot:FindFirstChild("SignPost") -- the single middle post
+	if oldPost then
+		oldPost.Transparency = 1
+		oldPost.CanCollide = false
+		oldPost.CanQuery = false
+	end
+
+	local floorTop = floor.Position.Y + floor.Size.Y / 2
+	local W, H = 8, 4.4
+	board.Size = Vector3.new(W, H, 0.5)
+	board.CFrame = CFrame.new(board.Position.X, floorTop + 7.2, board.Position.Z) * board.CFrame.Rotation
+	style(board, Color3.fromRGB(92, 57, 33), Mat.WoodPlanks)
+
+	local d = Instance.new("Model")
+	d.Name = "SignDecor"
+	d.Parent = plot
+	local cf = board.CFrame
+	local wood, gold = Color3.fromRGB(126, 80, 46), Color3.fromRGB(255, 200, 50)
+	local function part(name, size, at, color, material, collide)
+		return Kit.part(d, name, size, at, color, material or Mat.SmoothPlastic, { CanCollide = collide == true, CanTouch = false })
+	end
+	local top = 7.2 + H / 2
+	for _, x in { -(W / 2 + 0.3), W / 2 + 0.3 } do
+		local height = top + 0.3
+		part("Post", Vector3.new(0.7, height, 0.7), cf * CFrame.new(x, height / 2 - 7.2, 0), wood, Mat.Wood, true)
+		part("PostCap", Vector3.new(0.95, 0.35, 0.95), cf * CFrame.new(x, height - 7.2 + 0.17, 0), gold)
+		Kit.cyl(d, "PostStud", 0.25, 0.5, cf * CFrame.new(x, height - 7.2 + 0.47, 0), gold, Mat.SmoothPlastic, { CanCollide = false })
+	end
+	-- a brick cornice with studs, and a sill under the board
+	part("Cornice", Vector3.new(W + 0.2, 0.55, 0.85), cf * CFrame.new(0, H / 2 + 0.27, 0), Color3.fromRGB(139, 178, 108))
+	for i = -3, 3 do
+		Kit.cyl(d, "Stud", 0.22, 0.55, cf * CFrame.new(i * 1.1, H / 2 + 0.66, 0), Color3.fromRGB(139, 178, 108), Mat.SmoothPlastic, { CanCollide = false })
+	end
+	part("Sill", Vector3.new(W + 0.2, 0.35, 0.75), cf * CFrame.new(0, -H / 2 - 0.17, 0), wood, Mat.Wood)
+
+	signFace(board, Enum.NormalId.Front, "OwnerSign")
+	signFace(board, Enum.NormalId.Back, "OwnerSignBack")
+end
+
+--- Rebuilds only the owner signs of the plots.
+function Plots.buildSigns()
+	for _, plot in workspace.Plots:GetChildren() do
+		ownerSign(plot)
+	end
+end
+
 local function lighting()
 	Lighting.ClockTime = 14.2
 	Lighting.Brightness = 2.6
@@ -385,6 +509,7 @@ function Plots.build()
 		end
 	end
 	restylePlots()
+	Plots.buildSigns()
 	lighting()
 	print("[MapBuild] Plot templates, plots and lighting done.")
 end
