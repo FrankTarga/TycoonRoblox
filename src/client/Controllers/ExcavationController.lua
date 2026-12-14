@@ -163,7 +163,14 @@ local function setMoundShown(mound: Model, shown: boolean)
 	end
 end
 
---- Shows only this player's mounds; their prompts work in unlocked zones only.
+--- False while a dig is being answered, its reveal is playing or the shovel is cooling
+--- down. The dig prompts are hidden then: a hold that did nothing looked like a broken spot.
+local function canDig(): boolean
+	return not isRequestPending and os.clock() >= clientCooldownEnd and player:GetAttribute("Revealing") ~= true
+end
+
+--- Shows only this player's mounds; their prompts work in unlocked zones only, when
+--- the player can dig.
 local function refreshMoundPrompts()
 	local zones = workspace:FindFirstChild("DigZones")
 	if not zones then return end
@@ -181,7 +188,7 @@ local function refreshMoundPrompts()
 				setMoundShown(mound, shown)
 				for _, d in mound:GetDescendants() do
 					if d:IsA("ProximityPrompt") then
-						d.Enabled = open and shown and not sunk[mound]
+						d.Enabled = open and shown and not sunk[mound] and canDig()
 					end
 				end
 			end
@@ -228,6 +235,14 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 
 	isRequestPending = true
 	lastSpot = spot
+	refreshMoundPrompts()
+	-- never stay stuck if the server does not answer
+	task.delay(6, function()
+		if isRequestPending and lastSpot == spot then
+			isRequestPending = false
+			refreshMoundPrompts()
+		end
+	end)
 	stopDigging(0.8) -- keep digging a moment after the hold completes
 
 	if requestExcavationRemote then
@@ -279,6 +294,13 @@ local function onExcavationResult(result: ExcavationResultPayload)
 
 		showExcavationFeedback(false, reason)
 	end
+
+	-- the prompts come back when the cooldown ends (and the reveal, if it is longer)
+	refreshMoundPrompts()
+	local wait = clientCooldownEnd - os.clock()
+	if wait > 0 then
+		task.delay(wait + 0.05, refreshMoundPrompts)
+	end
 end
 
 -------------------------------------------------------------------------
@@ -319,6 +341,7 @@ function ExcavationController.init()
 	-- streamed in later is hidden or shown as it arrives
 	player:GetAttributeChangedSignal("UnlockedZones"):Connect(refreshMoundPrompts)
 	player:GetAttributeChangedSignal("ActiveMounds"):Connect(refreshMoundPrompts)
+	player:GetAttributeChangedSignal("Revealing"):Connect(refreshMoundPrompts) -- RevealController
 	local zones = workspace:WaitForChild("DigZones", 10)
 	if zones then
 		local queued = false
