@@ -91,6 +91,11 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   `RewardService`, `AnnounceService`, `EventService`, `LeaderboardService`, `FriendService`, `VisitService`, `TradeService`.
 - UI is built in code (`src/client/UI/UIKit.lua` for windows, buttons, side buttons).
 
+Locked areas: `ZoneAreaConfig` (gate on the map's arch + the ground that needs the unlock), `ZoneGates` (toy-brick
+wall in World 1 and on the lagoon's neck, padlocked gate on the World 2 bridges; `Persistent` models) and
+`UnlockService.guardAreas`, the server check that sends locked players back. Moving a dig site, an arch or an island
+means updating `ZoneAreaConfig`; spawns, NPCs or shops a locked player needs must stay outside every area.
+
 Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `ZoneConfig` (pools + `FossilWeights`),
 `EconomyConfig` (XP curve, rewards), `VariantConfig` (sizes/skins), `AlbumConfig`, `RewardConfig`, `EquipmentConfig`,
 `MachineConfig`, `HatchConfig` (eggs), `UpgradeConfig`, `CageConfig`, `MergeConfig`, `QuestConfig`, `RarityConfig`, `EventConfig`.

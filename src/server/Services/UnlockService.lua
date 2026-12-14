@@ -23,6 +23,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local CageConfig = require(ReplicatedStorage.Configurations.CageConfig)
 local MachineConfig = require(ReplicatedStorage.Configurations.MachineConfig)
 local ZoneConfig = require(ReplicatedStorage.Configurations.ZoneConfig)
+local ZoneAreaConfig = require(ReplicatedStorage.Configurations.ZoneAreaConfig)
+local ZoneGates = require(script.Parent.ZoneGates)
 
 local UnlockService = {}
 
@@ -498,27 +500,13 @@ local function setupCage(cage: Instance)
 end
 
 -------------------------------------------------------------------------
--- ZONES — a force-field barrier around every locked dig zone, with an unlock
--- console in front (facing the beginner camp). Built once for everyone in
--- Workspace.ZoneBarriers (DigZones only holds the spots). The parts do not
--- collide on the server; client ZoneBarrierController makes them solid and
--- visible only for players who have not unlocked that zone yet, and colours the
--- console from the player's Money / Level / UnlockedZones attributes.
+-- ZONES: every locked area has a toy-brick barrier (ZoneGates) with a padlocked gate
+-- under the map's arch and an unlock console beside it, built once for everyone in
+-- Workspace.ZoneBarriers. The parts do not collide on the server; client
+-- ZoneBarrierController makes them solid for players who have not unlocked the zone and
+-- hides them for those who have. The guarantee is on the server: guardAreas sends a
+-- player found inside a locked area (ZoneAreaConfig) back to its gate.
 -------------------------------------------------------------------------
-
-local BARRIER_SEGMENTS = 64 -- the ring now encloses the whole zone (radius ≈ 30)
-local BARRIER_HEIGHT = 9
-local BARRIER_MARGIN = 3 -- studs between the outermost mound/sign and the ring
-local ZONE_COLORS: { [string]: Color3 } = {
-	DESERT_CANYON = Color3.fromRGB(255, 170, 70),
-	FROZEN_TUNDRA = Color3.fromRGB(120, 210, 255),
-	VOLCANIC_RIDGE = Color3.fromRGB(255, 90, 60),
-	CORAL_LAGOON = Color3.fromRGB(60, 210, 220),
-	SKYREACH_CLIFFS = Color3.fromRGB(200, 215, 245),
-	ABYSSAL_TRENCH = Color3.fromRGB(80, 110, 220),
-	LEVIATHANS_REACH = Color3.fromRGB(40, 200, 170),
-}
-
 local unlockButtons: { [Instance]: string } = {} -- console model → ZoneID
 
 --- Mirrors what the barrier consoles need on each player (read by ZoneBarrierController).
@@ -565,64 +553,22 @@ local function pressUnlock(player: Player, console: Instance)
 	feedback(player, ok, if ok then zone.Name .. " unlocked!" else "Can't unlock", why)
 end
 
-local function buildBarrier(folder: Instance, spot: Instance, zone: ZoneConfig.ZoneInfo, campCenter: Vector3)
-	-- The ring is centred on the spot's pivot and encloses the whole dig area: every
-	-- dirt mound slot and the sign. MapBuild stores that radius in AreaRadius, since at
-	-- runtime most slots wait in ServerStorage (MoundService); else measure the spot.
-	local pivot = spot:GetPivot().Position
-	local floorY = pivot.Y - 0.4
-	local c = Vector3.new(pivot.X, floorY, pivot.Z)
-	local reach = spot:GetAttribute("AreaRadius")
-	if typeof(reach) ~= "number" then
-		reach = 4
-		for _, p in (if spot:IsA("BasePart") then { spot } else spot:GetDescendants()) do
-			if p:IsA("BasePart") then
-				local flat = (p.Position - c) * Vector3.new(1, 0, 1)
-				reach = math.max(reach, flat.Magnitude + math.max(p.Size.X, p.Size.Z) / 2)
-			end
-		end
-	end
-	local radius = reach + BARRIER_MARGIN
-	local color = ZONE_COLORS[zone.ZoneID] or Color3.fromRGB(255, 200, 80)
-
-	-- Panels follow the terrain (zones are not flat), sinking a little into it.
-	local groundParams = RaycastParams.new()
-	groundParams.FilterType = Enum.RaycastFilterType.Include
-	groundParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("Island1Collision", true) }
-	local function groundY(x: number, z: number): number
-		local hit = workspace:Raycast(Vector3.new(x, floorY + 40, z), Vector3.new(0, -80, 0), groundParams)
-		return if hit then hit.Position.Y - 0.6 else floorY
-	end
-
+local function buildBarrier(folder: Instance, zone: ZoneConfig.ZoneInfo)
 	local model = Instance.new("Model")
 	model.Name = zone.ZoneID .. "Barrier"
 	model:SetAttribute("ZoneID", zone.ZoneID)
+	-- sent to every client whole, so no piece streams in after the script made it solid
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 
-	-- Force-field ring
 	local wall = Instance.new("Model")
 	wall.Name = "Wall"
 	wall.Parent = model
-	local segWidth = 2 * math.pi * radius / BARRIER_SEGMENTS + 0.15
-	for i = 1, BARRIER_SEGMENTS do
-		local a = (i - 0.5) / BARRIER_SEGMENTS * math.pi * 2
-		local x, z = c.X + math.cos(a) * radius, c.Z + math.sin(a) * radius
-		local y = groundY(x, z)
-		local pos = Vector3.new(x, y + BARRIER_HEIGHT / 2, z)
-		local panel = newPart(wall, "Panel", Vector3.new(segWidth, BARRIER_HEIGHT, 0.4), CFrame.lookAt(pos, Vector3.new(c.X, pos.Y, c.Z)), color, Enum.Material.ForceField)
-		panel.Transparency = 0.2
-		if i % 4 == 0 then
-			local post = newPart(wall, "Post", Vector3.new(0.8, BARRIER_HEIGHT + 0.6, 0.8), CFrame.new(x, y + (BARRIER_HEIGHT + 0.6) / 2, z), CONSOLE_COLOR, Enum.Material.Metal)
-			newPart(wall, "PostLight", Vector3.new(1, 0.4, 1), post.CFrame * CFrame.new(0, (BARRIER_HEIGHT + 0.6) / 2 + 0.2, 0), color, Enum.Material.Neon)
-		end
+	local base = ZoneGates.build(wall, zone.ZoneID)
+	if not base then
+		model:Destroy()
+		return
 	end
-
-	-- Unlock console just outside the ring, facing the camp
-	local toCamp = (campCenter - c) * Vector3.new(1, 0, 1)
-	local front = if toCamp.Magnitude > 1 then toCamp.Unit else Vector3.new(0, 0, -1)
-	local spotPos = c + front * (radius + 2.2)
-	spotPos = Vector3.new(spotPos.X, groundY(spotPos.X, spotPos.Z) + 0.6, spotPos.Z)
-	local base = CFrame.lookAt(spotPos, spotPos + front)
-
+	local color = ZONE_COLORS[zone.ZoneID] or Color3.fromRGB(255, 200, 80)
 	local console = Instance.new("Model")
 	console.Name = "UnlockConsole"
 	local H = 3.4
@@ -683,40 +629,47 @@ local function buildBarrier(folder: Instance, spot: Instance, zone: ZoneConfig.Z
 end
 
 local function setupZoneBarriers()
-	local zones = workspace:FindFirstChild("DigZones")
-	if not zones then return end
 	local folder = workspace:FindFirstChild("ZoneBarriers")
 	if not folder then
 		folder = Instance.new("Folder")
 		folder.Name = "ZoneBarriers"
 		folder.Parent = workspace
 	end
-
-	-- The beginner camp, where the consoles face.
-	local campCenter = Vector3.new(0, 0, 0)
-	for _, spot in zones:GetChildren() do
-		if spot:GetAttribute("ZoneID") == "BEGINNER_SITE" then
-			campCenter = spot:GetPivot().Position
+	for zoneId in ZoneAreaConfig.Areas do
+		local zone = ZoneConfig.getZone(zoneId)
+		if zone and zone.UnlockCost > 0 and not folder:FindFirstChild(zoneId .. "Barrier") then
+			buildBarrier(folder, zone)
 		end
 	end
+end
 
-	for _, spot in zones:GetChildren() do
-		local zoneId = spot:GetAttribute("ZoneID")
-		if typeof(zoneId) ~= "string" then
-			-- Models may keep the attribute on a child part
-			for _, d in spot:GetDescendants() do
-				local id = d:GetAttribute("ZoneID")
-				if typeof(id) == "string" then
-					zoneId = id
-					break
-				end
+local lastLockedNotice: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+--- Sends every player standing in an area they have not unlocked back to its gate.
+local function guardAreas()
+	for _, player in Players:GetPlayers() do
+		local data = DataService.getPlayerData(player.UserId) :: any
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not data or not character or not root then continue end
+		for zoneId in ZoneAreaConfig.Areas do
+			local zone = ZoneConfig.getZone(zoneId)
+			if not zone or zone.UnlockCost <= 0 or table.find(data.UnlockedZones or {}, zoneId) then continue end
+			if not ZoneAreaConfig.isInside(zoneId, root.Position) then continue end
+			local outside = ZoneAreaConfig.getOutside(zoneId) :: CFrame
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Include
+			params.FilterDescendantsInstances = { workspace.Terrain,
+				workspace:FindFirstChild("Island1Collision", true), workspace:FindFirstChild("IslandCollision", true) }
+			local hit = workspace:Raycast(outside.Position + Vector3.new(0, 20, 0), Vector3.new(0, -60, 0), params)
+			local y = if hit then hit.Position.Y else 0
+			character:PivotTo(outside + Vector3.new(0, y + 4, 0))
+			root.AssemblyLinearVelocity = Vector3.zero
+			if os.clock() - (lastLockedNotice[player] or 0) > 4 then
+				lastLockedNotice[player] = os.clock()
+				feedback(player, false, "Area locked", "Unlock " .. zone.Name .. " first")
 			end
-		end
-		local zone = if typeof(zoneId) == "string" then ZoneConfig.getZone(zoneId) else nil
-		if zone and zone.UnlockCost > 0 and not folder:FindFirstChild(zone.ZoneID .. "Barrier") then
-			-- each world's consoles face its own camp
-			local world = ZoneConfig.Worlds[ZoneConfig.getWorldOf(zone)]
-			buildBarrier(folder, spot, zone, (world and world.Camp) or campCenter)
+			break
 		end
 	end
 end
@@ -747,6 +700,12 @@ function UnlockService.init()
 	end
 
 	setupZoneBarriers()
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			guardAreas()
+		end
+	end)
 
 	local remotes = ReplicatedStorage:WaitForChild("RemoteEvents", 10)
 	local unlockRemote = if remotes then remotes:WaitForChild("RequestZoneUnlock", 5) else nil

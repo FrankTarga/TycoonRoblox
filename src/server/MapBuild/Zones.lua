@@ -273,7 +273,7 @@ local function volcanic(folder)
 	local crater = Kit.part(folder, "CraterGlow", Vector3.new(14, 1, 14), CFrame.new(top + Vector3.new(0, 1, 0)), C.Lava, Mat.Neon, { CanCollide = false })
 	Kit.light(crater, Color3.fromRGB(255, 110, 40), 40, 3)
 	smoke(crater, Color3.fromRGB(70, 66, 66), 8, 8)
-	gate(folder, c - Vector3.new(30 * v, 0, 4), Vector3.new(v, 0, 0.3), "VOLCANIC RIDGE · LV 25", C.Basalt, Mat.Basalt, C.Lava)
+	gate(folder, c - Vector3.new(30 * v, 0, 4), Vector3.new(v, 0, 0.3), "VOLCANIC RIDGE · LV 32", C.Basalt, Mat.Basalt, C.Lava)
 end
 
 -------------------------------------------------------------------------
@@ -331,7 +331,7 @@ local function frozen(folder)
 	for _, off in { Vector3.new(-6, 0, -22), Vector3.new(6, 0, -22) } do
 		Kit.lamp(folder, c + off, Color3.fromRGB(170, 220, 255))
 	end
-	gate(folder, c + Vector3.new(0, 0, -30), Vector3.new(0, 0, 1), "FROZEN TUNDRA · LV 18", C.Ice, Mat.Ice)
+	gate(folder, c + Vector3.new(0, 0, -30), Vector3.new(0, 0, 1), "FROZEN TUNDRA · LV 20", C.Ice, Mat.Ice)
 end
 
 -------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 --[[
 	ZoneBarrierController
 	Each locked dig zone has a force-field barrier with an unlock console (built by
-	UnlockService in Workspace.ZoneBarriers, tag ZoneBarrier; the console is tagged
+	UnlockService (ZoneGates) in Workspace.ZoneBarriers, tag ZoneBarrier; the console is tagged
 	UnlockButton). The server builds them without collision because unlocks are per
 	player; this controller, for the local player only:
 	  - zone still locked: the wall is solid and visible, the console's button and
@@ -33,7 +33,7 @@ local function setOpen(barrier: Instance, open: boolean)
 		if d:IsA("BasePart") then
 			d.LocalTransparencyModifier = if open then 1 else 0
 			d.CanQuery = not open
-			if d.Parent and d.Parent.Name == "Wall" then
+			if d:GetAttribute("Solid") then
 				d.CanCollide = not open
 			end
 		elseif d:IsA("SurfaceGui") then
@@ -92,10 +92,25 @@ function ZoneBarrierController.init()
 	for _, name in { "Money", "Level", "UnlockedZones" } do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
 	end
-	CollectionService:GetInstanceAddedSignal("ZoneBarrier"):Connect(function()
-		-- Wait a frame so the barrier's parts have streamed in with it.
-		task.defer(refresh)
-	end)
+	local queued = false
+	local function queueRefresh()
+		if queued then return end
+		queued = true
+		task.defer(function()
+			queued = false
+			refresh()
+		end)
+	end
+	-- barriers are Persistent models, but a piece that still arrives later must be
+	-- made solid (or hidden) too
+	local function watch(barrier: Instance)
+		barrier.DescendantAdded:Connect(queueRefresh)
+		queueRefresh()
+	end
+	CollectionService:GetInstanceAddedSignal("ZoneBarrier"):Connect(watch)
+	for _, barrier in CollectionService:GetTagged("ZoneBarrier") do
+		watch(barrier)
+	end
 	refresh()
 
 	print("[ZoneBarrierController] Initialized.")
