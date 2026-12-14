@@ -13,7 +13,9 @@ local ZoneAreaConfig = require(ReplicatedStorage.Configurations.ZoneAreaConfig)
 
 local ZoneGates = {}
 
-local WALL_HEIGHT = 12 -- collision height; a jump reaches only 7.2
+-- collision height: far above a jump from anything next to the wall (the arch's sign
+-- and lintel, 11 studs up, were a step over a lower one)
+local WALL_HEIGHT = 30
 local BRICK = 5        -- length of a wall brick
 
 -- brick shades (three per theme, like the brick island's palette) and the accent
@@ -39,6 +41,7 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanTouch = false
+	p.CanQuery = false -- only matters while not solid: clicks pass an open barrier
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent
@@ -58,14 +61,14 @@ local function collider(parent: Instance, width: number, cf: CFrame)
 	c:SetAttribute("Solid", true)
 end
 
-local function post(parent: Instance, at: Vector3, theme)
-	part(parent, "Post", Vector3.new(1.6, 8, 1.6), CFrame.new(at + Vector3.new(0, 3.6, 0)), theme.Post)
-	local cap = part(parent, "Cap", Vector3.new(1.9, 0.6, 1.9), CFrame.new(at + Vector3.new(0, 7.9, 0)), theme.Accent,
+local function post(parent: Instance, at: Vector3, height: number, theme)
+	part(parent, "Post", Vector3.new(1.6, height, 1.6), CFrame.new(at + Vector3.new(0, height / 2 - 0.4, 0)), theme.Post)
+	local cap = part(parent, "Cap", Vector3.new(1.9, 0.6, 1.9), CFrame.new(at + Vector3.new(0, height - 0.1, 0)), theme.Accent,
 		if theme.Glow then Enum.Material.Neon else nil)
 	stud(parent, cap.CFrame * CFrame.new(0, 0.3, 0), theme.Accent)
 end
 
---- Brick palisade through `points` (each on the ground): two courses of bricks with
+--- Brick palisade through `points` (each on the ground): four courses of bricks with
 --- studs, posts, a rail on top and an invisible collider per stretch.
 local function wallThrough(parent: Instance, points: { Vector3 }, theme)
 	for i = 1, #points - 1 do
@@ -76,17 +79,23 @@ local function wallThrough(parent: Instance, points: { Vector3 }, theme)
 		local y = math.min(a.Y, b.Y)
 		local mid = Vector3.new((a.X + b.X) / 2, y, (a.Z + b.Z) / 2)
 		local cf = CFrame.lookAt(mid, mid + Vector3.new(-along.Z, 0, along.X))
-		local shade = theme.Shades[(i % 3) + 1]
-		local upper = theme.Shades[((i + 1) % 3) + 1]
-		part(parent, "Brick", Vector3.new(length + 0.15, 2.4, 1.4), cf * CFrame.new(0, 0.8, 0), shade)
-		local top = part(parent, "Brick", Vector3.new(length - 0.1, 2, 1.4), cf * CFrame.new(0, 3, 0), upper)
-		for _, side in { -0.25, 0.25 } do
-			stud(parent, top.CFrame * CFrame.new(length * side, 1, 0), upper)
+		local function shadeOf(course: number): Color3
+			return theme.Shades[((i + course) % 3) + 1]
 		end
-		part(parent, "Rail", Vector3.new(length + 0.15, 0.8, 0.8), cf * CFrame.new(0, 6.6, 0), shade)
+		part(parent, "Brick", Vector3.new(length + 0.15, 2.4, 1.4), cf * CFrame.new(0, 0.8, 0), shadeOf(0))
+		local top
+		for course = 1, 3 do
+			-- every other course a little shorter, so the joints read as bricks
+			top = part(parent, "Brick", Vector3.new(length + (if course % 2 == 1 then -0.1 else 0.15), 2, 1.4),
+				cf * CFrame.new(0, 1 + course * 2, 0), shadeOf(course))
+		end
+		for _, side in { -0.25, 0.25 } do
+			stud(parent, top.CFrame * CFrame.new(length * side, 1, 0), top.Color)
+		end
+		part(parent, "Rail", Vector3.new(length + 0.15, 0.8, 0.8), cf * CFrame.new(0, 9.8, 0), shadeOf(0))
 		collider(parent, length + 0.4, cf)
 		if i % 2 == 1 and i > 1 then
-			post(parent, Vector3.new(a.X, y, a.Z), theme)
+			post(parent, Vector3.new(a.X, y, a.Z), 11.4, theme)
 		end
 	end
 end
@@ -157,8 +166,8 @@ function ZoneGates.build(wall: Instance, zoneId: string): CFrame?
 	end
 	local pillarRight = area.Gate + right * half
 	local pillarLeft = area.Gate - right * half
-	post(wall, onGround(pillarRight), theme)
-	post(wall, onGround(pillarLeft), theme)
+	post(wall, onGround(pillarRight), 9.4, theme) -- under the arch's lintel
+	post(wall, onGround(pillarLeft), 9.4, theme)
 
 	local center = area.Center
 	if center then
@@ -196,7 +205,7 @@ function ZoneGates.build(wall: Instance, zoneId: string): CFrame?
 					if not y then break end
 					table.insert(points, Vector3.new(at.X, y, at.Z))
 				end
-				post(wall, points[#points], theme)
+				post(wall, points[#points], 11.4, theme)
 			end
 			wallThrough(wall, points, theme)
 		end

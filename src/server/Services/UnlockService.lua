@@ -507,6 +507,17 @@ end
 -- hides them for those who have. The guarantee is on the server: guardAreas sends a
 -- player found inside a locked area (ZoneAreaConfig) back to its gate.
 -------------------------------------------------------------------------
+-- console trim and title colour per zone
+local ZONE_COLORS: { [string]: Color3 } = {
+	DESERT_CANYON = Color3.fromRGB(255, 170, 70),
+	FROZEN_TUNDRA = Color3.fromRGB(120, 210, 255),
+	VOLCANIC_RIDGE = Color3.fromRGB(255, 90, 60),
+	CORAL_LAGOON = Color3.fromRGB(60, 210, 220),
+	SKYREACH_CLIFFS = Color3.fromRGB(200, 215, 245),
+	ABYSSAL_TRENCH = Color3.fromRGB(80, 110, 220),
+	LEVIATHANS_REACH = Color3.fromRGB(40, 200, 170),
+}
+
 local unlockButtons: { [Instance]: string } = {} -- console model → ZoneID
 
 --- Mirrors what the barrier consoles need on each player (read by ZoneBarrierController).
