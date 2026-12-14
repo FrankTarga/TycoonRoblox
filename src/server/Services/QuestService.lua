@@ -249,6 +249,19 @@ function QuestService.claim(player: Player, npcId: string): (boolean, string)
 	return true, "Mission complete!"
 end
 
+--- The player's active multipliers, for the HUD (attributes "MoneyBoost" / "XPBoost"):
+--- money = Park Hype × finished NPC chains × friends; XP = XP upgrade × event × chains.
+local function publishBoosts(player: Player)
+	local data = DataService.getPlayerData(player.UserId) :: any
+	if not data then return end
+	local FriendService = require(script.Parent.FriendService)
+	local chains = QuestConfig.chainMultiplier(data)
+	player:SetAttribute("MoneyBoost", UpgradeConfig.incomeMultiplier(UpgradeConfig.getLevel(data, "INCOME"))
+		* chains * FriendService.getIncomeMultiplier(player.UserId))
+	player:SetAttribute("XPBoost", UpgradeConfig.xpMultiplier(UpgradeConfig.getLevel(data, "XP"))
+		* UpgradeConfig.eventXPMultiplier() * chains)
+end
+
 --- Level rewards and the tracker, once a second.
 function QuestService.check(player: Player)
 	local data = DataService.getPlayerData(player.UserId) :: any
@@ -323,6 +336,7 @@ function QuestService.init()
 			task.wait(CHECK_INTERVAL)
 			for _, player in Players:GetPlayers() do
 				local ok, err = pcall(QuestService.check, player)
+				pcall(publishBoosts, player)
 				if not ok then
 					warn("[QuestService] Check failed:", err)
 				end

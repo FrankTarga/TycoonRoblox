@@ -7,7 +7,8 @@
 	  1. Currency balance ($).
 	  2. Player Level and XP progress bar, and under it the next Level Reward
 	     ("🎁 Lv 6: $300 + 1 fossil (Large+)  ·  🔓 …"): there is always a goal in sight.
-	  3. Equipped shovel and brush names.
+	  3. Equipped shovel and brush names, and the active money / XP multipliers
+	     (attributes "MoneyBoost" / "XPBoost", set by QuestService).
 	  4. Floating on-screen notification messages for actions, discoveries, and leveling up.
 ]]
 
@@ -34,6 +35,7 @@ local xpFill: Frame? = nil
 local toolLabel: TextLabel? = nil
 local nextRewardLabel: TextLabel? = nil
 local notificationContainer: Frame? = nil
+local refreshBoosts: (() -> ())? = nil
 
 local currentMoney = 100
 local currentLevel = 1
@@ -72,7 +74,7 @@ local function buildHUD()
 	statsFrame.Name = "StatsFrame"
 	statsFrame.AnchorPoint = Vector2.new(0, 1)
 	statsFrame.Position = UDim2.new(0, 16, 1, -14)
-	statsFrame.Size = UDim2.fromOffset(420, 124)
+	statsFrame.Size = UDim2.fromOffset(420, 164) -- layoutStats sets it
 	statsFrame.BackgroundTransparency = 1
 	statsFrame.Parent = screenGui
 
@@ -110,7 +112,7 @@ local function buildHUD()
 	local label = levelLabel :: TextLabel
 	local function placeXPBar()
 		local textEnd = 40 + math.max(label.TextBounds.X, 90)
-		xpBg.Position = UDim2.fromOffset(math.ceil(textEnd) + 14, 30)
+		xpBg.Position = UDim2.fromOffset(math.ceil(textEnd) + 14, xpBg.Position.Y.Offset)
 	end
 	label:GetPropertyChangedSignal("TextBounds"):Connect(placeXPBar)
 	placeXPBar()
@@ -137,6 +139,45 @@ local function buildHUD()
 	nextRewardLabel.TextSize = 13
 	nextRewardLabel.TextTruncate = Enum.TextTruncate.AtEnd
 
+	-- active multipliers, spelled out: "ACTIVE BOOSTS  [Money x1.05]  [XP x1.05]"
+	local boosts = Instance.new("Frame")
+	boosts.Name = "Boosts"
+	boosts.BackgroundTransparency = 1
+	boosts.Size = UDim2.new(1, -4, 0, 26)
+	boosts.Visible = false
+	boosts.Parent = statsFrame
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Padding = UDim.new(0, 8)
+	row.Parent = boosts
+
+	local caption = outlined(boosts, "Caption", "ACTIVE BOOSTS", UIKit.Theme.Font, Color3.fromRGB(255, 255, 255), 1.5)
+	caption.LayoutOrder = 1
+	caption.AutomaticSize = Enum.AutomaticSize.X
+	caption.Size = UDim2.fromOffset(0, 26)
+	caption.TextSize = 14
+
+	local function badge(order: number, name: string, color: Color3): TextLabel
+		local b = outlined(boosts, name, "", UIKit.Theme.MoneyFont, Color3.new(1, 1, 1), 2)
+		b.LayoutOrder = order
+		b.AutomaticSize = Enum.AutomaticSize.X
+		b.Size = UDim2.fromOffset(0, 26)
+		b.TextSize = 18
+		b.TextXAlignment = Enum.TextXAlignment.Center
+		b.BackgroundTransparency = 0
+		b.BackgroundColor3 = color
+		UIKit.corner(b, 8)
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0, 8)
+		padding.PaddingRight = UDim.new(0, 8)
+		padding.Parent = b
+		return b
+	end
+	local moneyBoost = badge(2, "MoneyBoost", Color3.fromRGB(34, 135, 60))
+	local xpBoost = badge(3, "XPBoost", Color3.fromRGB(32, 105, 190))
+
 	-- money: bill icon + big green number
 	local bills = Instance.new("TextLabel")
 	bills.Name = "MoneyIcon"
@@ -152,6 +193,38 @@ local function buildHUD()
 	moneyLabel.Position = UDim2.fromOffset(60, 66)
 	moneyLabel.Size = UDim2.new(1, -60, 0, 56)
 	moneyLabel.TextSize = MONEY_SIZE
+
+	-- rows spaced out (tighter on phones); the boosts row takes room only while shown
+	local function layoutStats()
+		local compact = UIKit.isCompact()
+		local gap = if compact then 2 else 12
+		local y = 20 + gap -- under the tool names
+		star.Position = UDim2.fromOffset(0, y)
+		levelLabel.Position = UDim2.fromOffset(40, y + 2)
+		xpBg.Position = UDim2.fromOffset(xpBg.Position.X.Offset, y + 8)
+		nextRewardLabel.Position = UDim2.fromOffset(42, y + 32)
+		y += 48 + gap
+		if boosts.Visible then
+			boosts.Position = UDim2.fromOffset(4, y)
+			y += 26 + gap
+		end
+		bills.Position = UDim2.fromOffset(0, y)
+		moneyLabel.Position = UDim2.fromOffset(60, y)
+		statsFrame.Size = UDim2.fromOffset(420, y + 58)
+	end
+
+	refreshBoosts = function()
+		local function show(badgeLabel: TextLabel, text: string, value: number)
+			badgeLabel.Visible = value > 1.001
+			badgeLabel.Text = string.format("%s x%s", text, (string.format("%.2f", value):gsub("0$", "")))
+		end
+		local money = tonumber(player:GetAttribute("MoneyBoost")) or 1
+		local xp = tonumber(player:GetAttribute("XPBoost")) or 1
+		show(moneyBoost, "💵 Money", money)
+		show(xpBoost, "⭐ XP", xp)
+		boosts.Visible = money > 1.001 or xp > 1.001
+		layoutStats()
+	end
 
 	-- phones: the bottom-left corner belongs to the walking stick, so the block goes to the top
 	local statsScale = Instance.new("UIScale")
@@ -178,6 +251,7 @@ local function buildHUD()
 		statsFrame.AnchorPoint = Vector2.new(0, if compact then 0 else 1)
 		statsFrame.Position = if compact then UDim2.fromOffset(12, 2) else UDim2.new(0, 16, 1, -14)
 		statsScale.Scale = if compact then 0.65 else 1
+		if refreshBoosts then refreshBoosts() end
 		toasts.Position = UDim2.new(0.5, 0, 0, if compact then 140 else 148)
 	end)
 end
@@ -335,6 +409,11 @@ function HUDController.init()
 
 	buildHUD()
 	updateHUD()
+	for _, name in { "MoneyBoost", "XPBoost" } do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			if refreshBoosts then refreshBoosts() end
+		end)
+	end
 
 	if remoteEvents then
 		local moneyRemote = remoteEvents:WaitForChild("MoneyUpdated", 5) :: RemoteEvent?

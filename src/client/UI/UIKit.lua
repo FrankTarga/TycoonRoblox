@@ -369,14 +369,15 @@ local function column(side: string): Frame
 			f.Size = UDim2.fromOffset(columns * SIDE_SIZE + (columns - 1) * 10, SIDE_SIZE * 2 + 10)
 			uiScale.Scale = COMPACT_SCALE
 			f.AnchorPoint = Vector2.new(f.AnchorPoint.X, 0)
-			f.Position = UDim2.new(f.Position.X.Scale, f.Position.X.Offset, 0, if side == "Left" then 92 else 2)
+			f.Position = UDim2.new(f.Position.X.Scale, f.Position.X.Offset, 0, if side == "Left" then 108 else 2)
 			return
 		end
 		layout.Wraps = false
 		f.Size = UDim2.fromOffset(SIDE_SIZE, 0)
 		f.AutomaticSize = Enum.AutomaticSize.Y
 		f.AnchorPoint = Vector2.new(f.AnchorPoint.X, 0.5)
-		local avail = screen.AbsoluteSize.Y - BOTTOM_RESERVED - TOP_MARGIN
+		-- the left column also clears the taller stats block (tools, level, boosts, money)
+		local avail = screen.AbsoluteSize.Y - (if side == "Left" then 225 else BOTTOM_RESERVED) - TOP_MARGIN
 		local content = layout.AbsoluteContentSize.Y / math.max(uiScale.Scale, 0.01)
 		if avail <= 0 or content <= 0 then return end
 		uiScale.Scale = math.clamp(avail / content, 0.5, 1)
