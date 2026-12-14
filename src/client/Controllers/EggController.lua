@@ -15,6 +15,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -52,11 +53,17 @@ local fitPanel: (() -> ())? = nil
 local busy = false
 
 local state: any = nil
-local serverOffset = 0 -- server os.time − client os.time (from the last state)
 local bars: { { Fill: Frame, Text: TextLabel, StartTime: number, EndsAt: number, Total: number } } = {}
 
+--- The server's clock, with fractions: the bars move every frame, not once a second.
 local function now(): number
-	return os.time() + serverOffset
+	return Workspace:GetServerTimeNow()
+end
+
+local function updateBar(bar: typeof(bars[1]), t: number)
+	-- the bar follows the hatch progress, so it runs faster at night
+	bar.Fill.Size = UDim2.fromScale(math.clamp(HatchConfig.getProgress(bar.StartTime, t) / bar.Total, 0, 1), 1)
+	bar.Text.Text = timeText(bar.EndsAt - t)
 end
 
 local function timeText(seconds: number): string
@@ -110,7 +117,6 @@ local function apply(result: any)
 	if typeof(result) ~= "table" then return end
 	if typeof(result.State) == "table" then
 		state = result.State
-		if typeof(state.Now) == "number" then serverOffset = state.Now - os.time() end
 		render()
 	end
 	if result.Message and result.Message ~= "" and HUDController then
@@ -231,7 +237,9 @@ local function buildRow(egg: any, order: number)
 		pad.PaddingTop = UDim.new(0, 4)
 		pad.PaddingBottom = UDim.new(0, 4)
 		pad.Parent = text
-		table.insert(bars, { Fill = fill, Text = text, StartTime = startTime, EndsAt = endsAt, Total = math.max(1, tonumber(egg.HatchSeconds) or 1) })
+		local bar = { Fill = fill, Text = text, StartTime = startTime, EndsAt = endsAt, Total = math.max(1, tonumber(egg.HatchSeconds) or 1) }
+		table.insert(bars, bar)
+		updateBar(bar, now()) -- no empty frame when the list is rebuilt
 	end
 end
 
@@ -470,18 +478,14 @@ local function build()
 end
 
 -------------------------------------------------------------------------
--- TICK: progress bars and the countdowns over the eggs in the cages
+-- TICK: finished eggs and the countdowns over the eggs in the cages
 -------------------------------------------------------------------------
 
 local function tick()
 	local t = now()
 	local anyFinished = false
 	for _, bar in bars do
-		local left = bar.EndsAt - t
-		if left <= 0 then anyFinished = true end
-		-- the bar follows the hatch progress, so it runs faster at night
-		bar.Fill.Size = UDim2.fromScale(math.clamp(HatchConfig.getProgress(bar.StartTime, t) / bar.Total, 0, 1), 1)
-		bar.Text.Text = timeText(left)
+		if bar.EndsAt <= t then anyFinished = true end
 	end
 	if anyFinished and isOpen then
 		call("GetEggs") -- the server flips it to ready (and pushes EggsUpdated)
@@ -511,11 +515,18 @@ function EggController.init()
 		updated.OnClientEvent:Connect(function(newState: any)
 			if typeof(newState) ~= "table" then return end
 			state = newState
-			if typeof(state.Now) == "number" then serverOffset = state.Now - os.time() end
 			render()
 		end)
 	end
 	call("GetEggs")
+
+	RunService.RenderStepped:Connect(function()
+		if not isOpen then return end
+		local t = now()
+		for _, bar in bars do
+			updateBar(bar, t)
+		end
+	end)
 
 	task.spawn(function()
 		while true do
