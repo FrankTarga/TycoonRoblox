@@ -6,7 +6,7 @@
 	Responsibilities:
 	  1. Detects physical player interaction with excavation spots via ProximityPrompt.
 	  2. Sends authoritative excavation requests to DiggingService.
-	  3. Provides visual/audio/text feedback for excavation results and cooldowns.
+	  3. Provides visual/audio/text feedback for excavation results.
 ]]
 
 local Players = game:GetService("Players")
@@ -26,7 +26,6 @@ local requestExcavationRemote: RemoteEvent? = nil
 local excavationResultRemote: RemoteEvent? = nil
 
 local isRequestPending = false
-local clientCooldownEnd = 0
 local lastSpot: Instance? = nil -- the part sent with the last request
 
 -------------------------------------------------------------------------
@@ -67,7 +66,6 @@ local function faceSpot(spot: Instance)
 end
 
 local function startDigging(prompt: ProximityPrompt)
-	if os.clock() < clientCooldownEnd then return end
 	local track = getDigTrack()
 	if not track then return end
 	digToken += 1
@@ -163,14 +161,7 @@ local function setMoundShown(mound: Model, shown: boolean)
 	end
 end
 
---- False while a dig is being answered, its reveal is playing or the shovel is cooling
---- down. The dig prompts are hidden then: a hold that did nothing looked like a broken spot.
-local function canDig(): boolean
-	return not isRequestPending and os.clock() >= clientCooldownEnd and player:GetAttribute("Revealing") ~= true
-end
-
---- Shows only this player's mounds; their prompts work in unlocked zones only, when
---- the player can dig.
+--- Shows only this player's mounds; their prompts work in unlocked zones only.
 local function refreshMoundPrompts()
 	local zones = workspace:FindFirstChild("DigZones")
 	if not zones then return end
@@ -188,7 +179,9 @@ local function refreshMoundPrompts()
 				setMoundShown(mound, shown)
 				for _, d in mound:GetDescendants() do
 					if d:IsA("ProximityPrompt") then
-						d.Enabled = open and shown and not sunk[mound] and canDig()
+						d.Enabled = open and shown and not sunk[mound]
+						-- how long to hold: the server sets it from the shovel (DiggingService)
+						d.HoldDuration = tonumber(player:GetAttribute("DigSeconds")) or d.HoldDuration
 					end
 				end
 			end
@@ -221,26 +214,16 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 	local spot = prompt.Parent
 	if not spot then return end
 
-	-- Check client-side cooldown to avoid spamming server
-	local now = os.clock()
-	if now < clientCooldownEnd then
-		local remaining = math.ceil(clientCooldownEnd - now)
-		showExcavationFeedback(false, string.format("Please wait %d seconds before excavating again.", remaining))
-		return
-	end
-
 	if isRequestPending then
 		return
 	end
 
 	isRequestPending = true
 	lastSpot = spot
-	refreshMoundPrompts()
 	-- never stay stuck if the server does not answer
 	task.delay(6, function()
 		if isRequestPending and lastSpot == spot then
 			isRequestPending = false
-			refreshMoundPrompts()
 		end
 	end)
 	stopDigging(0.8) -- keep digging a moment after the hold completes
@@ -261,7 +244,6 @@ type ExcavationResultPayload = {
 	Success: boolean,
 	FossilItem: Types.ItemData?,
 	Reason: string?,
-	Cooldown: number?,
 }
 
 local function onExcavationResult(result: ExcavationResultPayload)
@@ -271,10 +253,6 @@ local function onExcavationResult(result: ExcavationResultPayload)
 		local fossilName = ItemUtils.getDisplayName(result.FossilItem)
 		local rarity = result.FossilItem.Rarity
 		local rarityColor = ItemUtils.getRarityColor(result.FossilItem)
-
-		if result.Cooldown then
-			clientCooldownEnd = os.clock() + result.Cooldown
-		end
 
 		local mound = moundOf(lastSpot)
 		if mound then
@@ -288,18 +266,7 @@ local function onExcavationResult(result: ExcavationResultPayload)
 		)
 	else
 		local reason = result.Reason or "Excavation failed."
-		if result.Cooldown then
-			clientCooldownEnd = os.clock() + result.Cooldown
-		end
-
 		showExcavationFeedback(false, reason)
-	end
-
-	-- the prompts come back when the cooldown ends (and the reveal, if it is longer)
-	refreshMoundPrompts()
-	local wait = clientCooldownEnd - os.clock()
-	if wait > 0 then
-		task.delay(wait + 0.05, refreshMoundPrompts)
 	end
 end
 
@@ -341,7 +308,7 @@ function ExcavationController.init()
 	-- streamed in later is hidden or shown as it arrives
 	player:GetAttributeChangedSignal("UnlockedZones"):Connect(refreshMoundPrompts)
 	player:GetAttributeChangedSignal("ActiveMounds"):Connect(refreshMoundPrompts)
-	player:GetAttributeChangedSignal("Revealing"):Connect(refreshMoundPrompts) -- RevealController
+	player:GetAttributeChangedSignal("DigSeconds"):Connect(refreshMoundPrompts)
 	local zones = workspace:WaitForChild("DigZones", 10)
 	if zones then
 		local queued = false

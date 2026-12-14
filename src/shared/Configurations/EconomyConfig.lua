@@ -37,7 +37,7 @@ EconomyConfig.MaxFriendBonus       = 5
 EconomyConfig.OfflineIncomeMaxSeconds = 2 * 3600
 
 ---------- First minutes (new players) ----------
--- The first OnboardingDigs digs have their cooldown × OnboardingDigCooldownFactor and the
+-- The first OnboardingDigs digs have their dig time × OnboardingDigCooldownFactor and the
 -- very first fossil is at least Large and Silver. The DNA Extractor's first run ever
 -- takes × OnboardingMachineTimeFactor of its time.
 EconomyConfig.OnboardingDigs = 5

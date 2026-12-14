@@ -47,7 +47,7 @@ end
 
 local function statsText(info: EquipmentConfig.EquipmentInfo): string
 	if info.Type == "Shovel" then
-		return string.format("Dig speed x%.1f  ·  Luck +%d", info.SpeedMultiplier, info.LuckBonus)
+		return string.format("Digs in %ss  ·  Luck +%d", tostring(info.DigSeconds), info.LuckBonus)
 	end
 	return string.format("Clean speed x%.1f  ·  Quality %s", info.SpeedMultiplier, string.rep("★", info.Tier))
 end

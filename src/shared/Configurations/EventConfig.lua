@@ -10,7 +10,7 @@
 	                      over the dig sites.
 
 	Effects: SkinBoost (× weight of non-Normal skins), LuckBonus (+ dig luck),
-	DigSpeed (dig cooldown ÷).
+	DigSpeed (dig time ÷).
 ]]
 
 local EventConfig = {}

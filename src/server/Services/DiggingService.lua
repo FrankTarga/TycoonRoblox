@@ -4,7 +4,7 @@
 	Authoritative server service for excavation.
 	
 	Responsibilities:
-	  1. Validates player excavation requests (distance, level, zone, cooldown, shovel).
+	  1. Validates player excavation requests (distance, level, zone, dig time, shovel).
 	  2. Rolls random fossil rewards based on zone pools, rarity weights, and luck.
 	  3. Adds discovered fossils to the player's inventory via InventoryService.
 	  4. Awards XP and tracks player excavation statistics.
@@ -40,12 +40,14 @@ local excavationResultRemote: RemoteEvent? = nil
 local xpUpdatedRemote: RemoteEvent? = nil
 local levelUpdatedRemote: RemoteEvent? = nil
 
--- Cooldown tracker: UserId -> os.clock() timestamp
+-- Last dig per player: UserId -> os.clock() timestamp
 local lastExcavationTimes: { [number]: number } = {}
 
 -- Constants
 local MAX_INTERACTION_DISTANCE = 16 -- Maximum studs between player and spot
 local EXCAVATION_SPOT_TAG = "ExcavationSpot"
+local DIG_TIME_MARGIN = 0.75
+local DIG_SECONDS_ATTRIBUTE = "DigSeconds" -- the hold time the player's dig prompts use
 
 -------------------------------------------------------------------------
 -- INTERNAL HELPERS
@@ -62,12 +64,16 @@ local function getSpotPosition(spot: Instance): Vector3?
 	return nil
 end
 
---- Calculates effective excavation cooldown considering shovel speed.
-local function getEffectiveCooldown(zoneInfo: ZoneConfig.ZoneInfo, shovelInfo: EquipmentConfig.EquipmentInfo): number
-	local speed = math.max(0.1, shovelInfo.SpeedMultiplier)
-	return math.max(1, zoneInfo.ExcavationCooldown / speed)
+--- How long this player's dig takes now: the shovel, the Dig Accelerator upgrade, a
+--- new player's first digs and event dig speed. No wait follows a dig.
+local function getDigSeconds(playerData: any): number
+	local EventService = require(script.Parent.EventService)
+	local factor = UpgradeConfig.digCooldownMultiplier(UpgradeConfig.getLevel(playerData, "DIG_SPEED"))
+	if playerData.Onboarding and not playerData.Onboarding.Done then
+		factor *= EconomyConfig.OnboardingDigCooldownFactor
+	end
+	return EquipmentConfig.getDigSeconds(playerData.Equipment.ActiveShovel, factor, EventService.getDigSpeed())
 end
-
 --- The dig's luck multiplier (zone luck + shovel LuckBonus); 1 = base chances.
 local function getLuck(zoneInfo: ZoneConfig.ZoneInfo, shovelInfo: EquipmentConfig.EquipmentInfo): number
 	return math.max(0.1, zoneInfo.LuckMultiplier + (shovelInfo.LuckBonus * 0.1))
@@ -272,34 +278,23 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 		return
 	end
 
-	-- 6. Validate cooldown (faster during events and for a new player's first digs)
+	-- 6. Two digs can never come closer than the time one takes (the client holds that
+	-- long before asking; the margin covers network jitter)
 	local EventService = require(script.Parent.EventService)
 	local onboarding = playerData.Onboarding
 	local newPlayer = onboarding and not onboarding.Done
-	-- Park Upgrade "Dig Accelerator": × 0.96 per level, never below 1 s (events may go lower)
-	local digUpgrade = UpgradeConfig.digCooldownMultiplier(UpgradeConfig.getLevel(playerData, "DIG_SPEED"))
-	local effectiveCooldown = math.max(1, getEffectiveCooldown(zoneInfo, shovelInfo) * digUpgrade) / EventService.getDigSpeed()
-	if newPlayer then
-		effectiveCooldown *= EconomyConfig.OnboardingDigCooldownFactor
-	end
-	effectiveCooldown = math.max(0.5, effectiveCooldown)
 	local lastDig = lastExcavationTimes[player.UserId] or 0
-	local elapsed = os.clock() - lastDig
-	if elapsed < effectiveCooldown then
-		local remaining = math.ceil(effectiveCooldown - elapsed)
+	if os.clock() - lastDig < getDigSeconds(playerData) * DIG_TIME_MARGIN then
 		if excavationResultRemote then
 			excavationResultRemote:FireClient(player, {
 				Success = false,
-				Reason = string.format("Cooldown active. Wait %d seconds.", remaining),
-				Cooldown = remaining,
+				Reason = "Digging too fast.",
 			})
 		end
 		return
 	end
 
-	-- Record cooldown timestamp
 	lastExcavationTimes[player.UserId] = os.clock()
-
 	-- 7. Roll fossil reward
 	-- Park Upgrade "Fossil Radar" lifts the rarity luck only (not size / skin)
 	local chosenFossilId = rollFossil(zoneInfo, shovelInfo,
@@ -400,8 +395,7 @@ local function handleRequestExcavation(player: Player, spot: Instance)
 		excavationResultRemote:FireClient(player, {
 			Success = true,
 			FossilItem = fossilItem,
-			Cooldown = effectiveCooldown,
-			XP = xpGained,
+				XP = xpGained,
 			FirstDiscovery = firstDiscovery,
 		})
 	end
@@ -603,10 +597,23 @@ function DiggingService.init()
 		if prompt.Name == "ExcavatePrompt" then putAway(player, 1.0) end
 	end)
 
-	-- Clean up cooldowns when players leave
+	-- Forget dig times when players leave
 	Players.PlayerRemoving:Connect(function(player)
 		lastExcavationTimes[player.UserId] = nil
 		shovelTokens[player] = nil
+	end)
+
+	-- the dig time follows the shovel, upgrades and events (an unchanged value costs nothing)
+	task.spawn(function()
+		while true do
+			for _, player in Players:GetPlayers() do
+				local data = DataService.getPlayerData(player.UserId)
+				if data then
+					player:SetAttribute(DIG_SECONDS_ATTRIBUTE, getDigSeconds(data))
+				end
+			end
+			task.wait(0.5)
+		end
 	end)
 
 	print("[DiggingService] Initialized.")

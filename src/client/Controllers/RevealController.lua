@@ -465,7 +465,6 @@ end
 local function pumpReveals()
 	if revealing then return end
 	revealing = true
-	player:SetAttribute("Revealing", true) -- the dig prompts wait (ExcavationController)
 	task.spawn(function()
 		while #revealQueue > 0 do
 			local entry = table.remove(revealQueue, 1)
@@ -473,7 +472,6 @@ local function pumpReveals()
 			if not ok then warn("[RevealController] reveal failed:", err) end
 		end
 		revealing = false
-		player:SetAttribute("Revealing", false)
 	end)
 end
 

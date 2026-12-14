@@ -9,7 +9,7 @@
 	practical end, each level costing 60% more than the last.
 
 	Effects (read by the services through the helpers below):
-	  DIG_SPEED  dig cooldown × 0.96 per level (DiggingService; never below 1 s)
+	  DIG_SPEED  dig time × 0.96 per level (DiggingService; never below 1 s)
 	  LUCK       fossil RARITY luck × (1 + 4% per level) (DiggingService.rollFossil only:
 	             Colossal / Prismatic are not affected, see VariantConfig.MaxTopTierChance)
 	  INCOME     cage income × (1 + 6% per level) (CageService)
@@ -153,7 +153,7 @@ end
 --- Short text of an upgrade's effect at `level` (for the console window).
 function UpgradeConfig.describe(id: string, level: number): string
 	if id == "DIG_SPEED" then
-		return string.format("-%d%% dig wait", math.floor((1 - UpgradeConfig.digCooldownMultiplier(level)) * 100 + 0.5))
+		return string.format("-%d%% dig time", math.floor((1 - UpgradeConfig.digCooldownMultiplier(level)) * 100 + 0.5))
 	elseif id == "LUCK" then
 		return string.format("+%d%% rarity luck", math.floor(UpgradeConfig.LuckPerLevel * level * 100 + 0.5))
 	elseif id == "INCOME" then

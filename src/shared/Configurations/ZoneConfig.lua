@@ -15,7 +15,6 @@ export type ZoneInfo = {
 	AvailableFossils: { string },         -- List of FossilIDs available in this zone
 	RarityMultipliers: { [string]: number }, -- Rarity name → weight multiplier
 	LuckMultiplier: number,
-	ExcavationCooldown: number,           -- Seconds between digs
 	XPMultiplier: number,                 -- × XP for digging, cleaning and extracting this zone's fossils
 	FossilWeights: { [string]: number }?, -- FossilID → base roll weight (replaces the rarity weight); each zone favours its new dinosaur
 	Description: string,
@@ -57,7 +56,6 @@ ZoneConfig.Zones = {
 			Mythic    = 1.0,
 		},
 		LuckMultiplier = 1.0,
-		ExcavationCooldown = 5,
 		XPMultiplier = 1,
 		Description = "A basic excavation site for beginners. Simple fossils await.",
 	},
@@ -84,7 +82,6 @@ ZoneConfig.Zones = {
 			Mythic    = 1.0,
 		},
 		LuckMultiplier = 1.25,
-		ExcavationCooldown = 4,
 		XPMultiplier = 1.5,
 		Description = "An arid desert canyon where wind reveals ancient fossil deposits.",
 	},
@@ -107,7 +104,6 @@ ZoneConfig.Zones = {
 			Mythic    = 1.0,
 		},
 		LuckMultiplier = 1.5,
-		ExcavationCooldown = 3.5,
 		XPMultiplier = 2,
 		Description = "A subzero glacial valley containing pristine permafrost specimens.",
 	},
@@ -130,7 +126,6 @@ ZoneConfig.Zones = {
 			Mythic    = 1.5,
 		},
 		LuckMultiplier = 2.0,
-		ExcavationCooldown = 3,
 		XPMultiplier = 3,
 		Description = "Magmatic thermal ridges yielding the most ferocious apex predators.",
 	},
@@ -150,7 +145,6 @@ ZoneConfig.Zones = {
 			RHAMPHORHYNCHUS_TAIL_VANE = 10, ARCHELON_SHELL_PLATE = 7, PLESIOSAURUS_NECK_VERTEBRA = 3 },
 		RarityMultipliers = { Common = 0.35, Uncommon = 1.0, Rare = 2.2, Epic = 2.6, Legendary = 2.0, Mythic = 1.6 },
 		LuckMultiplier = 2.5,
-		ExcavationCooldown = 2.8,
 		XPMultiplier = 4,
 		Description = "A warm shallow lagoon where flyers glide over reef and shore.",
 	},
@@ -168,7 +162,6 @@ ZoneConfig.Zones = {
 			HESPERORNIS_TOOTHED_BEAK = 6, HATZEGOPTERYX_SKULL = 4, ARCHELON_SHELL_PLATE = 2, ICHTHYOSAURUS_PADDLE = 2 },
 		RarityMultipliers = { Common = 0.3, Uncommon = 0.9, Rare = 2.2, Epic = 2.8, Legendary = 2.2, Mythic = 1.7 },
 		LuckMultiplier = 3.0,
-		ExcavationCooldown = 2.6,
 		XPMultiplier = 5,
 		Description = "Wind-swept sea cliffs where giant flyers nested above the waves.",
 	},
@@ -186,7 +179,6 @@ ZoneConfig.Zones = {
 			ELASMOSAURUS_NECK_BONE = 9, SHONISAURUS_RIB = 6, KRONOSAURUS_JAW = 2, TROPEOGNATHUS_KEEL = 3, HESPERORNIS_TOOTHED_BEAK = 2 },
 		RarityMultipliers = { Common = 0.25, Uncommon = 0.8, Rare = 2.2, Epic = 3.0, Legendary = 2.4, Mythic = 1.8 },
 		LuckMultiplier = 3.5,
-		ExcavationCooldown = 2.4,
 		XPMultiplier = 6.5,
 		Description = "A lightless ocean trench where sea monsters hunt in the dark.",
 	},
@@ -204,7 +196,6 @@ ZoneConfig.Zones = {
 			QUETZALCOATLUS_WING_BONE = 5, MEGALODON_TOOTH = 2, DUNKLEOSTEUS_ARMOR_PLATE = 3, ELASMOSAURUS_NECK_BONE = 3 },
 		RarityMultipliers = { Common = 0.2, Uncommon = 0.7, Rare = 2.2, Epic = 3.2, Legendary = 2.6, Mythic = 2.0 },
 		LuckMultiplier = 4.0,
-		ExcavationCooldown = 2.2,
 		XPMultiplier = 8,
 		Description = "The deepest waters and the highest storms, ruled by the greatest hunters of sea and sky.",
 	},

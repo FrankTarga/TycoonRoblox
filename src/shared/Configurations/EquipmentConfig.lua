@@ -14,6 +14,7 @@ export type EquipmentInfo = {
 	Tier: number,
 	SpeedMultiplier: number, -- Multiplier on excavation/cleaning speed
 	LuckBonus: number,       -- Additive luck bonus
+	DigSeconds: number?,     -- Shovels: how long one dig is held (there is no wait after it)
 	CleanPower: number?,     -- Brushes: crust HP removed per stroke on the cleaning bench
 	BrushRadius: number?,    -- Brushes: reach of the bristles on the bench (also multiplies the stroke)
 	BrushColor: Color3?,     -- Brushes: handle colour of the 3D model
@@ -38,6 +39,7 @@ EquipmentConfig.Equipment = {
 		Tier = 1,
 		SpeedMultiplier = 1.0,
 		LuckBonus = 0,
+		DigSeconds = 5,
 		Cost = 0,
 		RequiredLevel = 1,
 		Icon = "rbxassetid://0",
@@ -50,6 +52,7 @@ EquipmentConfig.Equipment = {
 		Tier = 2,
 		SpeedMultiplier = 1.4,
 		LuckBonus = 5,
+		DigSeconds = 4,
 		Cost = 1200,
 		RequiredLevel = 2,
 		Icon = "rbxassetid://0",
@@ -62,6 +65,7 @@ EquipmentConfig.Equipment = {
 		Tier = 3,
 		SpeedMultiplier = 1.8,
 		LuckBonus = 15,
+		DigSeconds = 3,
 		Cost = 6000,
 		RequiredLevel = 5,
 		Icon = "rbxassetid://0",
@@ -74,6 +78,7 @@ EquipmentConfig.Equipment = {
 		Tier = 4,
 		SpeedMultiplier = 2.3,
 		LuckBonus = 30,
+		DigSeconds = 2,
 		Cost = 75000,
 		RequiredLevel = 10,
 		Icon = "rbxassetid://0",
@@ -142,6 +147,16 @@ EquipmentConfig.Equipment = {
 		Description = "Ancient amber with golden bristles. Cuts through even the hardest Mythic crust.",
 	},
 } :: { [string]: EquipmentInfo }
+
+EquipmentConfig.MinDigSeconds = 1
+
+--- How long one dig takes with this shovel. `factor` shortens it (Dig Accelerator
+--- upgrade, a new player's first digs); an event's dig speed divides it.
+function EquipmentConfig.getDigSeconds(shovelId: string, factor: number?, eventSpeed: number?): number
+	local shovel = EquipmentConfig.Equipment[shovelId]
+	local base = (shovel and shovel.DigSeconds) or EquipmentConfig.Equipment.BASIC_SHOVEL.DigSeconds :: number
+	return math.max(EquipmentConfig.MinDigSeconds, base * (factor or 1) / (eventSpeed or 1))
+end
 
 --- Returns a single equipment definition by ID, or nil.
 function EquipmentConfig.getEquipment(equipmentID: string): EquipmentInfo?

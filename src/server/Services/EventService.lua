@@ -68,7 +68,7 @@ function EventService.getLuckBonus(): number
 	return each("LuckBonus", function(a, b) return a + b end, 0)
 end
 
---- Dig cooldown is divided by this.
+--- Dig time is divided by this.
 function EventService.getDigSpeed(): number
 	return each("DigSpeed", function(a, b) return a * b end, 1)
 end
