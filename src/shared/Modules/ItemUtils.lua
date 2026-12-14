@@ -293,6 +293,9 @@ ItemUtils.Cleaning = {
 	StrokesPerSecond = 2,   -- a steady scrubbing pace (used for ExpectedCleanTime)
 	MinTimeFactor = 0.45,   -- the server accepts a finish after this share of ExpectedCleanTime
 	MinAllowedFloor = 0.6,  -- … and never sooner than this many seconds
+	-- … but never holds a finished bench longer than this: crusts wear by distance scrubbed,
+	-- so a fast hand finishes hard rock long before ExpectedCleanTime and would sit waiting
+	MaxAllowedTime = 1.5,
 }
 
 export type CleaningStats = {
@@ -331,7 +334,7 @@ function ItemUtils.getCleaningStats(fossilItem: Types.ItemData, brushInfo: any?)
 		StrokePower = strokePower,
 		Strokes = strokes,
 		ExpectedCleanTime = expected,
-		MinAllowedTime = math.max(c.MinAllowedFloor, expected * c.MinTimeFactor),
+		MinAllowedTime = math.clamp(expected * c.MinTimeFactor, c.MinAllowedFloor, c.MaxAllowedTime),
 		BrushRadius = radius,
 		DirtResistance = resistance,
 		RecommendedBrushTier = recommended,

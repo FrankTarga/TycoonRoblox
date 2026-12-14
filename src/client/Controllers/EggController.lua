@@ -60,12 +60,6 @@ local function now(): number
 	return Workspace:GetServerTimeNow()
 end
 
-local function updateBar(bar: typeof(bars[1]), t: number)
-	-- the bar follows the hatch progress, so it runs faster at night
-	bar.Fill.Size = UDim2.fromScale(math.clamp(HatchConfig.getProgress(bar.StartTime, t) / bar.Total, 0, 1), 1)
-	bar.Text.Text = timeText(bar.EndsAt - t)
-end
-
 local function timeText(seconds: number): string
 	seconds = math.max(0, math.ceil(seconds))
 	if seconds >= 3600 then
@@ -74,6 +68,12 @@ local function timeText(seconds: number): string
 		return string.format("%dm %02ds", seconds // 60, seconds % 60)
 	end
 	return seconds .. "s"
+end
+
+local function updateBar(bar: typeof(bars[1]), t: number)
+	-- the bar follows the hatch progress, so it runs faster at night
+	bar.Fill.Size = UDim2.fromScale(math.clamp(HatchConfig.getProgress(bar.StartTime, t) / bar.Total, 0, 1), 1)
+	bar.Text.Text = timeText(bar.EndsAt - t)
 end
 
 local function stroke(parent: Instance, thickness: number)
