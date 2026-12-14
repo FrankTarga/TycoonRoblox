@@ -153,6 +153,10 @@ local function buildHUD()
 	moneyLabel.Size = UDim2.new(1, -60, 0, 56)
 	moneyLabel.TextSize = MONEY_SIZE
 
+	-- phones: the bottom-left corner belongs to the walking stick, so the block goes to the top
+	local statsScale = Instance.new("UIScale")
+	statsScale.Parent = statsFrame
+
 	-- Notification container (top-center, under the mission line)
 	notificationContainer = Instance.new("Frame")
 	notificationContainer.Name = "Notifications"
@@ -168,6 +172,14 @@ local function buildHUD()
 	toastLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	toastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	toastLayout.Parent = notificationContainer
+
+	local toasts = notificationContainer :: Frame
+	UIKit.watchCompact(function(compact)
+		statsFrame.AnchorPoint = Vector2.new(0, if compact then 0 else 1)
+		statsFrame.Position = if compact then UDim2.fromOffset(12, 2) else UDim2.new(0, 16, 1, -14)
+		statsScale.Scale = if compact then 0.65 else 1
+		toasts.Position = UDim2.new(0.5, 0, 0, if compact then 140 else 148)
+	end)
 end
 
 --- Short money format for the big counter: $950, $12.5K, $3.2M, $8.7B, $1.1T.

@@ -31,7 +31,7 @@ local bannerHolder: Frame? = nil
 
 -- Tracker state (this session): the whole list folded, the one open mission (NpcID; nil =
 -- the first unfinished one, "" = none) and whether the lines past MAX_LINES are shown
-local trackerOpen = true
+local trackerOpen = not UIKit.isCompact() -- starts folded on phones
 local openNpc: string? = nil
 local showAll = false
 local lastQuests: { any } = {}

@@ -90,6 +90,7 @@ local ParkUpgradeService   = require(Services.ParkUpgradeService)
 local NpcService           = require(Services.NpcService)
 local DinoTraderService    = require(Services.DinoTraderService)
 local DeliveryService      = require(Services.DeliveryService)
+local TutorialService      = require(Services.TutorialService)
 
 DataService.init()
 InventoryService.init()
@@ -119,6 +120,7 @@ ParkUpgradeService.init()
 NpcService.init()
 DinoTraderService.init()
 DeliveryService.init() -- Fossil Delivery, the Dino Trader's side quest
+TutorialService.init() -- first-cycle guide for new players
 
 print("[Server] Services initialized.")
 

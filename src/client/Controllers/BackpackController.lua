@@ -93,6 +93,32 @@ local function itemsOf(kind: string): { any }
 	return InventoryController.getEggs()
 end
 
+--- Fossils and eggs show their species' picture too, with a small kind mark.
+local DIRTY_TINT = Color3.fromRGB(165, 130, 95)
+local BADGES = { Fossil = "🦴", Egg = "🥚" }
+
+local function speciesPicture(parent: Instance, item: any, image: string): ImageLabel
+	local pic = Instance.new("ImageLabel")
+	pic.BackgroundTransparency = 1
+	pic.Image = image
+	pic.ScaleType = Enum.ScaleType.Fit
+	if item.ItemType == "Fossil" and not item.IsCleaned then
+		pic.ImageColor3 = DIRTY_TINT
+	end
+	pic.Parent = parent
+	local mark = BADGES[item.ItemType]
+	if mark then
+		local badge = UIKit.label(pic, mark, 14, UIKit.Colors.Text, Enum.Font.GothamBold)
+		badge.Name = "Kind"
+		badge.TextScaled = true
+		badge.TextXAlignment = Enum.TextXAlignment.Center
+		badge.AnchorPoint = Vector2.new(1, 1)
+		badge.Position = UDim2.fromScale(1.08, 1.05)
+		badge.Size = UDim2.fromScale(0.45, 0.45)
+	end
+	return pic
+end
+
 -------------------------------------------------------------------------
 -- CARDS
 -------------------------------------------------------------------------
@@ -122,11 +148,8 @@ local function makeCard(parent: Instance, item: any, order: number, held: boolea
 
 	-- picture: species icon if there is one, else an emoji
 	local image = speciesIcon(item)
-	if image and item.ItemType == "Dinosaur" then
-		local pic = Instance.new("ImageLabel")
-		pic.BackgroundTransparency = 1
-		pic.Image = image
-		pic.ScaleType = Enum.ScaleType.Fit
+	if image then
+		local pic = speciesPicture(card, item, image)
 		pic.AnchorPoint = Vector2.new(0.5, 0)
 		pic.Position = UDim2.new(0.5, 0, 0, 14)
 		pic.Size = UDim2.fromOffset(56, 56)
@@ -281,12 +304,9 @@ local function renderHotbar()
 		if held then b.BackgroundColor3 = Color3.fromRGB(52, 96, 66) end
 		UIKit.stroke(b, if held then HELD else ItemUtils.getRarityColor(item), if held then 4 else 2.5)
 
-		local image = if item.ItemType == "Dinosaur" then speciesIcon(item) else nil
+		local image = speciesIcon(item)
 		if image then
-			local pic = Instance.new("ImageLabel")
-			pic.BackgroundTransparency = 1
-			pic.Image = image
-			pic.ScaleType = Enum.ScaleType.Fit
+			local pic = speciesPicture(b, item, image)
 			pic.Position = UDim2.fromOffset(5, 5)
 			pic.Size = UDim2.new(1, -10, 1, -10)
 			pic.Parent = b
@@ -362,10 +382,10 @@ local function buildHotbar()
 	local scale = Instance.new("UIScale")
 	scale.Parent = frame
 	local function fit()
-		scale.Scale = math.clamp(gui.AbsoluteSize.X / 1400, 0.65, 1)
+		scale.Scale = math.clamp(gui.AbsoluteSize.X / 1400, if UIKit.isCompact() then 0.75 else 0.65, 1)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	fit()
+	UIKit.watchCompact(fit)
 	hotbar = frame
 end
 

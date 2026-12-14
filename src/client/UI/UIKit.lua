@@ -200,14 +200,17 @@ function UIKit.window(parentGui: Instance, name: string, title: string, width: n
 	local function fit()
 		local camera = workspace.CurrentCamera
 		if not camera then return end
-		local viewport = camera.ViewportSize
-		scale.Scale = math.min(1, (viewport.X - 24) / width, (viewport.Y - 24) / height)
+		-- the gui's own area (below Roblox's top bar), not the whole viewport
+		local area = gui.AbsoluteSize
+		if area.X <= 1 or area.Y <= 1 then area = camera.ViewportSize end
+		scale.Scale = math.min(1, (area.X - 24) / width, (area.Y - 8) / height)
 	end
 	fit()
 	local camera = workspace.CurrentCamera
 	if camera then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 
 	-- title bar
 	local bar = Instance.new("Frame")
@@ -281,6 +284,32 @@ end
 -------------------------------------------------------------------------
 
 local SIDE_SIZE = 66 -- side buttons are squares of this size
+
+local COMPACT_HEIGHT = 500 -- shorter screens (phones held sideways) get their own layout
+
+function UIKit.isCompact(): boolean
+	local camera = workspace.CurrentCamera
+	local y = if camera then camera.ViewportSize.Y else 0
+	return y > 1 and y < COMPACT_HEIGHT
+end
+
+--- Calls apply(compact) now and whenever the screen size changes.
+function UIKit.watchCompact(apply: (boolean) -> ())
+	local connection: RBXScriptConnection? = nil
+	-- the camera (and its size) may only be ready a moment after the game starts
+	local function watch()
+		if connection then connection:Disconnect() end
+		local camera = workspace.CurrentCamera
+		if camera then
+			connection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+				apply(UIKit.isCompact())
+			end)
+		end
+		apply(UIKit.isCompact())
+	end
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watch)
+	watch()
+end
 local sideColumns: { [string]: Frame } = {}
 local flyouts: { [string]: Frame } = {} -- menu name → its row of buttons
 
@@ -320,25 +349,50 @@ local function column(side: string): Frame
 	layout.HorizontalAlignment = if side == "Left" then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Right
 	layout.Parent = f
 
-	-- Fit the column between the top of the screen and the bottom HUD (stats block on
-	-- the left, meteor timer on the right): on short screens it shrinks instead of
-	-- covering them.
+	-- Tall screens: one column, centred, shrunk if needed so it stays above the bottom
+	-- HUD. Phones: two buttons per column (bigger to tap), at the top: the right side
+	-- at the very top, the left side under the stats block.
 	local uiScale = Instance.new("UIScale")
 	uiScale.Parent = f
 	local screen = gui :: ScreenGui
 	local BOTTOM_RESERVED, TOP_MARGIN = 150, 10
+	local COMPACT_SCALE = 0.7
 	local function fit()
+		if UIKit.isCompact() then
+			local shown = 0
+			for _, child in f:GetChildren() do
+				if child:IsA("GuiObject") and child.Visible then shown += 1 end
+			end
+			local columns = math.max(1, math.ceil(shown / 2))
+			layout.Wraps = true
+			f.AutomaticSize = Enum.AutomaticSize.None
+			f.Size = UDim2.fromOffset(columns * SIDE_SIZE + (columns - 1) * 10, SIDE_SIZE * 2 + 10)
+			uiScale.Scale = COMPACT_SCALE
+			f.AnchorPoint = Vector2.new(f.AnchorPoint.X, 0)
+			f.Position = UDim2.new(f.Position.X.Scale, f.Position.X.Offset, 0, if side == "Left" then 92 else 2)
+			return
+		end
+		layout.Wraps = false
+		f.Size = UDim2.fromOffset(SIDE_SIZE, 0)
+		f.AutomaticSize = Enum.AutomaticSize.Y
+		f.AnchorPoint = Vector2.new(f.AnchorPoint.X, 0.5)
 		local avail = screen.AbsoluteSize.Y - BOTTOM_RESERVED - TOP_MARGIN
 		local content = layout.AbsoluteContentSize.Y / math.max(uiScale.Scale, 0.01)
 		if avail <= 0 or content <= 0 then return end
 		uiScale.Scale = math.clamp(avail / content, 0.5, 1)
 		f.Position = UDim2.new(f.Position.X.Scale, f.Position.X.Offset, 0, TOP_MARGIN + avail / 2)
 	end
-	f.AnchorPoint = Vector2.new(f.AnchorPoint.X, 0.5)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
-	task.defer(fit)
-
+	f.ChildAdded:Connect(function(child)
+		if child:IsA("GuiObject") then
+			child:GetPropertyChangedSignal("Visible"):Connect(fit)
+			task.defer(fit)
+		end
+	end)
+	UIKit.watchCompact(function()
+		task.defer(fit)
+	end)
 	sideColumns[side] = f
 	return f
 end
@@ -418,6 +472,7 @@ function UIKit.sideMenu(name: string, icon: string, caption: string, color: Colo
 			other.Visible = false
 		end
 		row.Visible = open
+		opener.ZIndex = if open then 5 else 1 -- above the buttons the row covers
 	end)
 	return row
 end

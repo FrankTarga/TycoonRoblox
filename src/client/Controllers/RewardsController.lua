@@ -363,7 +363,9 @@ function RewardsController.init()
 	-- On join: open the daily window if today's reward is waiting
 	task.delay(5, function()
 		refreshDaily()
-		if status and status.CanClaim then
+		-- not over the tutorial: a new player claims it from the Daily button
+		local step = Players.LocalPlayer:GetAttribute("TutorialStep")
+		if status and status.CanClaim and (step == nil or step == "Done") then
 			RewardsController.openDaily()
 		end
 	end)

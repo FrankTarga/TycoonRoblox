@@ -88,6 +88,11 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
 - `DeliveryService` — Fossil Delivery side quest (`DeliveryConfig`): one order of cleaned fossils from an unlocked
   area, accepted and handed in on the Delivery tab of the Dino Trader window; saved in `PlayerData.Delivery`, 5 min
   wait; once accepted it sits under the missions in the quest tracker ("!" / "?" over the trader).
+- `TutorialService` + `TutorialController` — first-cycle guide for players who never had a dinosaur: the step is
+  derived from their data (nothing saved), published in the attribute `TutorialStep`, drawn as a banner and arrow.
+- Phones (`UIKit.isCompact`, screen under 500 px tall): stats block top-left, side buttons two per column, event
+  pill under the right buttons. To play as a new player in Studio set Workspace attribute `FreshSave` = true
+  (real save untouched); remove it afterwards.
 - `DinoTraderService` — the Dino Trader tent buys hatched dinosaurs from the backpack (RemoteFunction
   `SellDinosaurs`, price `ItemUtils.getDinosaurSellPrice`); window `DinoTraderController`.
 - Others: `PlotService`, `ShopService`, `ProgressionService`, `UnlockService`, `ParkUpgradeService`, `TravelService`,

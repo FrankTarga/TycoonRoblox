@@ -20,6 +20,8 @@ local Workspace = game:GetService("Workspace")
 local EventConfig = require(ReplicatedStorage.Configurations.EventConfig)
 local HatchConfig = require(ReplicatedStorage.Configurations.HatchConfig)
 
+local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
+
 local EventController = {}
 
 local player = Players.LocalPlayer
@@ -278,6 +280,14 @@ function EventController.init()
 	s.Transparency = 0.2
 	s.Parent = label
 	pill = label
+	-- phones: the jump button is bottom-right, so the pill goes under the right buttons
+	local pillScale = Instance.new("UIScale")
+	pillScale.Parent = label
+	UIKit.watchCompact(function(compact)
+		label.AnchorPoint = Vector2.new(1, if compact then 0 else 1)
+		label.Position = if compact then UDim2.new(1, -12, 0, 108) else UDim2.new(1, -16, 1, -16)
+		pillScale.Scale = if compact then 0.8 else 1
+	end)
 	stroke = s
 	-- text outline (Contextual strokes the text, the Border one above the pill)
 	local textOutline = Instance.new("UIStroke")

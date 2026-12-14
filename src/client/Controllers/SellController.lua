@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
+local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
 local UI = script.Parent.Parent:WaitForChild("UI")
 local UIKit = require(UI:WaitForChild("UIKit"))
 local PlayerState = require(UI:WaitForChild("PlayerState"))
@@ -35,6 +36,7 @@ local window: UIKit.Window? = nil
 local list: ScrollingFrame? = nil
 local emptyLabel: TextLabel? = nil
 local sellAllButton: TextButton? = nil
+local sellCommonsButton: TextButton? = nil
 local counterPart: BasePart? = nil
 local busy = false
 
@@ -49,6 +51,19 @@ local function getFossils(): { Types.ItemData }
 		return ItemUtils.getSellPrice(a) > ItemUtils.getSellPrice(b)
 	end)
 	return fossils
+end
+
+--- Common fossils without a special skin or a big size (those are worth keeping).
+local function plainCommons(): { Types.ItemData }
+	local list = {}
+	for _, item in getFossils() do
+		local size = VariantConfig.getSize(ItemUtils.getSizeTier(item))
+		if item.Rarity == "Common" and ItemUtils.getSkinTier(item) == VariantConfig.DefaultSkin
+			and size.Order <= VariantConfig.getSize(VariantConfig.DefaultSize).Order then
+			table.insert(list, item)
+		end
+	end
+	return list
 end
 
 local function sell(uids: { string })
@@ -140,6 +155,18 @@ local function render()
 			UIKit.setButton(sellAllButton, "Nothing to sell", UIKit.Colors.Disabled, false)
 		end
 	end
+	if sellCommonsButton then
+		local commons = plainCommons()
+		local sum = 0
+		for _, item in commons do
+			sum += ItemUtils.getSellPrice(item)
+		end
+		if #commons > 0 then
+			UIKit.setButton(sellCommonsButton, string.format("Sell Commons (%d) for $%d", #commons, sum), UIKit.Colors.Equip, true)
+		else
+			UIKit.setButton(sellCommonsButton, "No plain Commons", UIKit.Colors.Disabled, false)
+		end
+	end
 	window.HeaderRight.Text = "$" .. PlayerState.Money
 end
 
@@ -180,7 +207,7 @@ local function build()
 	sellAll.Name = "SellAll"
 	sellAll.TextSize = 15
 	sellAll.Position = UDim2.new(0, 0, 1, -40)
-	sellAll.Size = UDim2.new(1, 0, 0, 40)
+	sellAll.Size = UDim2.new(0.5, -4, 0, 40)
 	sellAll.Activated:Connect(function()
 		if not sellAll.Active then return end
 		local uids = {}
@@ -190,6 +217,21 @@ local function build()
 		sell(uids)
 	end)
 	sellAllButton = sellAll
+
+	local commons = UIKit.button(w.Body, "", UIKit.Colors.Equip)
+	commons.Name = "SellCommons"
+	commons.TextSize = 15
+	commons.Position = UDim2.new(0.5, 4, 1, -40)
+	commons.Size = UDim2.new(0.5, -4, 0, 40)
+	commons.Activated:Connect(function()
+		if not commons.Active then return end
+		local uids = {}
+		for _, item in plainCommons() do
+			table.insert(uids, item.ItemUID)
+		end
+		sell(uids)
+	end)
+	sellCommonsButton = commons
 
 	w.Close.Activated:Connect(function()
 		SellController.close()

@@ -436,7 +436,7 @@ local function build()
 				pill:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 				pill:GetPropertyChangedSignal("Visible"):Connect(fit)
 			end
-			if pill.Visible then
+			if pill.Visible and pill.AbsolutePosition.Y > screenSize.Y / 2 then
 				bottom = math.max(bottom, screenSize.Y - pill.AbsolutePosition.Y + 12)
 			end
 		end

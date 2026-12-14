@@ -563,6 +563,17 @@ function DataService.loadPlayerData(userId: number): Types.PlayerData?
 	local store = getStore()
 	local key = KEY_PREFIX .. tostring(userId)
 
+	-- Studio only: Workspace attribute FreshSave = play as a new player; the real save
+	-- is neither read nor written
+	if RunService:IsStudio() and workspace:GetAttribute("FreshSave") and game:GetService("Players"):GetPlayerByUserId(userId) then
+		warn(string.format("[DataService] FreshSave: player %d plays with new data that will NOT be saved.", userId))
+		local data = Types.getDefaultPlayerData()
+		playerDataCache[userId] = data
+		persistentSessions[userId] = nil
+		runLoadedCallbacks(userId, data)
+		return data
+	end
+
 	if not store then
 		-- No DataStore at all (offline): play with defaults, never save.
 		local data = Types.getDefaultPlayerData()
