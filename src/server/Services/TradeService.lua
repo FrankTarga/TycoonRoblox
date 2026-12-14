@@ -144,10 +144,13 @@ function TradeService.execute(trade: Trade): (boolean, string)
 		local item = InventoryService.removeItem(trade.B.UserId, uid)
 		if item then table.insert(fromB, item) end
 	end
+	-- a star is the old owner's choice: the new owner gets the item unstarred
 	for _, item in fromA do
+		item.Favorite = nil
 		InventoryService.addItem(trade.B.UserId, item)
 	end
 	for _, item in fromB do
+		item.Favorite = nil
 		InventoryService.addItem(trade.A.UserId, item)
 	end
 	print(string.format("[TradeService] Trade #%d done: %d → %d (%d items), %d → %d (%d items)",

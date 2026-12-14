@@ -93,11 +93,11 @@ function DeliveryService.getOrder(userId: number): Types.DeliveryState?
 	return order
 end
 
---- The cleaned fossils of the order in the inventory, least valuable first.
+--- The cleaned, unstarred fossils of the order in the inventory, least valuable first.
 local function matching(userId: number, fossilID: string): { Types.ItemData }
 	local list = {}
 	for _, item in InventoryService.getInventory(userId) do
-		if item.ItemType == "Fossil" and item.IsCleaned and item.ConfigID == fossilID then
+		if item.ItemType == "Fossil" and item.IsCleaned and not item.Favorite and item.ConfigID == fossilID then
 			table.insert(list, item)
 		end
 	end

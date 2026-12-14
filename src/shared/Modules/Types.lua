@@ -23,6 +23,7 @@ export type ItemData = {
 	SkinTier: string?,     -- VariantConfig.Skins key (nil in old saves = "Normal")
 	ZoneID: string?,       -- zone the fossil was dug in (kept on its egg); sets the zone XP bonus
 	HatchSeconds: number?, -- eggs: hatch time, fixed when the egg is made (HatchConfig)
+	Favorite: boolean?,    -- fossils: starred at the Fossil Buyer, never sold or delivered (nil = not starred)
 }
 
 ----------------------------------------------------------------------

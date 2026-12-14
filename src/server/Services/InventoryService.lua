@@ -88,6 +88,15 @@ function InventoryService.getItem(userId: number, itemUID: string): Types.ItemDa
 	return item
 end
 
+--- Stars or unstars one of the player's fossils (a starred one is never sold or delivered).
+function InventoryService.setFavorite(userId: number, itemUID: string, favorite: boolean): boolean
+	local item = InventoryService.getItem(userId, itemUID)
+	if not item or item.ItemType ~= "Fossil" then return false end
+	item.Favorite = if favorite then true else nil
+	fireChanged(userId)
+	return true
+end
+
 --- Returns a player's full inventory.
 function InventoryService.getInventory(userId: number): { Types.ItemData }
 	if not DataService then return {} end

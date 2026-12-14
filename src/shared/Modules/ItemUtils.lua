@@ -49,6 +49,10 @@ function ItemUtils.migrateVariants(item: any): boolean
 		item.SkinTier = VariantConfig.DefaultSkin
 		changed = true
 	end
+	if item.Favorite ~= nil and item.Favorite ~= true then
+		item.Favorite = nil
+		changed = true
+	end
 	-- a species' rarity can be retuned (roster rework): saved items follow their species
 	-- (an egg keeps the HatchSeconds it was made with)
 	local species = if typeof(item.DinosaurID) == "string" then DinosaurConfig.getDinosaur(item.DinosaurID) else nil
@@ -281,6 +285,24 @@ function ItemUtils.getSellPrice(item: Types.ItemData): number
 	local cleanBonus = if item.IsCleaned then 1 + math.clamp(item.Quality, 0, 100) / 100 else 1
 	local variant = VariantConfig.getMultiplier(item)
 	return math.max(1, math.floor(base * rarityMultiplier * cleanBonus * variant * EconomyConfig.FossilSellMultiplier))
+end
+
+--- The Fossil Buyer's ticked boxes: sets of rarity, size tier and skin tier names.
+export type SellFilter = {
+	Rarity: { [string]: boolean },
+	Size: { [string]: boolean },
+	Skin: { [string]: boolean },
+}
+
+--- True if "Sell selected" sells this item: an unstarred fossil that has one of the ticked
+--- values in every group with a tick (a group without ticks accepts anything). With
+--- nothing ticked at all, nothing matches.
+function ItemUtils.matchesSellFilter(item: Types.ItemData, filter: SellFilter): boolean
+	if item.ItemType ~= "Fossil" or item.Favorite then return false end
+	if not (next(filter.Rarity) or next(filter.Size) or next(filter.Skin)) then return false end
+	return (next(filter.Rarity) == nil or filter.Rarity[item.Rarity] == true)
+		and (next(filter.Size) == nil or filter.Size[ItemUtils.getSizeTier(item)] == true)
+		and (next(filter.Skin) == nil or filter.Skin[ItemUtils.getSkinTier(item)] == true)
 end
 
 ----------------------------------------------------------------------

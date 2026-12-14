@@ -74,6 +74,7 @@ Remotes.Functions = {
 	BuyEquipment   = "BuyEquipment",   -- only next to the Tool Shop
 	EquipItem      = "EquipItem",
 	SellFossils    = "SellFossils",    -- { ItemUID }, only next to the Tool Shop
+	SetFossilFavorite = "SetFossilFavorite", -- (ItemUID, boolean): star a fossil so it is never sold
 
 	-- Cage Manager panel (CageService): all return { Success, Message, State }
 	GetCageManager     = "GetCageManager",

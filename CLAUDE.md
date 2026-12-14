@@ -95,6 +95,9 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   (real save untouched); remove it afterwards.
 - Digging motion: no animation asset; `DigAnimator` (client, for every character holding `DigShovel`, which
   `DiggingService` welds to the root) poses shovel, torso, arms and legs by IK each frame (`KEYS` is the loop).
+- Fossil Buyer (`SellController`, `ShopService.sell`): tick boxes (rarity / size / skin, `ItemUtils.matchesSellFilter`:
+  any tick within a group, every ticked group) and a star per fossil (`ItemData.Favorite`, saved;
+  `InventoryService.setFavorite`). Starred fossils are never sold or delivered; a trade removes the star.
 - `DinoTraderService` — the Dino Trader tent buys hatched dinosaurs from the backpack (RemoteFunction
   `SellDinosaurs`, price `ItemUtils.getDinosaurSellPrice`); window `DinoTraderController`.
 - Others: `PlotService`, `ShopService`, `ProgressionService`, `UnlockService`, `ParkUpgradeService`, `TravelService`,

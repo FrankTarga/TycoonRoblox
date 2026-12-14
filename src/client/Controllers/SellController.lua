@@ -3,8 +3,11 @@
 	SellController
 	The Fossil Buyer window at the Tool Shop counter ("Sell Fossils" prompt, F).
 	Lists the player's fossils with the price the shop pays (ItemUtils.getSellPrice,
-	the same formula the server uses) and sells one or all of them through the
-	SellFossils RemoteFunction. Closes when the player walks away.
+	the same formula the server uses) and sells through the SellFossils
+	RemoteFunction: one fossil, the ones matching the ticked boxes on the right
+	(ItemUtils.matchesSellFilter; ticks last for the session) or all of them.
+	The star on a row (SetFossilFavorite, saved on the item) keeps a fossil from
+	ever being sold. Closes when the player walks away.
 ]]
 
 local Players = game:GetService("Players")
@@ -14,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local VariantConfig = require(ReplicatedStorage.Configurations.VariantConfig)
+local RarityConfig = require(ReplicatedStorage.Configurations.RarityConfig)
 local UI = script.Parent.Parent:WaitForChild("UI")
 local UIKit = require(UI:WaitForChild("UIKit"))
 local PlayerState = require(UI:WaitForChild("PlayerState"))
@@ -22,8 +26,10 @@ local SellController = {}
 
 local SELL_PROMPT_NAME = "SellPrompt"
 local CLOSE_DISTANCE = 18
-local WIDTH, HEIGHT = 560, 440
-local ROW_HEIGHT = 52
+local WIDTH, HEIGHT = 820, 480
+local ROW_HEIGHT = 52 -- one fossil in the list
+local FILTER_WIDTH = 264
+local MAX_SELL_BATCH = 200 -- the server's limit per request (ShopService)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
@@ -36,9 +42,11 @@ local window: UIKit.Window? = nil
 local list: ScrollingFrame? = nil
 local emptyLabel: TextLabel? = nil
 local sellAllButton: TextButton? = nil
-local sellCommonsButton: TextButton? = nil
+local sellSelectedButton: TextButton? = nil
 local counterPart: BasePart? = nil
 local busy = false
+local filter: ItemUtils.SellFilter = { Rarity = {}, Size = {}, Skin = {} }
+local checkboxes: { { Box: TextButton, Group: { [string]: boolean }, Value: string } } = {}
 
 -------------------------------------------------------------------------
 -- SELLING
@@ -53,28 +61,17 @@ local function getFossils(): { Types.ItemData }
 	return fossils
 end
 
---- Common fossils without a special skin or a big size (those are worth keeping).
-local function plainCommons(): { Types.ItemData }
-	local list = {}
-	for _, item in getFossils() do
-		local size = VariantConfig.getSize(ItemUtils.getSizeTier(item))
-		if item.Rarity == "Common" and ItemUtils.getSkinTier(item) == VariantConfig.DefaultSkin
-			and size.Order <= VariantConfig.getSize(VariantConfig.DefaultSize).Order then
-			table.insert(list, item)
-		end
-	end
-	return list
-end
-
-local function sell(uids: { string })
-	if busy or #uids == 0 then return end
+--- Calls a shop RemoteFunction and shows its failure, one request at a time.
+local function request(remoteName: string, ...: any)
+	if busy then return end
 	local folder = ReplicatedStorage:FindFirstChild("RemoteFunctions")
-	local remote = if folder then folder:FindFirstChild("SellFossils") :: RemoteFunction? else nil
+	local remote = if folder then folder:FindFirstChild(remoteName) :: RemoteFunction? else nil
 	if not remote then return end
 
+	local args = table.pack(...)
 	busy = true
 	local ok, result = pcall(function()
-		return remote:InvokeServer(uids)
+		return remote:InvokeServer(table.unpack(args, 1, args.n))
 	end)
 	busy = false
 
@@ -91,12 +88,45 @@ local function sell(uids: { string })
 	end
 end
 
+local function sell(items: { Types.ItemData })
+	local uids = {}
+	for i = 1, math.min(#items, MAX_SELL_BATCH) do
+		table.insert(uids, items[i].ItemUID)
+	end
+	if #uids > 0 then
+		request("SellFossils", uids)
+	end
+end
+
+--- The fossils "Sell selected" sells (matching) and the ones "Sell all" sells (unstarred).
+local function sellable(): ({ Types.ItemData }, { Types.ItemData })
+	local matching, unstarred = {}, {}
+	for _, item in getFossils() do
+		if ItemUtils.matchesSellFilter(item, filter) then
+			table.insert(matching, item)
+		end
+		if not item.Favorite then
+			table.insert(unstarred, item)
+		end
+	end
+	return matching, unstarred
+end
+
+local function totalPrice(items: { Types.ItemData }): number
+	local total = 0
+	for _, item in items do
+		total += ItemUtils.getSellPrice(item)
+	end
+	return total
+end
+
 -------------------------------------------------------------------------
 -- RENDERING
 -------------------------------------------------------------------------
 
 local function render()
 	if not window or not window.Gui.Enabled or not list then return end
+	local scrolled = list.CanvasPosition
 	for _, child in list:GetChildren() do
 		if child:IsA("GuiObject") then
 			child:Destroy()
@@ -104,16 +134,16 @@ local function render()
 	end
 
 	local fossils = getFossils()
-	local total = 0
 	for i, item in fossils do
 		local price = ItemUtils.getSellPrice(item)
-		total += price
+		local selected = ItemUtils.matchesSellFilter(item, filter)
 
 		local row = Instance.new("Frame")
 		row.Name = item.ItemUID
-		row.LayoutOrder = i
+		-- what "Sell selected" would sell goes on top, highlighted
+		row.LayoutOrder = if selected then i else #fossils + i
 		row.Size = UDim2.new(1, -8, 0, ROW_HEIGHT)
-		row.BackgroundColor3 = UIKit.Colors.Card
+		row.BackgroundColor3 = if selected then UIKit.Colors.CardHighlight else UIKit.Colors.Card
 		row.BorderSizePixel = 0
 		row.Parent = list
 		UIKit.corner(row, 8)
@@ -128,53 +158,135 @@ local function render()
 
 		local name = UIKit.label(row, ItemUtils.getDisplayName(item), 14, UIKit.Colors.Text, Enum.Font.GothamBold)
 		name.Position = UDim2.fromOffset(22, 7)
-		name.Size = UDim2.new(1, -150, 0, 20)
+		name.Size = UDim2.new(1, -190, 0, 20)
 
 		local detail = if item.IsCleaned
 			then string.format("%s · Clean · Quality %d%%", item.Rarity, item.Quality)
 			else string.format("%s · Dirty (clean it to sell for more)", item.Rarity)
 		local info = UIKit.label(row, detail, 11, UIKit.Colors.SubText)
 		info.Position = UDim2.fromOffset(22, 27)
-		info.Size = UDim2.new(1, -150, 0, 16)
+		info.Size = UDim2.new(1, -190, 0, 16)
 
-		local button = UIKit.button(row, "Sell $" .. price, UIKit.Colors.Buy)
+		local favorite = item.Favorite == true
+		local star = UIKit.button(row, "★", if favorite then UIKit.Colors.Gold else UIKit.Colors.Disabled)
+		star.Name = "Star"
+		star.TextSize = 20
+		star.TextColor3 = if favorite then UIKit.Colors.Text else UIKit.Colors.SubText
+		star.Position = UDim2.new(1, -160, 0.5, -16)
+		star.Size = UDim2.fromOffset(32, 32)
+		star.Activated:Connect(function()
+			request("SetFossilFavorite", item.ItemUID, not favorite)
+		end)
+
+		local button = UIKit.button(row, "", UIKit.Colors.Buy)
+		UIKit.setButton(button, if favorite then "Kept" else "Sell $" .. price, UIKit.Colors.Buy, not favorite)
 		button.Position = UDim2.new(1, -120, 0.5, -16)
 		button.Size = UDim2.fromOffset(108, 32)
 		button.Activated:Connect(function()
-			sell({ item.ItemUID })
+			if button.Active then
+				sell({ item })
+			end
 		end)
 	end
+	list.CanvasPosition = scrolled
 
+	for _, check in checkboxes do
+		local ticked = check.Group[check.Value] == true
+		check.Box.Text = if ticked then "✓" else ""
+		check.Box.BackgroundColor3 = if ticked then UIKit.Colors.Buy else UIKit.Colors.Card
+	end
+
+	local matching, unstarred = sellable()
 	if emptyLabel then
 		emptyLabel.Visible = #fossils == 0
 	end
+	if sellSelectedButton then
+		if #matching > 0 then
+			UIKit.setButton(sellSelectedButton, string.format("Sell selected (%d) for $%d", #matching, totalPrice(matching)), UIKit.Colors.Buy, true)
+		else
+			local ticked = next(filter.Rarity) or next(filter.Size) or next(filter.Skin)
+			UIKit.setButton(sellSelectedButton, if ticked then "No fossils match" else "Tick what to sell", UIKit.Colors.Disabled, false)
+		end
+	end
 	if sellAllButton then
-		if #fossils > 0 then
-			UIKit.setButton(sellAllButton, string.format("Sell all (%d) for $%d", #fossils, total), UIKit.Colors.Buy, true)
+		if #unstarred > 0 then
+			UIKit.setButton(sellAllButton, string.format("Sell all unstarred (%d) for $%d", #unstarred, totalPrice(unstarred)), UIKit.Colors.Equip, true)
 		else
 			UIKit.setButton(sellAllButton, "Nothing to sell", UIKit.Colors.Disabled, false)
 		end
 	end
-	if sellCommonsButton then
-		local commons = plainCommons()
-		local sum = 0
-		for _, item in commons do
-			sum += ItemUtils.getSellPrice(item)
-		end
-		if #commons > 0 then
-			UIKit.setButton(sellCommonsButton, string.format("Sell Commons (%d) for $%d", #commons, sum), UIKit.Colors.Equip, true)
-		else
-			UIKit.setButton(sellCommonsButton, "No plain Commons", UIKit.Colors.Disabled, false)
-		end
-	end
 	window.HeaderRight.Text = "$" .. PlayerState.Money
+end
+
+--- The tick boxes on the right: rarity, size and skin, two per line.
+local function buildFilter(parent: Frame)
+	local panel = Instance.new("Frame")
+	panel.Name = "Filter"
+	panel.BackgroundTransparency = 1
+	panel.Position = UDim2.new(1, -FILTER_WIDTH, 0, 38)
+	panel.Size = UDim2.new(0, FILTER_WIDTH, 1, -86)
+	panel.Parent = parent
+
+	local y = 0
+	local function group(title: string, ticks: { [string]: boolean }, entries: { { Value: string, Text: string, Color: Color3 } })
+		local header = UIKit.label(panel, title, 16, UIKit.Colors.Gold, UIKit.Theme.Font)
+		header.Position = UDim2.fromOffset(0, y)
+		header.Size = UDim2.new(1, 0, 0, 20)
+		y += 22
+		for i, entry in entries do
+			local column = (i - 1) % 2
+			local line = math.floor((i - 1) / 2)
+
+			local hit = Instance.new("TextButton")
+			hit.Name = entry.Value
+			hit.BackgroundTransparency = 1
+			hit.Text = ""
+			hit.Position = UDim2.new(0.5 * column, 0, 0, y + line * 25)
+			hit.Size = UDim2.new(0.5, -4, 0, 24)
+			hit.Parent = panel
+
+			local box = UIKit.button(hit, "", UIKit.Colors.Card)
+			box.Position = UDim2.fromOffset(2, 2)
+			box.Size = UDim2.fromOffset(20, 20)
+			box.TextSize = 15
+
+			local text = UIKit.label(hit, entry.Text, 13, entry.Color)
+			text.Position = UDim2.fromOffset(30, 0)
+			text.Size = UDim2.new(1, -30, 1, 0)
+
+			local function toggle()
+				ticks[entry.Value] = if ticks[entry.Value] then nil else true
+				render()
+			end
+			hit.Activated:Connect(toggle)
+			box.Activated:Connect(toggle)
+			table.insert(checkboxes, { Box = box, Group = ticks, Value = entry.Value })
+		end
+		y += math.ceil(#entries / 2) * 25 + 8
+	end
+
+	local rarities = {}
+	for _, info in RarityConfig.getSortedRarities() do
+		table.insert(rarities, { Value = info.Name, Text = info.Name, Color = info.Color })
+	end
+	local sizes = {}
+	for _, info in VariantConfig.SizeOrder do
+		table.insert(sizes, { Value = info.Name, Text = info.DisplayName, Color = info.Color })
+	end
+	local skins = {}
+	for _, info in VariantConfig.SkinOrder do
+		table.insert(skins, { Value = info.Name, Text = info.DisplayName, Color = info.Color })
+	end
+	group("RARITY", filter.Rarity, rarities)
+	group("SIZE", filter.Size, sizes)
+	group("SKIN", filter.Skin, skins)
 end
 
 local function build()
 	local w = UIKit.window(playerGui, "FossilSellGui", "FOSSIL BUYER", WIDTH, HEIGHT)
 	window = w
 
-	local tip = UIKit.label(w.Body, "Clean fossils sell for more. Dinosaurs earn money forever, so keep your rarest finds!", 12, UIKit.Colors.SubText)
+	local tip = UIKit.label(w.Body, "Tick on the right what to sell (an empty group means any). ★ a fossil to keep it: starred ones are never sold.", 12, UIKit.Colors.SubText)
 	tip.Size = UDim2.new(1, 0, 0, 32)
 	tip.TextWrapped = true
 	tip.TextTruncate = Enum.TextTruncate.None
@@ -184,7 +296,7 @@ local function build()
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.Position = UDim2.fromOffset(0, 38)
-	scroll.Size = UDim2.new(1, 0, 1, -86)
+	scroll.Size = UDim2.new(1, -FILTER_WIDTH - 12, 1, -86)
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollBarThickness = 6
@@ -199,39 +311,35 @@ local function build()
 	local empty = UIKit.label(w.Body, "No fossils to sell. Dig at an excavation site!", 14, UIKit.Colors.SubText, Enum.Font.GothamMedium)
 	empty.TextXAlignment = Enum.TextXAlignment.Center
 	empty.Position = UDim2.fromOffset(0, 120)
-	empty.Size = UDim2.new(1, 0, 0, 30)
+	empty.Size = UDim2.new(1, -FILTER_WIDTH - 12, 0, 30)
 	empty.Visible = false
 	emptyLabel = empty
 
-	local sellAll = UIKit.button(w.Body, "", UIKit.Colors.Buy)
+	buildFilter(w.Body)
+
+	local sellAll = UIKit.button(w.Body, "", UIKit.Colors.Equip)
 	sellAll.Name = "SellAll"
 	sellAll.TextSize = 15
 	sellAll.Position = UDim2.new(0, 0, 1, -40)
 	sellAll.Size = UDim2.new(0.5, -4, 0, 40)
 	sellAll.Activated:Connect(function()
 		if not sellAll.Active then return end
-		local uids = {}
-		for _, item in getFossils() do
-			table.insert(uids, item.ItemUID)
-		end
-		sell(uids)
+		local _, unstarred = sellable()
+		sell(unstarred)
 	end)
 	sellAllButton = sellAll
 
-	local commons = UIKit.button(w.Body, "", UIKit.Colors.Equip)
-	commons.Name = "SellCommons"
-	commons.TextSize = 15
-	commons.Position = UDim2.new(0.5, 4, 1, -40)
-	commons.Size = UDim2.new(0.5, -4, 0, 40)
-	commons.Activated:Connect(function()
-		if not commons.Active then return end
-		local uids = {}
-		for _, item in plainCommons() do
-			table.insert(uids, item.ItemUID)
-		end
-		sell(uids)
+	local sellSelected = UIKit.button(w.Body, "", UIKit.Colors.Buy)
+	sellSelected.Name = "SellSelected"
+	sellSelected.TextSize = 15
+	sellSelected.Position = UDim2.new(0.5, 4, 1, -40)
+	sellSelected.Size = UDim2.new(0.5, -4, 0, 40)
+	sellSelected.Activated:Connect(function()
+		if not sellSelected.Active then return end
+		local matching = sellable()
+		sell(matching)
 	end)
-	sellCommonsButton = commons
+	sellSelectedButton = sellSelected
 
 	w.Close.Activated:Connect(function()
 		SellController.close()

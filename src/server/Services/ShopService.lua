@@ -245,7 +245,8 @@ function ShopService.buy(userId: number, equipmentId: string): (boolean, string)
 end
 
 --- Sells fossils from the inventory (only at the shop). A carried fossil is put down first.
--- Anything that is not a fossil is skipped and kept. Returns success, message, money earned.
+-- Starred fossils and anything that is not a fossil are skipped and kept.
+-- Returns success, message, money earned.
 function ShopService.sell(userId: number, itemUIDs: { string }): (boolean, string, number)
 	if not isPlayerAtShop(userId) then
 		return false, "Visit the Tool Shop to sell fossils", 0
@@ -254,7 +255,7 @@ function ShopService.sell(userId: number, itemUIDs: { string }): (boolean, strin
 	local earned, sold = 0, 0
 	for _, uid in itemUIDs do
 		local item = InventoryService.getItem(userId, uid)
-		if item and item.ItemType == "Fossil" then
+		if item and item.ItemType == "Fossil" and not item.Favorite then
 			if CarryingService.getCarriedUID(userId) == uid then
 				CarryingService.clearCarriedItem(userId)
 			end
@@ -334,6 +335,18 @@ function ShopService.init()
 				local result = makeResult(player.UserId, success, message)
 				result.Earned = earned
 				return result
+			end
+		end
+
+		-- the Fossil Buyer's star
+		local favoriteRemote =remoteFunctions:WaitForChild("SetFossilFavorite", 5) :: RemoteFunction?
+		if favoriteRemote then
+			favoriteRemote.OnServerInvoke = function(player: Player, itemUID: any, favorite: any): ShopResult
+				if typeof(itemUID) ~= "string" or typeof(favorite) ~= "boolean" then
+					return makeResult(player.UserId, false, "Invalid request")
+				end
+				local success = InventoryService.setFavorite(player.UserId, itemUID, favorite)
+				return makeResult(player.UserId, success, if success then "" else "Fossil not found")
 			end
 		end
 

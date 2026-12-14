@@ -233,6 +233,9 @@ function ProgressionService.sellFossil(userId: number, itemUID: string): (boolea
 	if item.ItemType ~= "Fossil" then
 		return false, "Only fossils can be sold"
 	end
+	if item.Favorite then
+		return false, "Starred fossils are not sold"
+	end
 
 	local earned = ItemUtils.getSellPrice(item)
 

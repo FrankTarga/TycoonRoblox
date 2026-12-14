@@ -112,6 +112,36 @@ return function(ShopService: any, CarryingService: any)
 			expect(again).toBe(false)
 			expect(data.Money).toBe(startMoney + cleanPrice + dirtyPrice)
 		end)
+
+		it("should never sell a starred fossil, and only sell what the ticks match", function()
+			local data = DataService.getPlayerData(BUYER.UserId)
+			local startMoney = data.Money
+
+			local starred = ItemUtils.createFossilItem("TREX_TOOTH", { SkinTier = "Gold" })
+			local plain = ItemUtils.createFossilItem("TREX_TOOTH")
+			assert(starred and plain, "could not create fossils")
+			InventoryService.addItem(BUYER.UserId, starred)
+			InventoryService.addItem(BUYER.UserId, plain)
+			expect(InventoryService.setFavorite(BUYER.UserId, starred.ItemUID, true)).toBe(true)
+
+			local ticks = { Rarity = {}, Size = {}, Skin = {} } :: any
+			expect(ItemUtils.matchesSellFilter(plain, ticks)).toBe(false) -- nothing ticked
+			ticks.Skin.Gold = true
+			expect(ItemUtils.matchesSellFilter(plain, ticks)).toBe(false)
+			ticks.Skin.Normal = true
+			expect(ItemUtils.matchesSellFilter(plain, ticks)).toBe(true)
+			expect(ItemUtils.matchesSellFilter(starred, ticks)).toBe(false)
+
+			local success, _, earned = ShopService.sell(BUYER.UserId, { starred.ItemUID, plain.ItemUID })
+			expect(success).toBe(true)
+			expect(earned).toBe(ItemUtils.getSellPrice(plain))
+			expect(data.Money).toBe(startMoney + ItemUtils.getSellPrice(plain))
+			expect(InventoryService.hasItem(BUYER.UserId, starred.ItemUID)).toBe(true)
+
+			InventoryService.setFavorite(BUYER.UserId, starred.ItemUID, false)
+			expect((ShopService.sell(BUYER.UserId, { starred.ItemUID }))).toBe(true)
+			expect(InventoryService.hasItem(BUYER.UserId, starred.ItemUID)).toBe(false)
+		end)
 	end)
 
 end
