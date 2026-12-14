@@ -12,8 +12,9 @@ local RunService = game:GetService("RunService")
 local FootstepController = {}
 
 local STEP_SOUND = "rbxassetid://9117573402" -- Pro Sound Effects: hollow plastic hit (0.4 s)
-local VOLUME = 0.25
-local PITCH_MIN, PITCH_MAX = 1.15, 1.4
+local VOLUME = 0.18
+local PITCH_MIN, PITCH_MAX = 0.75, 0.9 -- below 1: a duller, deeper tap
+local HIGH_CUT = -30 -- dB taken off the high frequencies (the sharp part of the hit)
 local STRIDE = 4.6 -- studs per step (about 3.5 steps a second at walk speed)
 local MIN_SPEED = 2
 
@@ -51,6 +52,11 @@ local function addCharacter(player: Player, character: Model)
 	sound.RollOffMinDistance = 8
 	sound.RollOffMaxDistance = 60
 	sound.Parent = root
+	local soften = Instance.new("EqualizerSoundEffect")
+	soften.HighGain = HIGH_CUT
+	soften.MidGain = -6
+	soften.LowGain = 0
+	soften.Parent = sound
 	walkers[player] = { Root = root, Humanoid = humanoid, Sound = sound, Distance = 0 }
 end
 
