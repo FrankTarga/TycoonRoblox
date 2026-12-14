@@ -19,6 +19,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local EggVisuals = require(ReplicatedStorage.Modules.EggVisuals)
+local HatchConfig = require(ReplicatedStorage.Configurations.HatchConfig)
 local UI = script.Parent.Parent:WaitForChild("UI")
 local UIKit = require(UI:WaitForChild("UIKit"))
 
@@ -52,7 +53,7 @@ local busy = false
 
 local state: any = nil
 local serverOffset = 0 -- server os.time − client os.time (from the last state)
-local bars: { { Fill: Frame, Text: TextLabel, EndsAt: number, Total: number } } = {}
+local bars: { { Fill: Frame, Text: TextLabel, StartTime: number, EndsAt: number, Total: number } } = {}
 
 local function now(): number
 	return os.time() + serverOffset
@@ -190,7 +191,8 @@ local function buildRow(egg: any, order: number)
 	name.Position = UDim2.fromOffset(ROW_H + 2, 8)
 	name.Size = UDim2.new(1, -ROW_H - 12, 0, 18)
 
-	local endsAt = (tonumber(egg.StartTime) or 0) + (tonumber(egg.HatchSeconds) or 0)
+	local startTime = tonumber(egg.StartTime) or 0
+	local endsAt = HatchConfig.getFinishTime(startTime, tonumber(egg.HatchSeconds) or 0) -- nights shorten it
 	if egg.Ready or now() >= endsAt then
 		local open = chunkyButton(row, "OPEN", GREEN)
 		open.AnchorPoint = Vector2.new(0, 1)
@@ -229,7 +231,7 @@ local function buildRow(egg: any, order: number)
 		pad.PaddingTop = UDim.new(0, 4)
 		pad.PaddingBottom = UDim.new(0, 4)
 		pad.Parent = text
-		table.insert(bars, { Fill = fill, Text = text, EndsAt = endsAt, Total = math.max(1, tonumber(egg.HatchSeconds) or 1) })
+		table.insert(bars, { Fill = fill, Text = text, StartTime = startTime, EndsAt = endsAt, Total = math.max(1, tonumber(egg.HatchSeconds) or 1) })
 	end
 end
 
@@ -477,7 +479,8 @@ local function tick()
 	for _, bar in bars do
 		local left = bar.EndsAt - t
 		if left <= 0 then anyFinished = true end
-		bar.Fill.Size = UDim2.fromScale(math.clamp(1 - left / bar.Total, 0, 1), 1)
+		-- the bar follows the hatch progress, so it runs faster at night
+		bar.Fill.Size = UDim2.fromScale(math.clamp(HatchConfig.getProgress(bar.StartTime, t) / bar.Total, 0, 1), 1)
 		bar.Text.Text = timeText(left)
 	end
 	if anyFinished and isOpen then

@@ -10,6 +10,7 @@
 	  3. Opening: not before it hatches; then the dinosaur goes to the inventory once,
 	     with the hatch XP, TotalDinosaursHatched and the Index discovery (once).
 	  4. Grow All opens only the ready eggs.
+	  8. Day and night: night counts NightSpeed times for hatching, across cycles.
 	  5. The DNA Extractor refuses a fossil at 6 eggs (backpack + cage + slots).
 	  6. Eggs cannot be traded nor sold to the Dino Trader.
 	  7. Migration: DNA → egg with the same variant; a DNA in the Incubator → an egg
@@ -75,6 +76,37 @@ return function(CarryingService: any, EggService: any)
 			local dino = ItemUtils.createDinosaurItem(egg) :: any
 			expect(dino.SizeTier).toBe("Titanic")
 			expect(dino.SkinTier).toBe("Gold")
+		end)
+	end)
+
+	describe("Eggs - Day and night", function()
+		local day, night, speed = HatchConfig.DaySeconds, HatchConfig.NightSeconds, HatchConfig.NightSpeed
+		local cycle = day + night
+		local noon = cycle * 1000000 -- the start of a day
+
+		it("alternates day and night", function()
+			expect((HatchConfig.getPhase(noon))).toBe(false)
+			expect((HatchConfig.getPhase(noon + day - 1))).toBe(false)
+			expect((HatchConfig.getPhase(noon + day))).toBe(true)
+			expect((HatchConfig.getPhase(noon + cycle - 1))).toBe(true)
+			expect((HatchConfig.getPhase(noon + cycle))).toBe(false)
+		end)
+
+		it("hatches at the normal speed by day and faster by night", function()
+			expect(HatchConfig.getFinishTime(noon, 100)).toBe(noon + 100)
+			expect(HatchConfig.getFinishTime(noon + day, speed * 10)).toBe(noon + day + 10)
+			-- 40 s of day left, the other 80 done in the night
+			expect(HatchConfig.getFinishTime(noon + day - 40, 40 + speed * 10)).toBe(noon + day + 10)
+			-- 10 s of night left, the rest at day speed again
+			expect(HatchConfig.getFinishTime(noon + cycle - 10, speed * 10 + 120)).toBe(noon + cycle + 120)
+		end)
+
+		it("is ready exactly at the finish time", function()
+			local start = noon + day - 40
+			local finish = HatchConfig.getFinishTime(start, 200)
+			expect(HatchConfig.isReady(start, 200, finish - 1)).toBe(false)
+			expect(HatchConfig.isReady(start, 200, finish)).toBe(true)
+			expect(HatchConfig.getProgress(start, finish) >= 200).toBe(true)
 		end)
 	end)
 

@@ -82,7 +82,7 @@ function EggService.getState(userId: number): any
 	end
 	-- soonest first (ready ones on top)
 	table.sort(list, function(a, b)
-		return a.StartTime + a.HatchSeconds < b.StartTime + b.HatchSeconds
+		return HatchConfig.getFinishTime(a.StartTime, a.HatchSeconds) < HatchConfig.getFinishTime(b.StartTime, b.HatchSeconds)
 	end)
 	local inBackpack = 0
 	for _, item in data.Inventory do

@@ -12,6 +12,10 @@
 	  - Looks: the finish of each skin over the egg model (Normal = the model as is).
 	    The shell is a see-through copy of the egg laid over it, so the spots show through.
 	Eggs cannot be traded nor sold, do not take cage slots and earn no income.
+
+	Day and night: the clock alternates DaySeconds of day and NightSeconds of night, and
+	eggs hatch NightSpeed times faster at night. The cycle is a function of the time
+	alone (os.time), the same on every server and offline: nothing about it is saved.
 ]]
 
 local HatchConfig = {}
@@ -38,6 +42,10 @@ HatchConfig.RarityFactor = {
 
 HatchConfig.MaxEggs = 6
 HatchConfig.LimitMessage = "Egg limit reached (6). Hatch your eggs first!"
+
+HatchConfig.DaySeconds = 4 * 60
+HatchConfig.NightSeconds = 4 * 60
+HatchConfig.NightSpeed = 8
 
 -- Egg height in studs per size tier (the models in ReplicatedStorage.Assets.Eggs are
 -- scaled to it in the cage; in the hand every egg is smaller, HeldScale).
@@ -93,9 +101,42 @@ function HatchConfig.countEggs(data: any): number
 	return n
 end
 
---- True when the egg placed at `startTime` (os.time) has hatched by `now`.
-function HatchConfig.isReady(startTime: number, hatchSeconds: number, now: number?): boolean
-	return (now or os.time()) >= startTime + hatchSeconds
+--- Whether it is night at `t` (os.time), and the seconds until it changes.
+function HatchConfig.getPhase(t: number): (boolean, number)
+	local cycle = HatchConfig.DaySeconds + HatchConfig.NightSeconds
+	local at = t % cycle
+	if at < HatchConfig.DaySeconds then
+		return false, HatchConfig.DaySeconds - at
+	end
+	return true, cycle - at
 end
 
+-- Hatch progress counted from time 0: one per second by day, NightSpeed by night.
+local function progressAt(t: number): number
+	local day, night = HatchConfig.DaySeconds, HatchConfig.NightSeconds
+	local cycle = day + night
+	local at = t % cycle
+	local inCycle = if at < day then at else day + (at - day) * HatchConfig.NightSpeed
+	return (t // cycle) * (day + night * HatchConfig.NightSpeed) + inCycle
+end
+
+--- Hatch seconds an egg placed at `startTime` has gathered by `now` (night counts more).
+function HatchConfig.getProgress(startTime: number, now: number?): number
+	return progressAt(now or os.time()) - progressAt(startTime)
+end
+
+--- When (os.time) the egg placed at `startTime` hatches.
+function HatchConfig.getFinishTime(startTime: number, hatchSeconds: number): number
+	local day, night = HatchConfig.DaySeconds, HatchConfig.NightSeconds
+	local perCycle = day + night * HatchConfig.NightSpeed
+	local target = progressAt(startTime) + hatchSeconds
+	local rest = target % perCycle
+	local at = if rest <= day then rest else day + (rest - day) / HatchConfig.NightSpeed
+	return math.ceil((target // perCycle) * (day + night) + at - 1e-6)
+end
+
+--- True when the egg placed at `startTime` (os.time) has hatched by `now`.
+function HatchConfig.isReady(startTime: number, hatchSeconds: number, now: number?): boolean
+	return (now or os.time()) >= HatchConfig.getFinishTime(startTime, hatchSeconds)
+end
 return HatchConfig

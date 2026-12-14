@@ -5,7 +5,9 @@
 	"ActiveEvents" (JSON { ID = endsAt }) and "NextMeteorShower"):
 	  - a pill at the top-right with each active event and its countdown, or the
 	    countdown to the next meteor shower when nothing is running;
-	  - during the Meteor Shower, glowing meteors fall around the player (visual only).
+	  - during the Meteor Shower, glowing meteors fall around the player (visual only);
+	  - day and night (HatchConfig: eggs hatch faster at night): the sky darkens, a toast
+	    announces it and the pill shows the time left of the night.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -15,12 +17,14 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local EventConfig = require(ReplicatedStorage.Configurations.EventConfig)
+local HatchConfig = require(ReplicatedStorage.Configurations.HatchConfig)
 
 local EventController = {}
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 
+local HUDController = nil
 local pill: TextLabel? = nil
 local stroke: UIStroke? = nil
 
@@ -63,13 +67,19 @@ local function render()
 			table.insert(lines, string.format(if soon then "☄️ Meteors in %s" else "☄️ %s", clock(nextShower - now)))
 		end
 	end
+	-- at night: what is left of it, above the other lines
+	local night, left = HatchConfig.getPhase(math.floor(now))
+	if night then
+		table.insert(lines, 1, string.format("🌙 Eggs %dx faster · %s", HatchConfig.NightSpeed, clock(left)))
+	end
 	label.TextSize = if color then 20 elseif soon then 22 else 16
 	label.Text = table.concat(lines, "\n")
 	label.Visible = #lines > 0
 	-- the countdown alone is a small pill (longer in its last minute); running events
 	-- need room for their text
 	label.Size = if color then UDim2.fromOffset(540, 44 * math.max(1, #lines))
-		else UDim2.fromOffset(if soon then 260 else 96, if soon then 40 else 28)
+		else UDim2.fromOffset(if soon then 260 elseif night then 210 else 96,
+			(if soon then 40 else 28) + (if night then 20 else 0))
 	if stroke then
 		stroke.Color = color or Color3.fromRGB(90, 100, 130)
 	end
@@ -146,10 +156,71 @@ local function meteor()
 end
 
 -------------------------------------------------------------------------
+-- DAY AND NIGHT (visual only; the hatch speed is HatchConfig's)
+-------------------------------------------------------------------------
+
+local Lighting = game:GetService("Lighting")
+
+local NIGHT_LOOK = {
+	Lighting = { Brightness = 1.4, Ambient = Color3.fromRGB(62, 66, 100), OutdoorAmbient = Color3.fromRGB(72, 82, 125) },
+	Atmosphere = { Color = Color3.fromRGB(62, 76, 120), Decay = Color3.fromRGB(20, 24, 52), Glare = 0 },
+	ColorCorrectionEffect = { Brightness = -0.04, TintColor = Color3.fromRGB(188, 200, 255) },
+}
+local dayLook: { [string]: { [string]: any } } = {} -- the place's own values, read at start
+local dayClock = 14.2
+
+local function lightingTarget(className: string): Instance?
+	return if className == "Lighting" then Lighting else Lighting:FindFirstChildOfClass(className)
+end
+
+local function showPhase(night: boolean, seconds: number)
+	local look = if night then NIGHT_LOOK else dayLook
+	for className, values in look do
+		local target = lightingTarget(className)
+		if target then
+			TweenService:Create(target, TweenInfo.new(seconds), values):Play()
+		end
+	end
+	-- the sun only moves forward: through the sunset into the night, through the dawn out
+	if not night and seconds > 0 then Lighting.ClockTime = 4 end
+	TweenService:Create(Lighting, TweenInfo.new(seconds), { ClockTime = if night then 23.9 else dayClock }):Play()
+end
+
+local function startDayNight()
+	dayClock = Lighting.ClockTime
+	for className, values in NIGHT_LOOK do
+		local target = lightingTarget(className)
+		if target then
+			local current = {}
+			for property in values do
+				current[property] = (target :: any)[property]
+			end
+			dayLook[className] = current
+		end
+	end
+	local shown = false -- the place opens in day
+	local first = true
+	while true do
+		local night = HatchConfig.getPhase(math.floor(Workspace:GetServerTimeNow()))
+		if night ~= shown then
+			shown = night
+			showPhase(night, if first then 0 else 8)
+			if night and HUDController then
+				HUDController.notify(string.format("🌙 Night falls! Eggs hatch %dx faster", HatchConfig.NightSpeed), Color3.fromRGB(150, 180, 255))
+			end
+		end
+		first = false
+		task.wait(1)
+	end
+end
+
+-------------------------------------------------------------------------
 -- INITIALIZATION
 -------------------------------------------------------------------------
 
 function EventController.init()
+	HUDController = require(script.Parent:WaitForChild("HUDController"))
+	task.spawn(startDayNight)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "EventGui"
 	gui.ResetOnSpawn = false
