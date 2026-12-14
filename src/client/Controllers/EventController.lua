@@ -7,7 +7,8 @@
 	    countdown to the next meteor shower when nothing is running;
 	  - during the Meteor Shower, glowing meteors fall around the player (visual only);
 	  - day and night (HatchConfig: eggs hatch faster at night): the sky darkens, a toast
-	    announces it and the pill shows the time left of the night.
+	    announces it and the pill shows the time left of the night;
+	  - while the Meteor Shower runs, the sky turns a soft orange and violet (day or night).
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -173,39 +174,66 @@ local function lightingTarget(className: string): Instance?
 	return if className == "Lighting" then Lighting else Lighting:FindFirstChildOfClass(className)
 end
 
-local function showPhase(night: boolean, seconds: number)
-	local look = if night then NIGHT_LOOK else dayLook
-	for className, values in look do
-		local target = lightingTarget(className)
-		if target then
-			TweenService:Create(target, TweenInfo.new(seconds), values):Play()
-		end
-	end
-	-- the sun only moves forward: through the sunset into the night, through the dawn out
-	if not night and seconds > 0 then Lighting.ClockTime = 4 end
-	TweenService:Create(Lighting, TweenInfo.new(seconds), { ClockTime = if night then 23.9 else dayClock }):Play()
-end
+-- Meteor Shower: each colour leans this far towards its meteor tone, so it keeps the
+-- brightness of the day or the night underneath
+local METEOR_MIX = 0.55
+local METEOR_TONES = {
+	Lighting = { Ambient = Color3.fromRGB(120, 76, 96), OutdoorAmbient = Color3.fromRGB(176, 112, 116) },
+	Atmosphere = { Color = Color3.fromRGB(255, 154, 110), Decay = Color3.fromRGB(122, 58, 120) },
+	ColorCorrectionEffect = { TintColor = Color3.fromRGB(255, 214, 196) },
+}
+local METEOR_NUMBERS = { Atmosphere = { Haze = 1.8, Glare = 0.4 } }
+local METEOR_CLOCK = 17.3 -- by day the sun drops to a low, warm evening
 
+local function showSky(night: boolean, meteors: boolean, seconds: number)
+	local base = if night then NIGHT_LOOK else dayLook
+	for className, dayValues in dayLook do
+		local target = lightingTarget(className)
+		if not target then continue end
+		-- every property the night or the shower may change, back to the day value first
+		local goal = table.clone(dayValues)
+		for property, value in base[className] or {} do
+			goal[property] = value
+		end
+		if meteors then
+			for property, tone in METEOR_TONES[className] or {} do
+				goal[property] = goal[property]:Lerp(tone, METEOR_MIX)
+			end
+			for property, value in METEOR_NUMBERS[className] or {} do
+				goal[property] = value
+			end
+		end
+		TweenService:Create(target, TweenInfo.new(seconds), goal):Play()
+	end
+	local clockTime = if night then 23.9 elseif meteors then METEOR_CLOCK else dayClock
+	-- out of the night through the dawn, not backwards through the whole evening
+	if not night and seconds > 0 and Lighting.ClockTime > 20 then Lighting.ClockTime = 4 end
+	TweenService:Create(Lighting, TweenInfo.new(seconds), { ClockTime = clockTime }):Play()
+end
 local function startDayNight()
 	dayClock = Lighting.ClockTime
-	for className, values in NIGHT_LOOK do
-		local target = lightingTarget(className)
-		if target then
-			local current = {}
-			for property in values do
-				current[property] = (target :: any)[property]
+	for _, look in { NIGHT_LOOK, METEOR_TONES, METEOR_NUMBERS } :: { any } do
+		for className, values in look do
+			local target = lightingTarget(className)
+			if target then
+				local current = dayLook[className] or {}
+				for property in values do
+					current[property] = (target :: any)[property]
+				end
+				dayLook[className] = current
 			end
-			dayLook[className] = current
 		end
 	end
-	local shown = false -- the place opens in day
+	local shownNight, shownMeteors = false, false -- the place opens in a plain day
 	local first = true
 	while true do
 		local night = HatchConfig.getPhase(math.floor(Workspace:GetServerTimeNow()))
-		if night ~= shown then
-			shown = night
-			showPhase(night, if first then 0 else 8)
-			if night and HUDController then
+		local meteors = getActive().METEOR_SHOWER ~= nil
+		if night ~= shownNight or meteors ~= shownMeteors then
+			local nightfall = night and not shownNight
+			shownNight, shownMeteors = night, meteors
+			showSky(night, meteors, if first then 0 else 8)
+			if nightfall and HUDController then
 				HUDController.notify(string.format("🌙 Night falls! Eggs hatch %dx faster", HatchConfig.NightSpeed), Color3.fromRGB(150, 180, 255))
 			end
 		end
