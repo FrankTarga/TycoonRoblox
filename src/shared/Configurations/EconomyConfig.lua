@@ -58,8 +58,9 @@ end
 
 ---------- XP Rewards ----------
 -- About double the first rebalance (it felt stuck). A dig also scales with the fossil's
--- rarity and size (getExcavationXP): a Common Small = 20, a Rare Giant = 75, a Mythic
--- Colossal = 600.
+-- rarity and size (getExcavationXP): a Common Small = 20, a Rare Giant = 54, a Mythic
+-- Colossal = 300. With the zone XPMultiplier (ZoneConfig) it comes to about 20 digs per
+-- level in every area, before upgrades (the last area gave a level every 5 digs).
 EconomyConfig.XPPerExcavation     = 20 -- base, × XPRarityMultiplier × XPSizeMultiplier
 EconomyConfig.XPPerCleaning       = 10
 EconomyConfig.XPPerExtraction     = 30
@@ -74,7 +75,7 @@ EconomyConfig.IncomeXPLevelSharePerMinute = 0.03 -- ~12% of a level in 4 minutes
 EconomyConfig.IncomeXPSavedMinutes = 5 -- unused allowance piles up to this long
 EconomyConfig.IncomeXPStartMinutes = 1 -- allowance when joining
 EconomyConfig.XPRarityMultiplier = {
-	Common = 1, Uncommon = 1.5, Rare = 2.5, Epic = 4, Legendary = 6, Mythic = 10,
+	Common = 1, Uncommon = 1.3, Rare = 1.8, Epic = 2.5, Legendary = 3.5, Mythic = 5,
 } :: { [string]: number }
 EconomyConfig.XPSizeMultiplier = {
 	Small = 1, Medium = 1.1, Large = 1.25, Giant = 1.5, Titanic = 2, Colossal = 3,

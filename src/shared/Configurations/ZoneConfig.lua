@@ -123,7 +123,7 @@ ZoneConfig.Zones = {
 			Mythic    = 1.5,
 		},
 		LuckMultiplier = 2.0,
-		XPMultiplier = 3,
+		XPMultiplier = 2,
 		Description = "Magmatic thermal ridges yielding the most ferocious apex predators.",
 	},
 	-- ================= WORLD 2 — seas and skies (reached by the portal on the Volcanic Ridge) =================
@@ -141,7 +141,7 @@ ZoneConfig.Zones = {
 			RHAMPHORHYNCHUS_TAIL_VANE = 10, ARCHELON_SHELL_PLATE = 7, PLESIOSAURUS_NECK_VERTEBRA = 3 },
 		RarityMultipliers = { Common = 0.35, Uncommon = 1.0, Rare = 2.2, Epic = 2.6, Legendary = 2.0, Mythic = 1.6 },
 		LuckMultiplier = 2.5,
-		XPMultiplier = 4,
+		XPMultiplier = 3,
 		Description = "A warm shallow lagoon where flyers glide over reef and shore.",
 	},
 	SKYREACH_CLIFFS = {
@@ -157,7 +157,7 @@ ZoneConfig.Zones = {
 			HESPERORNIS_TOOTHED_BEAK = 6, HATZEGOPTERYX_SKULL = 4 },
 		RarityMultipliers = { Common = 0.3, Uncommon = 0.9, Rare = 2.2, Epic = 2.8, Legendary = 2.2, Mythic = 1.7 },
 		LuckMultiplier = 3.0,
-		XPMultiplier = 5,
+		XPMultiplier = 3.25,
 		Description = "Wind-swept sea cliffs where giant flyers nested above the waves.",
 	},
 	ABYSSAL_TRENCH = {
@@ -173,7 +173,7 @@ ZoneConfig.Zones = {
 			ELASMOSAURUS_NECK_BONE = 9, SHONISAURUS_RIB = 6, KRONOSAURUS_JAW = 2 },
 		RarityMultipliers = { Common = 0.25, Uncommon = 0.8, Rare = 2.2, Epic = 3.0, Legendary = 2.4, Mythic = 1.8 },
 		LuckMultiplier = 3.5,
-		XPMultiplier = 6.5,
+		XPMultiplier = 3.5,
 		Description = "A lightless ocean trench where sea monsters hunt in the dark.",
 	},
 	LEVIATHANS_REACH = {
@@ -189,7 +189,7 @@ ZoneConfig.Zones = {
 			QUETZALCOATLUS_WING_BONE = 5, MEGALODON_TOOTH = 2 },
 		RarityMultipliers = { Common = 0.2, Uncommon = 0.7, Rare = 2.2, Epic = 3.2, Legendary = 2.6, Mythic = 2.0 },
 		LuckMultiplier = 4.0,
-		XPMultiplier = 8,
+		XPMultiplier = 3,
 		Description = "The deepest waters and the highest storms, ruled by the greatest hunters of sea and sky.",
 	},
 } :: { [string]: ZoneInfo }
