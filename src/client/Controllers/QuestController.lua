@@ -1,9 +1,9 @@
 --!strict
 --[[
 	QuestController
-	  - Mission tracker (top centre): the NPC missions the player accepted, as a nested
-	    cascade: the "QUESTS" header folds the list, each mission line folds its
-	    objectives. Hidden while no mission is accepted.
+	  - Mission tracker (top centre), kept small: a "QUESTS" header that folds the list and
+	    one line per accepted mission. Only one mission is open at a time, showing what is
+	    left to do; past MAX_LINES the rest hide behind "+N more". Hidden with no mission.
 	  - Big banner for level ups and finished missions.
 	  - Short toasts (HUDController.notify) for purchase feedback.
 	Driven by the server: QuestUpdated (mission + progress) and ProgressNotice.
@@ -26,14 +26,17 @@ local HUDController = nil
 local tracker: Frame? = nil
 local bannerHolder: Frame? = nil
 
--- Tracker state (this session): the whole list folded, and each mission's objectives folded
+-- Tracker state (this session): the whole list folded, the one open mission (NpcID; nil =
+-- the first unfinished one, "" = none) and whether the lines past MAX_LINES are shown
 local trackerOpen = true
-local folded: { [string]: boolean } = {} -- NpcID → objectives hidden
+local openNpc: string? = nil
+local showAll = false
 local lastQuests: { any } = {}
 
-local TRACKER_W = 330
+local TRACKER_W = 240
+local HEAD_H, LINE_H, SUB_H = 22, 20, 16
+local MAX_LINES = 3
 local ROW_DARK = Color3.fromRGB(22, 28, 52)
-
 local function build()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "QuestGui"
@@ -54,7 +57,7 @@ local function build()
 	frame.Parent = gui
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 3)
+	layout.Padding = UDim.new(0, 2)
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Parent = frame
 
@@ -81,8 +84,8 @@ local function row(parent: Instance, order: number, height: number, color: Color
 	b.BackgroundTransparency = transparency
 	b.BorderSizePixel = 0
 	b.Parent = parent
-	UIKit.corner(b, 8)
-	UIKit.stroke(b, UIKit.Theme.Outline, 2)
+	UIKit.corner(b, 6)
+	UIKit.stroke(b, UIKit.Theme.Outline, 1.5)
 	return b
 end
 
@@ -102,81 +105,110 @@ local function renderTracker()
 	end
 
 	-- header: folds the whole list
-	local head = row(frame, 0, 30, UIKit.Colors.Panel, 0.15)
+	local head = row(frame, 0, HEAD_H, UIKit.Colors.Panel, 0.15)
 	local headText = UIKit.label(head, string.format("📜 QUESTS (%d)%s", #quests, if ready > 0 then string.format("  ·  %d ready!", ready) else ""),
-		17, UIKit.Colors.Gold, UIKit.Theme.Font)
-	headText.Position = UDim2.fromOffset(10, 0)
-	headText.Size = UDim2.new(1, -40, 1, 0)
-	local headArrow = UIKit.label(head, if trackerOpen then "▾" else "▸", 18, UIKit.Colors.Text, UIKit.Theme.Font)
+		13, UIKit.Colors.Gold, UIKit.Theme.Font)
+	headText.Position = UDim2.fromOffset(8, 0)
+	headText.Size = UDim2.new(1, -32, 1, 0)
+	local headArrow = UIKit.label(head, if trackerOpen then "▾" else "▸", 14, UIKit.Colors.Text, UIKit.Theme.Font)
 	headArrow.TextXAlignment = Enum.TextXAlignment.Right
 	headArrow.AnchorPoint = Vector2.new(1, 0)
-	headArrow.Position = UDim2.new(1, -10, 0, 0)
-	headArrow.Size = UDim2.new(0, 24, 1, 0)
+	headArrow.Position = UDim2.new(1, -8, 0, 0)
+	headArrow.Size = UDim2.new(0, 20, 1, 0)
 	head.Activated:Connect(function()
 		trackerOpen = not trackerOpen
 		renderTracker()
 	end)
 	if not trackerOpen then return end
 
+	-- missions ready to turn in come first, so they are never hidden behind "+N more"
+	local ordered = {}
+	for _, complete in { true, false } do
+		for _, q in quests do
+			if (q.Complete == true) == complete then table.insert(ordered, q) end
+		end
+	end
+	local open = openNpc
+	if open == nil then
+		for _, q in ordered do
+			if not q.Complete then
+				open = tostring(q.NpcID)
+				break
+			end
+		end
+	end
+
 	local order = 1
-	for _, q in quests do
+	for index, q in ordered do
+		if index > MAX_LINES and not showAll then break end
 		local npcId = tostring(q.NpcID)
-		local isFolded = folded[npcId] == true
+		local isOpen = open == npcId
 		local objectives = if typeof(q.Objectives) == "table" then q.Objectives else {}
 
-		-- mission line: folds its objectives
-		local line = row(frame, order, 26, ROW_DARK, 0.2)
+		-- mission line: opens its objectives (closing the other mission's)
+		local line = row(frame, order, LINE_H, ROW_DARK, 0.2)
 		order += 1
-		local title = UIKit.label(line, string.format("%s %s · %s", if isFolded then "▸" else "▾", tostring(q.NpcName), tostring(q.Title)),
-			14, if q.Complete then UIKit.Colors.Money else UIKit.Colors.Text, UIKit.Theme.Font)
-		title.Position = UDim2.fromOffset(10, 0)
-		title.Size = UDim2.new(1, -110, 1, 0)
+		local title = UIKit.label(line, string.format("%s %s · %s", if isOpen then "▾" else "▸", tostring(q.NpcName), tostring(q.Title)),
+			12, if q.Complete then UIKit.Colors.Money else UIKit.Colors.Text, UIKit.Theme.Font)
+		title.Position = UDim2.fromOffset(8, 0)
+		title.Size = UDim2.new(1, -74, 1, 0)
+		title.TextTruncate = Enum.TextTruncate.AtEnd
 		local doneCount = 0
 		for _, o in objectives do
 			if (tonumber(o.Current) or 0) >= (tonumber(o.Target) or 1) then doneCount += 1 end
 		end
 		local status = UIKit.label(line, if q.Complete then "✅ Turn in" else string.format("%d/%d", doneCount, #objectives),
-			13, if q.Complete then UIKit.Colors.Money else UIKit.Colors.SubText, UIKit.Theme.Font)
+			11, if q.Complete then UIKit.Colors.Money else UIKit.Colors.SubText, UIKit.Theme.Font)
 		status.TextXAlignment = Enum.TextXAlignment.Right
 		status.AnchorPoint = Vector2.new(1, 0)
-		status.Position = UDim2.new(1, -10, 0, 0)
-		status.Size = UDim2.fromOffset(96, 26)
+		status.Position = UDim2.new(1, -8, 0, 0)
+		status.Size = UDim2.fromOffset(62, LINE_H)
 		line.Activated:Connect(function()
-			folded[npcId] = not isFolded
+			openNpc = if isOpen then "" else npcId
 			renderTracker()
 		end)
 
-		if not isFolded then
+		if isOpen then
+			-- only what is left: finished objectives are counted on the mission line
+			local left = {}
 			if q.Complete then
-				local hint = row(frame, order, 20, ROW_DARK, 0.45)
-				order += 1
-				hint.Active = false
-				local t = UIKit.label(hint, "Talk to " .. tostring(q.NpcName) .. " to claim", 12, UIKit.Colors.Money)
-				t.Position = UDim2.fromOffset(26, 0)
-				t.Size = UDim2.new(1, -36, 1, 0)
+				table.insert(left, { Text = "Talk to " .. tostring(q.NpcName) .. " to claim" })
 			else
 				for _, o in objectives do
-					local current, target = tonumber(o.Current) or 0, math.max(1, tonumber(o.Target) or 1)
-					local done = current >= target
-					local sub = row(frame, order, 20, ROW_DARK, 0.45)
-					order += 1
-					sub.Active = false
-					local t = UIKit.label(sub, (if done then "✓ " else "• ") .. tostring(o.Text), 12,
-						if done then UIKit.Colors.Money else UIKit.Colors.SubText)
-					t.Position = UDim2.fromOffset(26, 0)
-					t.Size = UDim2.new(1, -110, 1, 0)
-					local c = UIKit.label(sub, string.format("%d/%d", current, target), 12,
-						if done then UIKit.Colors.Money else UIKit.Colors.Text)
+					if (tonumber(o.Current) or 0) < (tonumber(o.Target) or 1) then table.insert(left, o) end
+				end
+			end
+			for _, o in left do
+				local sub = row(frame, order, SUB_H, ROW_DARK, 0.45)
+				order += 1
+				sub.Active = false
+				local t = UIKit.label(sub, "• " .. tostring(o.Text), 11, UIKit.Colors.SubText)
+				t.Position = UDim2.fromOffset(18, 0)
+				t.Size = UDim2.new(1, -74, 1, 0)
+				t.TextTruncate = Enum.TextTruncate.AtEnd
+				if o.Target then
+					local c = UIKit.label(sub, string.format("%d/%d", tonumber(o.Current) or 0, tonumber(o.Target) or 1), 11, UIKit.Colors.Text)
 					c.TextXAlignment = Enum.TextXAlignment.Right
 					c.AnchorPoint = Vector2.new(1, 0)
-					c.Position = UDim2.new(1, -10, 0, 0)
-					c.Size = UDim2.fromOffset(80, 20)
+					c.Position = UDim2.new(1, -8, 0, 0)
+					c.Size = UDim2.fromOffset(48, SUB_H)
 				end
 			end
 		end
 	end
-end
 
+	if #ordered > MAX_LINES then
+		local more = row(frame, order, SUB_H, ROW_DARK, 0.2)
+		local t = UIKit.label(more, if showAll then "▴ show less" else string.format("▾ +%d more", #ordered - MAX_LINES), 11, UIKit.Colors.SubText)
+		t.Position = UDim2.fromOffset(8, 0)
+		t.Size = UDim2.new(1, -16, 1, 0)
+		t.TextXAlignment = Enum.TextXAlignment.Center
+		more.Activated:Connect(function()
+			showAll = not showAll
+			renderTracker()
+		end)
+	end
+end
 local function updateCard(payload: any)
 	if typeof(payload) ~= "table" or typeof(payload.Quests) ~= "table" then return end
 	lastQuests = payload.Quests
