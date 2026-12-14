@@ -61,6 +61,20 @@ return function(QuestService: any, DataService: any)
 			expect(tundraDone).toBe(false)
 		end)
 
+		it("delivery and area cage goals read the saved data", function()
+			local data = Types.getDefaultPlayerData()
+			data.Statistics.TotalDeliveries = 3
+			data.CageAssignments.CAGE_1 = { DinosaurItem = { DinosaurID = "DIMORPHODON", SizeTier = "Giant", SkinTier = "Normal" } }
+			expect((select(2, QuestConfig.evaluate(QuestConfig.getQuest("DR_FROST", 4) :: any, data)))).toBe(true)
+
+			data.CageAssignments.CAGE_2 = { DinosaurItem = { DinosaurID = "HESPERORNIS", SizeTier = "Small", SkinTier = "Normal" } }
+			data.CageAssignments.CAGE_3 = { DinosaurItem = { DinosaurID = "TREX", SizeTier = "Small", SkinTier = "Normal" } }
+			local gale = QuestConfig.getQuest("DR_GALE", 3) :: any
+			expect((select(2, QuestConfig.evaluate(gale, data)))).toBe(false) -- only 2 from the Cliffs
+			data.CageAssignments.CAGE_4 = { DinosaurItem = { DinosaurID = "TAPEJARA", SizeTier = "Small", SkinTier = "Normal" } }
+			expect((select(2, QuestConfig.evaluate(gale, data)))).toBe(true)
+		end)
+
 		it("cage goals look at species and variants in the cage", function()
 			local data = Types.getDefaultPlayerData()
 			local quest = QuestConfig.getQuest("MAYA", 2) :: any -- Velociraptor or Oviraptor
@@ -153,6 +167,7 @@ return function(QuestService: any, DataService: any)
 			expect(migrated.NpcQuests.PROF_CROC.Step).toBe(1)
 			expect(typeof(migrated.Statistics.ZoneDigs)).toBe("table")
 			expect(migrated.Statistics.TotalMerges).toBe(0)
+			expect(migrated.Statistics.TotalDeliveries).toBe(0)
 			DataService.removePlayerData(TEST_ID)
 		end)
 	end)

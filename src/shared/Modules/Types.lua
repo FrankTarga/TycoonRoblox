@@ -85,6 +85,7 @@ export type PlayerStatistics = {
 	ZoneDigs: { [string]: number },   -- ZoneID → fossils dug there (NPC missions)
 	UncommonPlusCleaned: number,      -- fossils of rarity Uncommon or better cleaned
 	TotalMerges: number,              -- merged dinosaurs collected at the Merge Station
+	TotalDeliveries: number,          -- Fossil Delivery orders handed in
 }
 
 --- One NPC's mission chain (QuestConfig.Chains[NpcID]): Step = the mission offered or
@@ -172,6 +173,7 @@ function Types.getDefaultPlayerData(): PlayerData
 			ZoneDigs = {},
 			UncommonPlusCleaned = 0,
 			TotalMerges = 0,
+			TotalDeliveries = 0,
 		},
 	}
 end

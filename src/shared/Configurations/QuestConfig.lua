@@ -90,6 +90,24 @@ local function skinAtLeast(name: string): (item: any) -> boolean
 	end
 end
 
+--- How many caged dinosaurs are species that drop in this area.
+local function cagedFrom(zoneId: string): (data: any) -> number
+	local ZoneConfig = require(script.Parent.ZoneConfig)
+	local FossilConfig = require(script.Parent.FossilConfig)
+	local ids: { [string]: boolean } = {}
+	for _, fossilId in ZoneConfig.Zones[zoneId].AvailableFossils do
+		local fossil = FossilConfig.getFossil(fossilId)
+		if fossil then ids[fossil.DinosaurID] = true end
+	end
+	return function(data: any): number
+		local n = 0
+		for _, item in cagedItems(data) do
+			if ids[item.DinosaurID or item.ConfigID] then n += 1 end
+		end
+		return n
+	end
+end
+
 local function unlocked(zoneId: string): (data: any) -> number
 	return function(data: any): number
 		return if table.find(data.UnlockedZones or {}, zoneId) then 1 else 0
@@ -203,8 +221,8 @@ QuestConfig.Chains = {
 		{ Title = "Arctic Eyes and Horns", Reward = 18000, XP = 2500, Objectives = {
 			objective("Cage a Troodon or Pachyrhinosaurus", 1, species("TROODON", "PACHYRHINOSAURUS")),
 		} },
-		{ Title = "Elite Merge", Reward = 25000, XP = 3200, Objectives = {
-			objective("Merge 3 times", 3, stat("TotalMerges")),
+		{ Title = "Special Orders", Reward = 25000, XP = 3200, Objectives = {
+			objective("Make 3 deliveries to the Dino Trader", 3, stat("TotalDeliveries")),
 			objective("Cage a Giant+ dinosaur", 1, cagedWith(sizeAtLeast("Giant"))),
 		} },
 		{ Title = "Polar Predator", Reward = 40000, XP = 4500, Objectives = {
@@ -258,7 +276,7 @@ QuestConfig.Chains = {
 		} },
 		{ Title = "Toothed Flyer", Reward = 1000000, XP = 46000, Objectives = {
 			objective("Cage a Hesperornis", 1, species("HESPERORNIS")),
-			objective("Merge 5 times", 5, stat("TotalMerges")),
+			objective("Have 3 Skyreach dinosaurs in your cage", 3, cagedFrom("SKYREACH_CLIFFS")),
 		} },
 		{ Title = "Sky Pen", Reward = 1400000, XP = 52000, Objectives = {
 			objective("Upgrade your cage to level 6", 6, cageLevel),

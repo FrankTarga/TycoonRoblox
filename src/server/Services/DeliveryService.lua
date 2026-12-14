@@ -211,6 +211,7 @@ function DeliveryService.deliver(userId: number): (boolean, string, number)
 	local money, xp = payFor(zoneID, taken)
 	data.Money += money
 	data.Statistics.TotalMoneyEarned += money
+	data.Statistics.TotalDeliveries = (data.Statistics.TotalDeliveries or 0) + 1 -- NPC missions
 	data.XP += UpgradeConfig.scaleXP(data, xp)
 	fire(userId, "MoneyUpdated", data.Money)
 	fire(userId, "XPUpdated", data.XP)

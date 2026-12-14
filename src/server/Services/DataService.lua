@@ -446,6 +446,7 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 		raw.Statistics.ZoneDigs = digs
 		raw.Statistics.UncommonPlusCleaned = if typeof(raw.Statistics.UncommonPlusCleaned) == "number" then raw.Statistics.UncommonPlusCleaned else 0
 		raw.Statistics.TotalMerges = if typeof(raw.Statistics.TotalMerges) == "number" then raw.Statistics.TotalMerges else 0
+		raw.Statistics.TotalDeliveries = if typeof(raw.Statistics.TotalDeliveries) == "number" then raw.Statistics.TotalDeliveries else 0
 	end
 
 	return raw :: Types.PlayerData
