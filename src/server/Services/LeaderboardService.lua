@@ -14,7 +14,7 @@
 	    READ_INTERVAL). Text is built on the server and replicates.
 
 	The Income store can also be registered in Creator Hub as the experience's Active
-	leaderboard (Friends / Global tabs in the player list): "Leaderboard_Income_v1".
+	leaderboard (Friends / Global tabs in the player list): "Leaderboard_Income_v2".
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -36,9 +36,9 @@ local BOARD_POSITION = Vector3.new(44, 0, 38) -- hub, mirrors the Merge Station 
 local BOARD_CFRAME = CFrame.lookAt(BOARD_POSITION, Vector3.new(0, 0, 10))
 
 local BOARDS = {
-	{ Key = "Income", Store = "Leaderboard_Income_v1", Title = "💰 GLOBAL INCOME", Format = function(v: number) return ItemUtils.formatMoney(v) .. "/s" end },
-	{ Key = "Colossal", Store = "Leaderboard_Colossal_v1", Title = "🔴 COLOSSALS", Format = function(v: number) return tostring(v) end },
-	{ Key = "Index", Store = "Leaderboard_Index_v1", Title = "📖 INDEX", Format = function(v: number) return tostring(v) .. " species" end },
+	{ Key = "Income", Store = "Leaderboard_Income_v2", Title = "💰 GLOBAL INCOME", Format = function(v: number) return ItemUtils.formatMoney(v) .. "/s" end },
+	{ Key = "Colossal", Store = "Leaderboard_Colossal_v2", Title = "🔴 COLOSSALS", Format = function(v: number) return tostring(v) end },
+	{ Key = "Index", Store = "Leaderboard_Index_v2", Title = "📖 INDEX", Format = function(v: number) return tostring(v) .. " species" end },
 }
 
 local DataService = nil

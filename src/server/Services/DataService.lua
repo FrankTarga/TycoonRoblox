@@ -35,7 +35,7 @@ local HatchConfig = require(ReplicatedStorage.Configurations.HatchConfig)
 local DataService = {}
 
 -- Constants
-local DATA_STORE_NAME = "DinoTycoon_PlayerData_v1"
+local DATA_STORE_NAME = "DinoTycoon_PlayerData_v2"
 local KEY_PREFIX = "Player_"
 local RECORD_VERSION = 2
 local AUTO_SAVE_INTERVAL = 120      -- seconds; also refreshes the session lock
