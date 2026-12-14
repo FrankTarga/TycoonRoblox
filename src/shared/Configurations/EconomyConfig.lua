@@ -54,8 +54,13 @@ EconomyConfig.XPPerExtraction     = 30
 EconomyConfig.XPPerHatch          = 40 -- opening a hatched egg (EggService)
 EconomyConfig.XPPerDinosaurPlaced = 15 -- repeatable (swap dinosaurs in and out), so kept low
 EconomyConfig.XPPerMerge          = 40 -- collecting a dinosaur from the Merge Station
-EconomyConfig.IncomePerXP         = 100 -- cage income collected: 1 XP per $100 (CageService)
-
+-- Cage income collected also gives a little XP (CageService): 1 XP per IncomePerXP
+-- dollars, but never faster than IncomeXPLevelSharePerMinute of the current level's XP.
+-- Late cages earn $30k/s, so a flat rate alone gave levels for just collecting.
+EconomyConfig.IncomePerXP = 1000
+EconomyConfig.IncomeXPLevelSharePerMinute = 0.03 -- ~12% of a level in 4 minutes
+EconomyConfig.IncomeXPSavedMinutes = 5 -- unused allowance piles up to this long
+EconomyConfig.IncomeXPStartMinutes = 1 -- allowance when joining
 EconomyConfig.XPRarityMultiplier = {
 	Common = 1, Uncommon = 1.5, Rare = 2.5, Epic = 4, Legendary = 6, Mythic = 10,
 } :: { [string]: number }
@@ -82,7 +87,6 @@ EconomyConfig.BaseXPToLevel    = 300
 EconomyConfig.XPCurveExponent  = 1.5
 EconomyConfig.MaxLevel         = 100
 -- Level-up rewards: RewardConfig.getLevelReward (money + fossils, bigger every 5 / 10 levels)
-
 ---------- Costs ----------
 EconomyConfig.PlotExpansionBaseCost   = 500
 EconomyConfig.PlotExpansionScaling    = 2.0
@@ -124,6 +128,13 @@ function EconomyConfig.getXPForLevel(level: number): number
 	return math.floor(
 		EconomyConfig.BaseXPToLevel * ((level - 1) ^ EconomyConfig.XPCurveExponent)
 	)
+end
+
+--- XP income may give per minute at `level` (the last level uses the one before it).
+function EconomyConfig.getIncomeXPPerMinute(level: number): number
+	local l = math.clamp(level, 1, EconomyConfig.MaxLevel - 1)
+	local span = EconomyConfig.getXPForLevel(l + 1) - EconomyConfig.getXPForLevel(l)
+	return span * EconomyConfig.IncomeXPLevelSharePerMinute
 end
 
 --- The level a total of `xp` reaches (1 … MaxLevel). The single source of truth for

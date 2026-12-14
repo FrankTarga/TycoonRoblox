@@ -131,18 +131,33 @@ end
 
 -- dollars collected that have not made a whole XP yet (per session)
 local incomeXPRemainder: { [number]: number } = {}
+-- XP that income may still give, refilling with time (per session)
+local incomeXPAllowance: { [number]: { Amount: number, At: number } } = {}
 
---- Cage income collected also gives XP: 1 per EconomyConfig.IncomePerXP dollars.
+--- Cage income collected also gives a little XP (EconomyConfig: 1 per IncomePerXP
+--- dollars, limited to a share of the level per minute).
 local function awardIncomeXP(userId: number, data: Types.PlayerData, amount: number)
 	if amount <= 0 then return end
+	local perMinute = EconomyConfig.getIncomeXPPerMinute(data.Level)
+	local now = os.clock()
+	local allowance = incomeXPAllowance[userId]
+	if not allowance then
+		allowance = { Amount = perMinute * EconomyConfig.IncomeXPStartMinutes, At = now }
+		incomeXPAllowance[userId] = allowance
+	end
+	allowance.Amount = math.min(perMinute * EconomyConfig.IncomeXPSavedMinutes,
+		allowance.Amount + (now - allowance.At) / 60 * perMinute)
+	allowance.At = now
+
 	local dollars = (incomeXPRemainder[userId] or 0) + amount
 	local xp = math.floor(dollars / EconomyConfig.IncomePerXP)
 	incomeXPRemainder[userId] = dollars - xp * EconomyConfig.IncomePerXP
+	xp = math.min(xp, math.floor(allowance.Amount)) -- what is over the limit is lost
 	if xp > 0 then
+		allowance.Amount -= xp
 		fireXPUpdate(userId, data, xp)
 	end
 end
-
 local function fireIndexUpdate(userId: number, data: Types.PlayerData, newDinosaurId: string?, reward: number?)
 	local player = Players:GetPlayerByUserId(userId)
 	if player and indexUpdatedRemote then
@@ -1718,6 +1733,7 @@ function CageService.init()
 		clearPlayerVisuals(player.UserId)
 		lastPadTouch[player.UserId] = nil
 		incomeXPRemainder[player.UserId] = nil
+		incomeXPAllowance[player.UserId] = nil
 	end)
 
 	-- Collect pads: one per plot, plus a board refreshed every second.
