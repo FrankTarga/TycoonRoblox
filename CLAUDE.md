@@ -141,7 +141,9 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
   old Terrain). `Terrain.build()` would bring the old Terrain back: run `World1Skin.build()` after it. Plaza, bridges and the
   3 zones' own props are still Parts. World 2's palette atlas is 3456x64 (check it in game).
 - Colossal and Prismatic are 1% each, hard cap `VariantConfig.MaxTopTierChance`; luck upgrades raise fossil rarity
-  only. More top tiers come from the Merge Station (3 identical → 1 tier up).
+  only. More top tiers come from the Merge Station: 3 of a species (any size / skin) → 1; the chosen axis goes above the best
+  of the 3 with 20 / 50 / 100% (1 / 2 / 3 of them have it), otherwise each axis takes a random input's tier
+  (`MergeConfig.getOdds`, shown in the window; the result is rolled at start and saved, sent to the client only when ready).
 - Money balance: estimate with a good cage (best N of ~60–200 digs, luck included), not the average drop: ~$90 /
   250 / 700 / 2k / 4k / 8k / 15k / 30k per second from area 1 to 8. Unlock prices ≈ 5–10 min (World 1) or 15–40 min
   (World 2) of the area before; "Earn $X/s" missions must fit these numbers; a mission chain pays less than the

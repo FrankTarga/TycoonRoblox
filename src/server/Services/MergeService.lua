@@ -2,8 +2,8 @@
 --[[
 	MergeService
 	The public Merge Station (Fusão / Evolução) in the central hub. Any player merges
-	3 identical dinosaurs from their inventory (same DinosaurID, SizeTier and SkinTier)
-	into 1 dinosaur one tier higher in size or skin (MergeConfig).
+	3 dinosaurs of the same species from their inventory into 1; its size and skin are
+	rolled when the merge starts, with the chances of MergeConfig.getOdds.
 
 	- The station is any Workspace instance tagged "MergeMachine" (Workspace.MergeStation,
 	  saved in the place, can be edited in Studio). If the place has none,
@@ -16,7 +16,7 @@
 	    Idle → startMerge → Processing (inputs consumed, timer from StartTime +
 	    ProcessingTime, keeps running offline) → OutputReady → collectMerge → Idle
 	- Anti-duplication: the 3 ItemUIDs must be distinct strings, all in the player's
-	  inventory, all dinosaurs, all identical; nothing is removed until every check passes,
+	  inventory, all dinosaurs, all one species; nothing is removed until every check passes,
 	  and a failed removal puts back what was already taken.
 	- startMerge / collectMerge only work within 20 studs of a station (server check).
 	  Calls without a Player instance (tests) count as at the station.
@@ -36,6 +36,7 @@ local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local MergeConfig = require(ReplicatedStorage.Configurations.MergeConfig)
 local MachineConfig = require(ReplicatedStorage.Configurations.MachineConfig)
 local EconomyConfig = require(ReplicatedStorage.Configurations.EconomyConfig)
+local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
 
 local MergeService = {}
 
@@ -108,19 +109,22 @@ local function cancelTimer(userId: number)
 	end
 end
 
---- What the client sees of a player's merge (no UIDs it does not need).
+--- What the client sees of a player's merge (no UIDs it does not need). The rolled
+--- result is only sent once the merge is done.
 function MergeService.getClientState(userId: number): any
 	local state = getState(userId)
-	local result = state.PendingOutputItem
+	local result = if state.State == MachineConfig.States.OutputReady then state.PendingOutputItem else nil
 	local remaining = 0
 	if state.State == MachineConfig.States.Processing then
 		remaining = math.max(0, (state.StartTime or os.time()) + (state.ProcessingTime or 0) - os.time())
 	end
+	local dino = state.InputDinosaurID and DinosaurConfig.getDinosaur(state.InputDinosaurID)
 	return {
 		State = state.State,
 		Remaining = remaining,
 		ProcessingTime = state.ProcessingTime,
 		DinosaurID = state.InputDinosaurID,
+		DinosaurName = if dino then dino.Name else nil,
 		InputSizeTier = state.InputSizeTier,
 		InputSkinTier = state.InputSkinTier,
 		Mode = state.MergeMode,
@@ -179,24 +183,28 @@ end
 -- RULES (pure, shared by the remote handlers and tests)
 -------------------------------------------------------------------------
 
---- The fee for merging 3 × `item` (0 when fees are off).
-function MergeService.getFee(item: Types.ItemData): number
+--- The fee for merging these dinosaurs: by the most valuable one (0 when fees are off).
+function MergeService.getFee(items: { Types.ItemData }): number
 	if not MergeConfig.FeeEnabled then return 0 end
-	return math.floor(ItemUtils.getDinosaurSellPrice(item) * MergeConfig.FeeShare)
+	local price = 0
+	for _, item in items do
+		price = math.max(price, ItemUtils.getDinosaurSellPrice(item))
+	end
+	return math.floor(price * MergeConfig.FeeShare)
 end
 
 --- Checks a merge request against the player's inventory without changing anything.
---- Returns the 3 items and the result's size and skin, or nil and a reason.
-function MergeService.validate(userId: number, itemUIDs: any, mode: any): ({ Types.ItemData }?, string?, string?, string?)
+--- Returns the 3 items and the chances of the result, or nil and a reason.
+function MergeService.validate(userId: number, itemUIDs: any, mode: any): ({ Types.ItemData }?, string?, MergeConfig.Odds?)
 	if typeof(itemUIDs) ~= "table" then
-		return nil, "Select 3 identical dinosaurs"
+		return nil, "Select 3 dinosaurs of the same species"
 	end
 	local count = 0
 	for _ in itemUIDs do
 		count += 1
 	end
 	if count ~= MergeConfig.InputCount or #itemUIDs ~= MergeConfig.InputCount then
-		return nil, "Select exactly 3 identical dinosaurs"
+		return nil, "Select exactly 3 dinosaurs of the same species"
 	end
 
 	local seen: { [string]: boolean } = {}
@@ -220,19 +228,18 @@ function MergeService.validate(userId: number, itemUIDs: any, mode: any): ({ Typ
 		table.insert(items, item)
 	end
 
-	local key = MergeConfig.groupKey(items[1])
 	for i = 2, #items do
-		if MergeConfig.groupKey(items[i]) ~= key then
-			return nil, "The 3 dinosaurs must be the same species, size and skin"
+		if items[i].DinosaurID ~= items[1].DinosaurID then
+			return nil, "The 3 dinosaurs must be the same species"
 		end
 	end
 
 	local modeName = if mode == "Size" or mode == "Skin" then mode else "Auto"
-	local size, skinOrReason = MergeConfig.getResultTiers(items[1], modeName)
-	if not size then
-		return nil, skinOrReason
+	local odds, reason = MergeConfig.getOdds(items, modeName)
+	if not odds then
+		return nil, reason
 	end
-	return items, nil, size, skinOrReason
+	return items, nil, odds
 end
 
 -------------------------------------------------------------------------
@@ -298,6 +305,7 @@ end
 
 --- Merges 3 identical dinosaurs from the inventory. Returns ok and a message.
 function MergeService.startMerge(userId: number, itemUIDs: any, mode: any): (boolean, string)
+	-- the result is rolled here and saved, so rejoining never rolls it again
 	if not DataService or not InventoryService then
 		return false, "Services unavailable"
 	end
@@ -315,12 +323,12 @@ function MergeService.startMerge(userId: number, itemUIDs: any, mode: any): (boo
 		return false, "Collect your merged dinosaur first"
 	end
 
-	local items, reason, newSize, newSkin = MergeService.validate(userId, itemUIDs, mode)
-	if not items or not newSize or not newSkin then
+	local items, reason, odds = MergeService.validate(userId, itemUIDs, mode)
+	if not items or not odds then
 		return false, reason or "Invalid merge"
 	end
 
-	local fee = MergeService.getFee(items[1])
+	local fee = MergeService.getFee(items)
 	if data.Money < fee then
 		return false, string.format("You need $%d to merge", fee)
 	end
@@ -350,6 +358,9 @@ function MergeService.startMerge(userId: number, itemUIDs: any, mode: any): (boo
 		quality = math.max(quality, item.Quality or 0)
 		table.insert(uids, item.ItemUID)
 	end
+	local rng = Random.new()
+	local newSize = MergeConfig.pickTier(odds.Size, rng:NextNumber())
+	local newSkin = MergeConfig.pickTier(odds.Skin, rng:NextNumber())
 	local result: Types.ItemData = {
 		ItemUID = ItemUtils.generateUID(),
 		ItemType = "Dinosaur",
@@ -372,7 +383,7 @@ function MergeService.startMerge(userId: number, itemUIDs: any, mode: any): (boo
 		InputSizeTier = ItemUtils.getSizeTier(first),
 		InputSkinTier = ItemUtils.getSkinTier(first),
 		MergeInputUIDs = uids,
-		MergeMode = if newSize ~= ItemUtils.getSizeTier(first) then "Size" else "Skin",
+		MergeMode = odds.Mode,
 		StartTime = os.time(),
 		ProcessingTime = MergeConfig.getProcessingTime(first.DinosaurID),
 		PendingOutputItem = result,
@@ -384,8 +395,8 @@ function MergeService.startMerge(userId: number, itemUIDs: any, mode: any): (boo
 	end
 	schedule(userId)
 	fireState(userId)
-	print(string.format("[MergeService] Player %d merging 3× %s → %s (fee $%d)",
-		userId, ItemUtils.getDisplayName(first), ItemUtils.getDisplayName(result), fee))
+	print(string.format("[MergeService] Player %d merging 3 %s → %s (fee $%d)",
+		userId, first.DinosaurID, ItemUtils.getDisplayName(result), fee))
 	return true, "Merge started!"
 end
 
@@ -436,7 +447,7 @@ function MergeService.collectMerge(userId: number): (boolean, string, Types.Item
 	fireState(userId)
 	require(script.Parent.AnnounceService).rareFind(userId, item, "Merge")
 	print(string.format("[MergeService] Player %d collected %s.", userId, ItemUtils.getDisplayName(item)))
-	return true, ItemUtils.getDisplayName(item) .. " coletado!", item
+	return true, ItemUtils.getDisplayName(item) .. " collected!", item
 end
 
 -------------------------------------------------------------------------

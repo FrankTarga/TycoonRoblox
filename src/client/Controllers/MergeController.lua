@@ -3,14 +3,14 @@
 	MergeController
 	The Merge Station (Fusão / Evolução) in the central hub, client side:
 
-	  Window ("Abrir Fusão" prompt, E):
+	  Window ("Open Merge" prompt, E):
 	    - left: the player's dinosaurs grouped by species + size + skin, with a count
-	      badge (x3, x5), a species filter and a "só 3+" toggle; clicking a group fills
-	      the slots with 3 of it;
-	    - centre: Slot 1 + Slot 2 + Slot 3 → animated arrow → result preview, with the
-	      income before → after (one dinosaur) and the fee;
-	    - Evoluir Tamanho / Evoluir Skin, "Auto-Selecionar 3 Iguais", "FUNDIR (3 → 1)";
-	    - while the player's merge runs: its countdown; when ready: "COLETAR".
+	      badge, a species filter and an "Only 3+" toggle; clicking a row puts one of
+	      them in the next slot (another species starts over);
+	    - right: 3 slots -> the best possible result, the chance of every size and skin
+	      (MergeConfig.getOdds), the income range and the fee;
+	    - Evolve Size / Evolve Skin, "Auto-Select 3", "MERGE (3 -> 1)";
+	    - while the player's merge runs: its countdown; when ready: "COLLECT DINOSAUR".
 	    Closes beyond MergeConfig.CloseDistance (18 studs) from the station.
 	  In the world, only for this player: a progress bar and seconds above the station,
 	  a yellow "!" when the merge is ready, and holograms of the 3 merging dinosaurs
@@ -64,6 +64,8 @@ local resultView: ViewportFrame? = nil
 local resultName: TextLabel? = nil
 local incomeLabel: TextLabel? = nil
 local feeLabel: TextLabel? = nil
+local sizeOddsLabel: TextLabel? = nil
+local skinOddsLabel: TextLabel? = nil
 local sizeButton: TextButton? = nil
 local skinButton: TextButton? = nil
 local autoButton: TextButton? = nil
@@ -189,10 +191,23 @@ end
 
 local render: () -> ()
 
-local function selectGroup(group: Group)
-	selected = {}
-	for i = 1, math.min(MergeConfig.InputCount, #group.Items) do
-		table.insert(selected, group.Items[i].ItemUID)
+local function selectedSpecies(): string?
+	local items = selectedItems()
+	return if items[1] then items[1].DinosaurID else nil
+end
+
+--- Puts one dinosaur of the row in the next slot (another species starts over; with
+--- the slots full it replaces the last one).
+local function pickFromGroup(group: Group)
+	if selectedSpecies() ~= group.Sample.DinosaurID then
+		selected = {}
+	end
+	for _, item in group.Items do
+		if not table.find(selected, item.ItemUID) then
+			local slot = math.min(#selected + 1, MergeConfig.InputCount)
+			selected[slot] = item.ItemUID
+			break
+		end
 	end
 	render()
 end
@@ -202,15 +217,23 @@ local function renderList()
 	for _, child in list:GetChildren() do
 		if child:IsA("GuiObject") then child:Destroy() end
 	end
-	local selectedKey = nil
-	local items = selectedItems()
-	if #items > 0 then selectedKey = MergeConfig.groupKey(items[1]) end
+	local picked: { [string]: number } = {}
+	for _, item in selectedItems() do
+		local key = MergeConfig.groupKey(item)
+		picked[key] = (picked[key] or 0) + 1
+	end
+	local groups = getGroups()
+	local ofSpecies: { [string]: number } = {}
+	for _, group in groups do
+		local id = group.Sample.DinosaurID
+		ofSpecies[id] = (ofSpecies[id] or 0) + #group.Items
+	end
 
 	local shown = 0
-	for i, group in getGroups() do
+	for i, group in groups do
 		local sample = group.Sample
 		if speciesFilter and sample.DinosaurID ~= speciesFilter then continue end
-		if onlyThree and #group.Items < MergeConfig.InputCount then continue end
+		if onlyThree and ofSpecies[sample.DinosaurID] < MergeConfig.InputCount then continue end
 		shown += 1
 
 		local row = Instance.new("TextButton")
@@ -219,7 +242,7 @@ local function renderList()
 		row.AutoButtonColor = true
 		row.Text = ""
 		row.Size = UDim2.new(1, -8, 0, 50)
-		row.BackgroundColor3 = if group.Key == selectedKey then UIKit.Colors.CardHighlight else UIKit.Colors.Card
+		row.BackgroundColor3 = if picked[group.Key] then UIKit.Colors.CardHighlight else UIKit.Colors.Card
 		row.BorderSizePixel = 0
 		row.Parent = list
 		UIKit.corner(row, 8)
@@ -246,22 +269,38 @@ local function renderList()
 		tags.Position = UDim2.fromOffset(18, 25)
 		tags.Size = UDim2.new(1, -70, 0, 18)
 
-		local badge = UIKit.label(row, "x" .. #group.Items, 15, Color3.new(1, 1, 1), Enum.Font.FredokaOne)
+		local count = if picked[group.Key] then string.format("%d/%d", picked[group.Key], #group.Items) else "x" .. #group.Items
+		local badge = UIKit.label(row, count, 15, Color3.new(1, 1, 1), Enum.Font.FredokaOne)
 		badge.TextXAlignment = Enum.TextXAlignment.Center
 		badge.BackgroundTransparency = 0
-		badge.BackgroundColor3 = if #group.Items >= MergeConfig.InputCount then UIKit.Colors.Buy else UIKit.Colors.Disabled
+		badge.BackgroundColor3 = if ofSpecies[sample.DinosaurID] >= MergeConfig.InputCount then UIKit.Colors.Buy else UIKit.Colors.Disabled
 		badge.AnchorPoint = Vector2.new(1, 0.5)
 		badge.Position = UDim2.new(1, -8, 0.5, 0)
 		badge.Size = UDim2.fromOffset(44, 28)
 		UIKit.corner(badge, 6)
 
 		row.Activated:Connect(function()
-			selectGroup(group)
+			pickFromGroup(group)
 		end)
 	end
 	if emptyLabel then
 		emptyLabel.Visible = shown == 0
 	end
+end
+
+--- "Size:  Large 33%  ·  Giant 67%", each tier in its colour.
+local function oddsLine(title: string, chances: { any }, get: (string) -> any): string
+	local parts = {}
+	for _, entry in chances do
+		local info = get(entry.Tier)
+		table.insert(parts, string.format('<font color="#%s">%s %.0f%%</font>', info.Color:ToHex(), info.DisplayName, entry.Chance * 100))
+	end
+	return title .. ":  " .. table.concat(parts, "  ·  ")
+end
+
+local function processingText(): string
+	return string.format("Merging 3 %s… %ds", tostring(mergeState.DinosaurName or "dinosaurs"),
+		math.max(0, math.ceil(endsAt - os.clock())))
 end
 
 local function renderSlots()
@@ -278,9 +317,12 @@ local function renderSlots()
 		end
 	end
 
-	-- Mode buttons: an axis already at the top cannot be chosen
-	local canSize = sample == nil or MergeConfig.nextSize(sample.SizeTier) ~= nil
-	local canSkin = sample == nil or MergeConfig.nextSkin(sample.SkinTier) ~= nil
+	-- Mode buttons: an axis whose best dinosaur is already at the top cannot be chosen
+	local canSize, canSkin = true, true
+	for _, item in items do
+		canSize = canSize and MergeConfig.nextSize(item.SizeTier) ~= nil
+		canSkin = canSkin and MergeConfig.nextSkin(item.SkinTier) ~= nil
+	end
 	if mode == "Size" and not canSize and canSkin then mode = "Skin" end
 	if mode == "Skin" and not canSkin and canSize then mode = "Size" end
 	if sizeButton then
@@ -290,35 +332,44 @@ local function renderSlots()
 		UIKit.setButton(skinButton, "Evolve Skin", if mode == "Skin" then UIKit.Colors.Equip elseif canSkin then UIKit.Colors.Card else UIKit.Colors.Disabled, canSkin)
 	end
 
-	-- Result preview
+	-- Result: the chance of every size and skin, the best one as the preview
 	local ready = #items == MergeConfig.InputCount
-	local newSize, newSkinOrReason = nil, nil
-	if sample then
-		newSize, newSkinOrReason = MergeConfig.getResultTiers(sample, mode)
+	local odds, reason = nil, nil
+	if ready then
+		odds, reason = MergeConfig.getOdds(items, mode)
 	end
 	local fee = 0
-	if sample and newSize then
-		local result = table.clone(sample) :: any
-		result.SizeTier = newSize
-		result.SkinTier = newSkinOrReason
-		if resultView then setPreview(resultView, result.DinosaurID, result.SkinTier, not ready) end
-		if resultName then resultName.Text = ItemUtils.getDisplayName(result) end
+	if odds and sample then
+		local low, high = table.clone(sample) :: any, table.clone(sample) :: any
+		low.SizeTier, low.SkinTier = odds.Size[1].Tier, odds.Skin[1].Tier
+		high.SizeTier, high.SkinTier = odds.Size[#odds.Size].Tier, odds.Skin[#odds.Skin].Tier
+		if resultView then setPreview(resultView, high.DinosaurID, high.SkinTier) end
+		if resultName then resultName.Text = ItemUtils.getBaseName(sample) end
+		if sizeOddsLabel then sizeOddsLabel.Text = oddsLine("Size", odds.Size, VariantConfig.getSize) end
+		if skinOddsLabel then skinOddsLabel.Text = oddsLine("Skin", odds.Skin, VariantConfig.getSkin) end
 		if incomeLabel then
-			local before = ItemUtils.getDinosaurIncomePerSecond(sample)
-			local after = ItemUtils.getDinosaurIncomePerSecond(result)
-			incomeLabel.Text = string.format("%s → %s  (%s)", ItemUtils.formatIncomePerSecond(before),
-				ItemUtils.formatIncomePerSecond(after), mult(after / math.max(before, 1e-6)))
+			local worst = ItemUtils.getDinosaurIncomePerSecond(low)
+			local top = ItemUtils.getDinosaurIncomePerSecond(high)
+			incomeLabel.Text = if top > worst
+				then string.format("Income: %s to %s", ItemUtils.formatIncomePerSecond(worst), ItemUtils.formatIncomePerSecond(top))
+				else "Income: " .. ItemUtils.formatIncomePerSecond(top)
 		end
-		fee = if MergeConfig.FeeEnabled then math.floor(ItemUtils.getDinosaurSellPrice(sample) * MergeConfig.FeeShare) else 0
+		if MergeConfig.FeeEnabled then
+			local price = 0
+			for _, item in items do price = math.max(price, ItemUtils.getDinosaurSellPrice(item)) end
+			fee = math.floor(price * MergeConfig.FeeShare)
+		end
 	else
 		if resultView then resultView:ClearAllChildren() end
 		if resultName then
-			resultName.Text = if sample then tostring(newSkinOrReason) else "Pick 3 identical dinosaurs"
+			resultName.Text = reason or "Pick 3 dinosaurs of the same species"
 		end
+		if sizeOddsLabel then sizeOddsLabel.Text = "" end
+		if skinOddsLabel then skinOddsLabel.Text = "" end
 		if incomeLabel then incomeLabel.Text = "" end
 	end
 	if feeLabel then
-		feeLabel.Text = if fee > 0 then string.format("Taxa: $%d · %ds", fee, if sample then MergeConfig.getProcessingTime(sample.DinosaurID) else 0) else ""
+		feeLabel.Text = if fee > 0 then string.format("Fee: $%d · %ds", fee, MergeConfig.getProcessingTime(sample.DinosaurID)) else ""
 		feeLabel.TextColor3 = if PlayerState.Money >= fee then UIKit.Colors.SubText else UIKit.Colors.Danger
 	end
 
@@ -326,12 +377,12 @@ local function renderSlots()
 	local state = mergeState.State
 	if statusLabel then
 		if state == "Processing" then
-			statusLabel.Text = string.format("Merging: %s — %ds", tostring(mergeState.Result and mergeState.Result.Name or ""), math.max(0, math.ceil(endsAt - os.clock())))
+			statusLabel.Text = processingText()
 		elseif state == "OutputReady" then
 			statusLabel.Text = string.format("Ready: %s!", tostring(mergeState.Result and mergeState.Result.Name or ""))
 		else
 			statusLabel.Text = if #items > 0 and #items < MergeConfig.InputCount
-				then string.format("%d more identical dinosaur(s) needed", MergeConfig.InputCount - #items)
+				then string.format("%d more %s needed", MergeConfig.InputCount - #items, ItemUtils.getBaseName(sample))
 				else ""
 		end
 	end
@@ -339,10 +390,10 @@ local function renderSlots()
 		if state == "OutputReady" then
 			UIKit.setButton(fuseButton, "COLLECT DINOSAUR", UIKit.Colors.Gold, not busy)
 		elseif state == "Processing" then
-			UIKit.setButton(fuseButton, "FUNDINDO...", UIKit.Colors.Disabled, false)
+			UIKit.setButton(fuseButton, "MERGING...", UIKit.Colors.Disabled, false)
 		else
-			local can = ready and newSize ~= nil and PlayerState.Money >= fee and not busy
-			UIKit.setButton(fuseButton, "FUNDIR (3 → 1)", if can then UIKit.Colors.Buy else UIKit.Colors.Disabled, can)
+			local can = odds ~= nil and PlayerState.Money >= fee and not busy
+			UIKit.setButton(fuseButton, "MERGE (3 → 1)", if can then UIKit.Colors.Buy else UIKit.Colors.Disabled, can)
 		end
 	end
 end
@@ -389,15 +440,37 @@ local function invoke(name: string, ...: any): any
 	return result
 end
 
+--- 3 identical dinosaurs if there are any; else the 3 weakest of a species, so the
+--- best ones are never spent without being picked by hand.
 local function autoSelect()
-	for _, group in getGroups() do
-		if #group.Items >= MergeConfig.InputCount and not MergeConfig.isMaxed(group.Sample)
-			and (speciesFilter == nil or group.Sample.DinosaurID == speciesFilter) then
-			selectGroup(group)
+	local groups = getGroups()
+	local function allowed(group: Group): boolean
+		return speciesFilter == nil or group.Sample.DinosaurID == speciesFilter
+	end
+	for _, group in groups do
+		if allowed(group) and #group.Items >= MergeConfig.InputCount and not MergeConfig.isMaxed(group.Sample) then
+			selected = {}
+			for i = 1, MergeConfig.InputCount do selected[i] = group.Items[i].ItemUID end
+			render()
 			return
 		end
 	end
-	notify("You don't have 3 identical dinosaurs (same species, size and skin).", false)
+	local bySpecies: { [string]: { string } } = {}
+	for i = #groups, 1, -1 do -- weakest rows first
+		local group = groups[i]
+		if not allowed(group) or MergeConfig.isMaxed(group.Sample) then continue end
+		local id = group.Sample.DinosaurID
+		bySpecies[id] = bySpecies[id] or {}
+		for _, item in group.Items do
+			table.insert(bySpecies[id], item.ItemUID)
+			if #bySpecies[id] == MergeConfig.InputCount then
+				selected = bySpecies[id]
+				render()
+				return
+			end
+		end
+	end
+	notify("You need 3 dinosaurs of the same species.", false)
 end
 
 local function fuseOrCollect()
@@ -502,7 +575,7 @@ local function build()
 	right.Size = UDim2.new(1, -(LIST_WIDTH + 16), 1, 0)
 	right.Parent = w.Body
 
-	local tip = UIKit.label(right, "3 identical dinosaurs (species + size + skin) become 1 of the next tier.", 12, UIKit.Colors.SubText)
+	local tip = UIKit.label(right, "3 of a species become 1. 3 identical = sure next tier.", 12, UIKit.Colors.SubText)
 	tip.Size = UDim2.new(1, 0, 0, 18)
 
 	local slot = 92
@@ -540,30 +613,34 @@ local function build()
 	sway:Play()
 
 	local resultSize = 120
-	local rView = slotBox(right, 3 * (slot + 22) + 28, 16, resultSize, "Resultado")
+	local rView = slotBox(right, 3 * (slot + 22) + 28, 16, resultSize, "Best result")
 	resultView = rView
 
 	local rName = UIKit.label(right, "", 16, UIKit.Colors.Gold, Enum.Font.FredokaOne)
 	rName.TextXAlignment = Enum.TextXAlignment.Center
-	rName.Position = UDim2.fromOffset(0, 172)
-	rName.Size = UDim2.new(1, 0, 0, 24)
+	rName.Position = UDim2.fromOffset(0, 158)
+	rName.Size = UDim2.new(1, 0, 0, 22)
 	resultName = rName
 
-	local income = UIKit.label(right, "", 18, UIKit.Colors.Money, Enum.Font.GothamBold)
-	income.TextXAlignment = Enum.TextXAlignment.Center
-	income.Position = UDim2.fromOffset(0, 198)
-	income.Size = UDim2.new(1, 0, 0, 24)
-	incomeLabel = income
-
-	local fee = UIKit.label(right, "", 12, UIKit.Colors.SubText, Enum.Font.GothamMedium)
-	fee.TextXAlignment = Enum.TextXAlignment.Center
-	fee.Position = UDim2.fromOffset(0, 224)
-	fee.Size = UDim2.new(1, 0, 0, 18)
-	feeLabel = fee
+	local function line(y: number, height: number, textSize: number, color: Color3, font: Enum.Font): TextLabel
+		local label = UIKit.label(right, "", textSize, color, font)
+		label.TextXAlignment = Enum.TextXAlignment.Center
+		label.Position = UDim2.fromOffset(0, y)
+		label.Size = UDim2.new(1, 0, 0, height)
+		return label
+	end
+	local sizeOdds = line(182, 20, 13, UIKit.Colors.Text, Enum.Font.GothamBold)
+	sizeOdds.RichText = true
+	sizeOddsLabel = sizeOdds
+	local skinOdds = line(202, 20, 13, UIKit.Colors.Text, Enum.Font.GothamBold)
+	skinOdds.RichText = true
+	skinOddsLabel = skinOdds
+	incomeLabel = line(224, 20, 15, UIKit.Colors.Money, Enum.Font.GothamBold)
+	feeLabel = line(244, 18, 12, UIKit.Colors.SubText, Enum.Font.GothamMedium)
 
 	local sizeB = UIKit.button(right, "Evolve Size", UIKit.Colors.Equip)
 	sizeB.TextSize = 15
-	sizeB.Position = UDim2.fromOffset(0, 254)
+	sizeB.Position = UDim2.fromOffset(0, 268)
 	sizeB.Size = UDim2.new(0.5, -6, 0, 40)
 	sizeB.Activated:Connect(function()
 		if sizeB.Active then mode = "Size"; render() end
@@ -572,27 +649,27 @@ local function build()
 
 	local skinB = UIKit.button(right, "Evolve Skin", UIKit.Colors.Card)
 	skinB.TextSize = 15
-	skinB.Position = UDim2.new(0.5, 6, 0, 254)
+	skinB.Position = UDim2.new(0.5, 6, 0, 268)
 	skinB.Size = UDim2.new(0.5, -6, 0, 40)
 	skinB.Activated:Connect(function()
 		if skinB.Active then mode = "Skin"; render() end
 	end)
 	skinButton = skinB
 
-	local auto = UIKit.button(right, "Auto-Selecionar 3 Iguais", UIKit.Colors.Card)
+	local auto = UIKit.button(right, "Auto-Select 3", UIKit.Colors.Card)
 	auto.TextSize = 14
-	auto.Position = UDim2.fromOffset(0, 302)
-	auto.Size = UDim2.new(1, 0, 0, 36)
+	auto.Position = UDim2.fromOffset(0, 314)
+	auto.Size = UDim2.new(1, 0, 0, 34)
 	auto.Activated:Connect(autoSelect)
 	autoButton = auto
 
 	local status = UIKit.label(right, "", 13, UIKit.Colors.Gold, Enum.Font.GothamBold)
 	status.TextXAlignment = Enum.TextXAlignment.Center
-	status.Position = UDim2.fromOffset(0, 344)
+	status.Position = UDim2.fromOffset(0, 354)
 	status.Size = UDim2.new(1, 0, 0, 20)
 	statusLabel = status
 
-	local fuse = UIKit.button(right, "FUNDIR (3 → 1)", UIKit.Colors.Buy)
+	local fuse = UIKit.button(right, "MERGE (3 → 1)", UIKit.Colors.Buy)
 	fuse.Font = Enum.Font.FredokaOne
 	fuse.TextSize = 22
 	fuse.Position = UDim2.new(0, 0, 1, -56)
@@ -798,8 +875,7 @@ function MergeController.init()
 		if since >= 0.5 then
 			since = 0
 			if window and window.Gui.Enabled and mergeState.State == "Processing" and statusLabel then
-				statusLabel.Text = string.format("Merging: %s — %ds",
-					tostring(mergeState.Result and mergeState.Result.Name or ""), math.max(0, math.ceil(endsAt - os.clock())))
+				statusLabel.Text = processingText()
 			end
 		end
 	end)

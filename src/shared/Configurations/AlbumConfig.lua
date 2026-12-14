@@ -3,7 +3,7 @@
 	AlbumConfig
 	Variant Album of the Dinosaur Index: for every species, the sizes (Small … Colossal)
 	and skins (Normal … Prismatic) the player has put in a cage. The Merge Station
-	(3 identical → 1 tier higher) is the way to fill the rare ones.
+	(3 of a species → a chance of a tier higher) is the way to fill the rare ones.
 
 	Rewards (CageService.registerVariant, each paid once):
 	  - every new size or skin of a species      → VariantMoney × BaseIncome + VariantXP
