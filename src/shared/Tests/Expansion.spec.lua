@@ -12,7 +12,7 @@
 	     last one; each species with one fossil of its own rarity, dropping in its own area.
 	  5. Inside an area rarer species drop less often and earn more; a newer area's species
 	     out-earn older areas' species of the same rarity.
-	  6. Earlier areas fade out: only the previous area's fossils, at most 6% of the weight.
+	  6. Each area drops only its own species (owner's choice).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -235,28 +235,19 @@ return function()
 		end)
 	end)
 
-	describe("Expansion - Earlier areas fade out", function()
-		it("should drop only the previous area's fossils, at most 6% of the weight, and nothing older", function()
-			local home: { [string]: number } = {}
-			for index, zoneId in ORDER do
-				for _, e in ROSTER[zoneId] do home[e.Fossil] = index end
-			end
-			for index, zoneId in ORDER do
+	describe("Expansion - Own species only", function()
+		it("should drop no other area's fossils", function()
+			for _, zoneId in ORDER do
 				local zone = ZoneConfig.getZone(zoneId) :: any
-				local total, older = 0, 0
+				local own: { [string]: boolean } = {}
+				for _, e in ROSTER[zoneId] do own[e.Fossil] = true end
 				for _, fossilId in zone.AvailableFossils do
-					local w = zone.FossilWeights[fossilId] or 0
-					total += w
-					local from = home[fossilId] or index
-					expect(from <= index).toBe(true) -- never a later area's species
-					if from < index then
-						expect(from).toBe(index - 1) -- never two or more areas back
-						older += w
-					end
+					expect(own[fossilId]).toBe(true)
 				end
-				expect(older / total <= 0.06).toBe(true)
+				for fossilId in zone.FossilWeights do
+					expect(own[fossilId]).toBe(true)
+				end
 			end
 		end)
 	end)
-
 end

@@ -109,8 +109,8 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
 `MachineConfig`, `HatchConfig` (eggs), `UpgradeConfig`, `CageConfig`, `MergeConfig`, `QuestConfig`, `RarityConfig`, `EventConfig`.
 
 ## Design rules to keep
-- Each area drops its own species plus at most 6% (by weight) from the area just before it, never older ones
-  (test "Earlier areas fade out"). Newer areas' species out-earn older ones of the same rarity.
+- Each area drops only its own species, never an earlier area's (owner's choice; test "Own species only"). Newer
+  areas' species out-earn older ones of the same rarity.
 - Roster (owner's choice, `Expansion.spec` ROSTER): plant-eaters and lesser-known hunters in the first areas,
   Velociraptor in area 2, Triceratops in area 3, T-Rex (Mythic) / Carnotaurus / Giganotosaurus only in the
   Volcanic Ridge. Inside an area rarer species drop less and earn more. Saved items take their species' current

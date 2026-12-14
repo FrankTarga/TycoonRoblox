@@ -69,10 +69,9 @@ ZoneConfig.Zones = {
 		RequiredLevel = 8,
 		UnlockCost = 15000,
 		AvailableFossils = { "GALLIMIMUS_FOOT", "PROTOCERATOPS_FRILL", "OVIRAPTOR_BEAK", "OURANOSAURUS_SAIL", "ANKYLOSAURUS_CLUB",
-			"THERIZINOSAURUS_CLAW", "RAPTOR_CLAW", "STEGOSAURUS_PLATE", "PACHYCEPHALOSAURUS_DOME" },
-		-- earlier areas fade out: the Beginner Site only via Stegosaurus / Pachycephalosaurus (4%)
+			"THERIZINOSAURUS_CLAW", "RAPTOR_CLAW" },
 		FossilWeights = { GALLIMIMUS_FOOT = 26, PROTOCERATOPS_FRILL = 22, OVIRAPTOR_BEAK = 16, OURANOSAURUS_SAIL = 13, ANKYLOSAURUS_CLUB = 9,
-			THERIZINOSAURUS_CLAW = 6, RAPTOR_CLAW = 4, STEGOSAURUS_PLATE = 2, PACHYCEPHALOSAURUS_DOME = 2 },
+			THERIZINOSAURUS_CLAW = 6, RAPTOR_CLAW = 4 },
 		RarityMultipliers = {
 			Common    = 0.8,
 			Uncommon  = 1.4,
@@ -90,11 +89,10 @@ ZoneConfig.Zones = {
 		Name = "Frozen Tundra",
 		RequiredLevel = 20,
 		UnlockCost = 75000,
-		-- no Beginner Site fossils; Desert Canyon ones are rare (5% together)
 		AvailableFossils = { "EDMONTOSAURUS_TEETH", "PACHYRHINOSAURUS_BOSS", "TROODON_SKULL", "NANUQSAURUS_FANG", "CRYOLOPHOSAURUS_CREST",
-			"TRICERATOPS_HORN", "BRACHIOSAURUS_VERTEBRA", "ANKYLOSAURUS_CLUB", "THERIZINOSAURUS_CLAW" },
+			"TRICERATOPS_HORN", "BRACHIOSAURUS_VERTEBRA" },
 		FossilWeights = { EDMONTOSAURUS_TEETH = 30, PACHYRHINOSAURUS_BOSS = 20, TROODON_SKULL = 17, NANUQSAURUS_FANG = 11, CRYOLOPHOSAURUS_CREST = 9,
-			TRICERATOPS_HORN = 6, BRACHIOSAURUS_VERTEBRA = 2, ANKYLOSAURUS_CLUB = 3, THERIZINOSAURUS_CLAW = 2 },
+			TRICERATOPS_HORN = 6, BRACHIOSAURUS_VERTEBRA = 2 },
 		RarityMultipliers = {
 			Common    = 0.6,
 			Uncommon  = 1.2,
@@ -112,11 +110,10 @@ ZoneConfig.Zones = {
 		Name = "Volcanic Ridge",
 		RequiredLevel = 32,
 		UnlockCost = 250000,
-		-- no Beginner Site or Desert Canyon fossils; Frozen Tundra ones are rare (6% together)
 		AvailableFossils = { "PTERANODON_CREST", "ALLOSAURUS_SKULL", "CARNOTAURUS_HORN", "SPINOSAURUS_SPINE", "MOSASAURUS_JAW",
-			"GIGANOTOSAURUS_FEMUR", "TREX_TOOTH", "CRYOLOPHOSAURUS_CREST", "NANUQSAURUS_FANG" },
+			"GIGANOTOSAURUS_FEMUR", "TREX_TOOTH" },
 		FossilWeights = { PTERANODON_CREST = 32, ALLOSAURUS_SKULL = 24, SPINOSAURUS_SPINE = 13, CARNOTAURUS_HORN = 12, MOSASAURUS_JAW = 6,
-			GIGANOTOSAURUS_FEMUR = 5, TREX_TOOTH = 2, CRYOLOPHOSAURUS_CREST = 3, NANUQSAURUS_FANG = 3 },
+			GIGANOTOSAURUS_FEMUR = 5, TREX_TOOTH = 2 },
 		RarityMultipliers = {
 			Common    = 0.4,
 			Uncommon  = 1.0,
@@ -130,8 +127,7 @@ ZoneConfig.Zones = {
 		Description = "Magmatic thermal ridges yielding the most ferocious apex predators.",
 	},
 	-- ================= WORLD 2 — seas and skies (reached by the portal on the Volcanic Ridge) =================
-	-- Same shape as World 1: each area drops its own species plus at most 6% from the one before it;
-	-- the first area asks for the whole of World 1. Levels and prices are a first guess, to tune by playing.
+	-- Same shape as World 1: each area drops only its own species; the first area asks for the whole of World 1. Levels and prices are a first guess, to tune by playing.
 	CORAL_LAGOON = {
 		ZoneID = "CORAL_LAGOON",
 		Name = "Coral Lagoon",
@@ -156,10 +152,9 @@ ZoneConfig.Zones = {
 		UnlockCost = 4000000,
 		RequiresZones = { "CORAL_LAGOON" },
 		AvailableFossils = { "DIMORPHODON_BEAK", "TAPEJARA_CREST", "NYCTOSAURUS_CREST", "ANHANGUERA_JAW_TIP", "TROPEOGNATHUS_KEEL",
-			"HESPERORNIS_TOOTHED_BEAK", "HATZEGOPTERYX_SKULL", "ARCHELON_SHELL_PLATE", "ICHTHYOSAURUS_PADDLE" },
-		-- earlier area fades out: Archelon and Ichthyosaurus (4%)
+			"HESPERORNIS_TOOTHED_BEAK", "HATZEGOPTERYX_SKULL" },
 		FossilWeights = { DIMORPHODON_BEAK = 26, TAPEJARA_CREST = 22, NYCTOSAURUS_CREST = 16, ANHANGUERA_JAW_TIP = 13, TROPEOGNATHUS_KEEL = 9,
-			HESPERORNIS_TOOTHED_BEAK = 6, HATZEGOPTERYX_SKULL = 4, ARCHELON_SHELL_PLATE = 2, ICHTHYOSAURUS_PADDLE = 2 },
+			HESPERORNIS_TOOTHED_BEAK = 6, HATZEGOPTERYX_SKULL = 4 },
 		RarityMultipliers = { Common = 0.3, Uncommon = 0.9, Rare = 2.2, Epic = 2.8, Legendary = 2.2, Mythic = 1.7 },
 		LuckMultiplier = 3.0,
 		XPMultiplier = 5,
@@ -173,10 +168,9 @@ ZoneConfig.Zones = {
 		UnlockCost = 10000000,
 		RequiresZones = { "SKYREACH_CLIFFS" },
 		AvailableFossils = { "OPHTHALMOSAURUS_EYE_RING", "XIPHACTINUS_FANG", "METRIORHYNCHUS_FLIPPER", "DUNKLEOSTEUS_ARMOR_PLATE",
-			"ELASMOSAURUS_NECK_BONE", "SHONISAURUS_RIB", "KRONOSAURUS_JAW", "TROPEOGNATHUS_KEEL", "HESPERORNIS_TOOTHED_BEAK" },
-		-- earlier area fades out: Tropeognathus and Hesperornis (5%)
+			"ELASMOSAURUS_NECK_BONE", "SHONISAURUS_RIB", "KRONOSAURUS_JAW" },
 		FossilWeights = { OPHTHALMOSAURUS_EYE_RING = 30, XIPHACTINUS_FANG = 20, METRIORHYNCHUS_FLIPPER = 17, DUNKLEOSTEUS_ARMOR_PLATE = 11,
-			ELASMOSAURUS_NECK_BONE = 9, SHONISAURUS_RIB = 6, KRONOSAURUS_JAW = 2, TROPEOGNATHUS_KEEL = 3, HESPERORNIS_TOOTHED_BEAK = 2 },
+			ELASMOSAURUS_NECK_BONE = 9, SHONISAURUS_RIB = 6, KRONOSAURUS_JAW = 2 },
 		RarityMultipliers = { Common = 0.25, Uncommon = 0.8, Rare = 2.2, Epic = 3.0, Legendary = 2.4, Mythic = 1.8 },
 		LuckMultiplier = 3.5,
 		XPMultiplier = 6.5,
@@ -190,10 +184,9 @@ ZoneConfig.Zones = {
 		UnlockCost = 25000000,
 		RequiresZones = { "ABYSSAL_TRENCH" },
 		AvailableFossils = { "PLATECARPUS_PADDLE", "TYLOSAURUS_SNOUT", "LIOPLEURODON_TOOTH", "BASILOSAURUS_VERTEBRA", "DEINOSUCHUS_SCUTE",
-			"QUETZALCOATLUS_WING_BONE", "MEGALODON_TOOTH", "DUNKLEOSTEUS_ARMOR_PLATE", "ELASMOSAURUS_NECK_BONE" },
-		-- earlier area fades out: Dunkleosteus and Elasmosaurus (6%)
+			"QUETZALCOATLUS_WING_BONE", "MEGALODON_TOOTH" },
 		FossilWeights = { PLATECARPUS_PADDLE = 32, TYLOSAURUS_SNOUT = 24, LIOPLEURODON_TOOTH = 13, BASILOSAURUS_VERTEBRA = 12, DEINOSUCHUS_SCUTE = 6,
-			QUETZALCOATLUS_WING_BONE = 5, MEGALODON_TOOTH = 2, DUNKLEOSTEUS_ARMOR_PLATE = 3, ELASMOSAURUS_NECK_BONE = 3 },
+			QUETZALCOATLUS_WING_BONE = 5, MEGALODON_TOOTH = 2 },
 		RarityMultipliers = { Common = 0.2, Uncommon = 0.7, Rare = 2.2, Epic = 3.2, Legendary = 2.6, Mythic = 2.0 },
 		LuckMultiplier = 4.0,
 		XPMultiplier = 8,
