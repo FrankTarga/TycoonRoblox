@@ -146,6 +146,7 @@ PlotController.init()
 CarryController.init()
 InventoryController.init()
 ExcavationController.init()
+require(Controllers:WaitForChild("DigAnimator")).init() -- the digging motion
 CleaningController.init()
 MachineController.init()
 CageController.init()

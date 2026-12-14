@@ -479,52 +479,185 @@ end
 -- 2. RARE FIND ANNOUNCEMENT
 -------------------------------------------------------------------------
 
---- A pillar of light over the finder, visible across the map.
+--- A column of light over the finder, visible across the map: it slams down from the
+--- sky (bright core inside two soft camera-facing glows), shock rings spread on the
+--- ground, sparks rise and orbs spiral up around the player; then it thins away.
+--- `rainbow` (Prismatic / Mythic) cycles the whole thing through the colours.
+local activePillars: { [number]: () -> () } = {}
+
 lightPillar = function(userId: number, color: Color3, rainbow: boolean)
 	local finder = Players:GetPlayerByUserId(userId)
 	local character = finder and finder.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then return end
-	local beam = Instance.new("Part")
-	beam.Name = "RareFindPillar"
-	beam.Anchored = true
-	beam.CanCollide = false
-	beam.CanQuery = false
-	beam.CanTouch = false
-	beam.CastShadow = false
-	beam.Shape = Enum.PartType.Cylinder
-	beam.Material = Enum.Material.Neon
-	beam.Color = color
-	beam.Transparency = 0.3
-	beam.Size = Vector3.new(120, 3, 3)
-	beam.CFrame = CFrame.new(root.Position + Vector3.new(0, 57, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-	beam.Parent = Workspace
+	local previous = activePillars[userId]
+	if previous then previous() end
+
+	local HEIGHT, DURATION, FADE = 160, 6, 1.2
+	local folder = Instance.new("Folder")
+	folder.Name = "RareFindPillar"
+	folder.Parent = Workspace
+
+	local function part(name: string, shape: Enum.PartType, size: Vector3, transparency: number): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Shape = shape
+		p.Material = Enum.Material.Neon
+		p.Color = color
+		p.Size = size
+		p.Transparency = transparency
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Parent = folder
+		return p
+	end
+
+	local feet = root.Size.Y / 2 + 2.5
+	local anchor = part("Anchor", Enum.PartType.Block, Vector3.new(1, 1, 1), 1)
+	anchor.CFrame = CFrame.new(root.Position - Vector3.new(0, feet, 0))
+	local function attach(y: number): Attachment
+		local a = Instance.new("Attachment")
+		a.Position = Vector3.new(0, y, 0)
+		a.Parent = anchor
+		return a
+	end
+	local bottom, top = attach(0), attach(HEIGHT)
+
+	local function glow(width: number, alpha: number): Beam
+		local b = Instance.new("Beam")
+		b.Attachment0 = bottom
+		b.Attachment1 = top
+		b.FaceCamera = true
+		b.LightEmission = 1
+		b.LightInfluence = 0
+		b.Segments = 20
+		b.Width0 = 0
+		b.Width1 = 0
+		b.Color = ColorSequence.new(color)
+		b.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, alpha),
+			NumberSequenceKeypoint.new(0.45, alpha + (1 - alpha) * 0.3),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		b.Parent = anchor
+		return b
+	end
+	local inner, outer = glow(5, 0.35), glow(11, 0.72)
+
+	local core = part("Core", Enum.PartType.Cylinder, Vector3.new(HEIGHT, 0.1, 0.1), 0.15)
+	core.Color = color:Lerp(Color3.new(1, 1, 1), 0.65)
+
 	local light = Instance.new("PointLight")
 	light.Color = color
-	light.Range = 40
-	light.Brightness = 3
-	light.Parent = beam
+	light.Range = 45
+	light.Brightness = 0
+	light.Parent = anchor
+
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparks.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.3))
+	sparks.LightEmission = 1
+	sparks.LightInfluence = 0
+	sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) })
+	sparks.Lifetime = NumberRange.new(1.2, 2.2)
+	sparks.Speed = NumberRange.new(7, 14)
+	sparks.SpreadAngle = Vector2.new(14, 14)
+	sparks.EmissionDirection = Enum.NormalId.Top
+	sparks.Rate = 45
+	sparks.Parent = bottom
+
+	-- three orbs with trails, spiralling up
+	local orbs = {}
+	for i = 1, 3 do
+		local orb = part("Orb", Enum.PartType.Ball, Vector3.new(0.6, 0.6, 0.6), 0)
+		orb.CFrame = anchor.CFrame
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Position, a1.Position = Vector3.new(0, 0.3, 0), Vector3.new(0, -0.3, 0)
+		a0.Parent, a1.Parent = orb, orb
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = a0, a1
+		trail.Color = ColorSequence.new(color)
+		trail.LightEmission = 1
+		trail.Lifetime = 0.45
+		trail.Transparency = NumberSequence.new(0.1, 1)
+		trail.Parent = orb
+		orbs[i] = { Part = orb, Trail = trail }
+	end
+
+	-- shock rings on the ground
+	local function ring()
+		if not folder.Parent then return end
+		local r = part("Ring", Enum.PartType.Cylinder, Vector3.new(0.15, 2, 2), 0.3)
+		r.Color = core.Color:Lerp(anchor.Color, 0.6)
+		r.CFrame = CFrame.new(anchor.Position + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+		tween(r, 0.8, { Size = Vector3.new(0.15, 26, 26), Transparency = 1 }, Enum.EasingStyle.Quart)
+		task.delay(0.85, function() r:Destroy() end)
+	end
+
 	local started = os.clock()
-	local follow = RunService.RenderStepped:Connect(function()
+	local follow: RBXScriptConnection
+	local function stop()
+		activePillars[userId] = nil
+		follow:Disconnect()
+		folder:Destroy()
+	end
+	follow = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - started
+		if t >= DURATION + FADE then
+			stop()
+			return
+		end
 		if root.Parent then
-			beam.CFrame = CFrame.new(root.Position + Vector3.new(0, 57, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+			anchor.CFrame = CFrame.new(root.Position - Vector3.new(0, feet, 0))
 		end
 		if rainbow then
-			beam.Color = Color3.fromHSV((os.clock() * 0.4) % 1, 0.7, 1)
-			light.Color = beam.Color
+			local c = Color3.fromHSV((os.clock() * 0.4) % 1, 0.7, 1)
+			anchor.Color = c
+			core.Color = c:Lerp(Color3.new(1, 1, 1), 0.55)
+			inner.Color, outer.Color = ColorSequence.new(c), ColorSequence.new(c)
+			light.Color = c
+			sparks.Color = ColorSequence.new(c)
+			for i, orb in orbs do
+				local own = Color3.fromHSV((os.clock() * 0.4 + i / 3) % 1, 0.75, 1)
+				orb.Part.Color = own
+				orb.Trail.Color = ColorSequence.new(own)
+			end
 		end
-		local t = os.clock() - started
-		beam.Size = Vector3.new(120, 3 + math.sin(t * 6) * 0.6, 3 + math.sin(t * 6) * 0.6)
-	end)
-	task.delay(6, function()
-		tween(beam, 1.2, { Transparency = 1 })
-		tween(light, 1.2, { Brightness = 0 })
-		task.wait(1.3)
-		follow:Disconnect()
-		beam:Destroy()
-	end)
-end
 
+		-- 0 -> 1 as it arrives, back to 0 as it leaves
+		local open = math.min(1, t / 0.35)
+		local close = math.clamp((DURATION + FADE - t) / FADE, 0, 1)
+		local strength = (1 - (1 - open) ^ 3) * close
+		local pulse = 1 + math.sin(t * 7) * 0.1
+		local burst = 1 + math.max(0, 1 - t / 0.6) * 1.2 -- a fat first hit
+
+		inner.Width0, inner.Width1 = 4.5 * strength * pulse * burst, 3 * strength * pulse
+		outer.Width0, outer.Width1 = 12 * strength * burst, 8 * strength
+		local thick = math.max(0.05, 1.3 * strength * pulse * burst)
+		local drop = HEIGHT * (1 - open) -- the core falls from the sky
+		core.Size = Vector3.new(HEIGHT, thick, thick)
+		core.CFrame = anchor.CFrame * CFrame.new(0, HEIGHT / 2 + drop, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		core.Transparency = 1 - 0.85 * close
+		light.Brightness = 5 * strength
+		sparks.Enabled = t < DURATION
+
+		for i, orb in orbs do
+			local phase = (t * 0.55 + i / 3) % 1
+			local angle = t * 3.2 + i * math.pi * 2 / 3
+			local radius = 3.6 - phase * 1.6
+			orb.Part.Position = anchor.Position + Vector3.new(math.cos(angle) * radius, 0.3 + phase * 11, math.sin(angle) * radius)
+			orb.Part.Transparency = 1 - close * math.min(1, (1 - phase) * 3)
+		end
+	end)
+	activePillars[userId] = stop
+	anchor.Color = color
+	for _, delay in { 0.3, 0.7, 1.1, 3 } do
+		task.delay(delay, ring)
+	end
+end
 local function banner(data: any)
 	if not gui then return end
 	local item = { SizeTier = data.SizeTier, SkinTier = data.SkinTier, Rarity = data.Rarity }

@@ -17,7 +17,6 @@ local TweenService = game:GetService("TweenService")
 
 local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
-local EquipmentConfig = require(ReplicatedStorage.Configurations.EquipmentConfig)
 
 local ExcavationController = {}
 
@@ -29,30 +28,9 @@ local isRequestPending = false
 local lastSpot: Instance? = nil -- the part sent with the last request
 
 -------------------------------------------------------------------------
--- DIG ANIMATION (the shovel itself is put in the hand by the server, so
--- everyone sees it; the animation replicates from the local character)
+-- DIGGING (the server puts the shovel on the character, DigAnimator moves it; here the
+-- player only turns to the mound)
 -------------------------------------------------------------------------
-
-local digTrack: AnimationTrack? = nil
-local digTrackOwner: Humanoid? = nil
-local digToken = 0
-
-local function getDigTrack(): AnimationTrack?
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.RigType ~= Enum.HumanoidRigType.R15 then return nil end
-	if digTrack and digTrackOwner == humanoid then return digTrack end
-	local animator = humanoid:FindFirstChildOfClass("Animator")
-	if not animator then return nil end
-	local animation = Instance.new("Animation")
-	animation.AnimationId = EquipmentConfig.DigAnimationId
-	local ok, track = pcall(function() return animator:LoadAnimation(animation) end)
-	if not ok then return nil end
-	track.Priority = Enum.AnimationPriority.Action
-	track.Looped = true
-	digTrack, digTrackOwner = track, humanoid
-	return track
-end
 
 local function faceSpot(spot: Instance)
 	local character = player.Character
@@ -63,26 +41,6 @@ local function faceSpot(spot: Instance)
 	if (flat - root.Position).Magnitude > 0.5 then
 		root.CFrame = CFrame.lookAt(root.Position, flat)
 	end
-end
-
-local function startDigging(prompt: ProximityPrompt)
-	local track = getDigTrack()
-	if not track then return end
-	digToken += 1
-	if prompt.Parent then faceSpot(prompt.Parent) end
-	if not track.IsPlaying then
-		track:Play(0.15, 1, EquipmentConfig.DigAnimationSpeed)
-	end
-end
-
-local function stopDigging(after: number)
-	digToken += 1
-	local token = digToken
-	task.delay(after, function()
-		if token == digToken and digTrack and digTrack.IsPlaying then
-			digTrack:Stop(0.25)
-		end
-	end)
 end
 
 -------------------------------------------------------------------------
@@ -226,7 +184,6 @@ local function onPromptTriggered(prompt: ProximityPrompt, triggeredPlayer: Playe
 			isRequestPending = false
 		end
 	end)
-	stopDigging(0.8) -- keep digging a moment after the hold completes
 
 	if requestExcavationRemote then
 		requestExcavationRemote:FireServer(spot)
@@ -291,16 +248,10 @@ function ExcavationController.init()
 	-- Listen globally to ProximityPrompt triggers
 	ProximityPromptService.PromptTriggered:Connect(onPromptTriggered)
 
-	-- Dig animation while the dig prompt is held
+	-- Face the mound while its prompt is held
 	ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt: ProximityPrompt, who: Player)
-		if who == player and prompt.Name == "ExcavatePrompt" then
-			startDigging(prompt)
-		end
-	end)
-	ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt: ProximityPrompt, who: Player)
-		-- released early: stop now (a completed hold already scheduled its own stop)
-		if who == player and prompt.Name == "ExcavatePrompt" and not isRequestPending then
-			stopDigging(0.1)
+		if who == player and prompt.Name == "ExcavatePrompt" and prompt.Parent then
+			faceSpot(prompt.Parent)
 		end
 	end)
 

@@ -492,10 +492,9 @@ function DiggingService.setupDefaultSpots()
 end
 
 -------------------------------------------------------------------------
--- SHOVEL IN HAND (cosmetic: the equipped shovel's model is welded to the
--- right hand while the player holds a dig prompt; the client plays the
--- dig animation). Driven by the server's own prompt events, so there is no
--- remote to abuse.
+-- SHOVEL IN HAND (cosmetic: the equipped shovel's model is on the character while the
+-- player holds a dig prompt; DigAnimator on each client moves it and poses the body).
+-- Driven by the server's own prompt events, so there is no remote to abuse.
 -------------------------------------------------------------------------
 
 local SHOVEL_NAME = "DigShovel"
@@ -536,13 +535,19 @@ local function giveShovel(player: Player)
 			p.Massless = true
 		end
 	end
-	-- Held like a Tool: the grip attachment's frame, then up the shaft to the hand.
-	local grip = hand:FindFirstChild("RightGripAttachment") :: Attachment?
+	-- R15: welded to the root, and every client's DigAnimator moves it with the arms on the
+	-- shaft. R6 just holds it like a Tool.
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local weld = Instance.new("Weld")
-	weld.Part0 = hand
+	if hand.Name == "RightHand" and root then
+		weld.Part0 = root
+		weld.C0 = CFrame.new(0.3, 0, -1.4) * CFrame.Angles(math.rad(35), 0, 0)
+	else
+		weld.Part0 = hand
+		weld.C0 = CFrame.new(0, -hand.Size.Y / 2, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+		weld.C1 = CFrame.new(0, tonumber(template:GetAttribute("GripY")) or 0, 0)
+	end
 	weld.Part1 = handle
-	weld.C0 = if grip then grip.CFrame else CFrame.new(0, -hand.Size.Y / 2, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
-	weld.C1 = CFrame.new(0, tonumber(template:GetAttribute("GripY")) or 0, 0)
 	weld.Parent = handle
 	model.Parent = character
 end
