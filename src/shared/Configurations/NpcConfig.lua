@@ -74,7 +74,7 @@ NpcConfig.Npcs = {
 			"Volcanic dinos earn the most!",
 		},
 	},
-	-- World 2: no models yet (NpcService warns and skips an NPC without one). Positions are
+	-- World 2 (NpcService warns and skips an NPC without a model). Positions are
 	-- first guesses next to each area's unlock console on the island; a Workspace.NpcSpots marker overrides them.
 	{
 		NpcID = "CAPT_CORAL", Name = "Captain Coral", Title = "Sea Explorer", ZoneID = "CORAL_LAGOON",

@@ -120,7 +120,7 @@ Tuning lives in `src/shared/Configurations`: `DinosaurConfig`, `FossilConfig`, `
   mounds) plus the two portals (models tagged `WorldPortal`, prompts made by `TravelService`) are built by
   `MapBuild/World2.lua` (`buildTerrain` / `buildMap`; `MapBuild/Terrain.build()` wipes the island, so rerun it after).
   The 28 dino models (brick generator, `Assets.Dinosaurs`), 28 fossil builders and the 4 NPC models
-  (`Assets.Npcs`: built from plain Parts in Studio, not AI meshes, attribute `BuiltInCode`) exist; none of it has been seen in game.
+  (`Assets.Npcs`: AI meshes like World 1's, old blocky ones in `ServerStorage.NpcBackups`) exist; none of it has been seen in game.
   The whole island is "studded blocky low-poly" (toy bricks with studs, like the dinos), redone from the concept art: separate
   islands (hub + Coral Lagoon in the middle, Skyreach west, Abyssal Trench east, Leviathan's Reach north over a bone bridge),
   wooden bridges with rails, a hub pier, terraced cliffs, ~190 scenery pieces. Made by `Desktop/claude roblox/blender/brick_island.py`
