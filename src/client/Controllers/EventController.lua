@@ -232,7 +232,7 @@ local function startDayNight()
 		if night ~= shownNight or meteors ~= shownMeteors then
 			local nightfall = night and not shownNight
 			shownNight, shownMeteors = night, meteors
-			showSky(night, meteors, if first then 0 else 8)
+			showSky(night, meteors, if first then 0 else 4) -- short: a night is only 30 s
 			if nightfall and HUDController then
 				HUDController.notify(string.format("🌙 Night falls! Eggs hatch %dx faster", HatchConfig.NightSpeed), Color3.fromRGB(150, 180, 255))
 			end

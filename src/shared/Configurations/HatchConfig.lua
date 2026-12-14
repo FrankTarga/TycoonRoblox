@@ -44,7 +44,7 @@ HatchConfig.MaxEggs = 6
 HatchConfig.LimitMessage = "Egg limit reached (6). Hatch your eggs first!"
 
 HatchConfig.DaySeconds = 4 * 60
-HatchConfig.NightSeconds = 4 * 60
+HatchConfig.NightSeconds = 30
 HatchConfig.NightSpeed = 8
 
 -- Egg height in studs per size tier (the models in ReplicatedStorage.Assets.Eggs are
