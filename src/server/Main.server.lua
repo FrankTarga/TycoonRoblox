@@ -123,6 +123,7 @@ DinoTraderService.init()
 DeliveryService.init() -- Fossil Delivery, the Dino Trader's side quest
 TutorialService.init() -- first-cycle guide for new players
 BossService.init() -- NPC boss fights (BossConfig)
+require(Services.TrainingService).init() -- AFK dig spot on the plots (Dig Power)
 
 print("[Server] Services initialized.")
 

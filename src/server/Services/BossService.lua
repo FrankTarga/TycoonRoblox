@@ -38,6 +38,7 @@ type Fight = {
 	Arena: Model,
 	Center: Vector3, -- on the floor, where the boss stands
 	Health: number,
+	Damage: number, -- health one hit takes (from the player's Dig Power)
 	Hearts: number,
 	Tired: boolean,
 	HitsLeft: number,
@@ -214,7 +215,7 @@ end
 -------------------------------------------------------------------------
 
 --- Ends the fight once: result to the client, reward or retry wait, back to the NPC.
-local function finish(fight: Fight, won: boolean)
+local function finish(fight: Fight, won: boolean, escaped: boolean?)
 	if fight.Over then return end
 	fight.Over = true
 	fight.Tired = false
@@ -225,7 +226,7 @@ local function finish(fight: Fight, won: boolean)
 	else
 		retryAt[player.UserId] = os.time() + fight.Boss.RetrySeconds
 	end
-	send(fight, "End", { Won = won, Rewarded = rewarded, RetrySeconds = fight.Boss.RetrySeconds })
+	send(fight, "End", { Won = won, Rewarded = rewarded, Escaped = escaped == true, RetrySeconds = fight.Boss.RetrySeconds })
 
 	task.spawn(function()
 		local alive = player.Character == fight.Character
@@ -321,7 +322,7 @@ local function run(fight: Fight)
 	local random = Random.new()
 	local cycle = 0
 	if not pause(fight, INTRO_SECONDS) then return end
-	while not fight.Over do
+	while not fight.Over and cycle < boss.Rounds do
 		local telegraph = math.max(boss.MinTelegraph, boss.Telegraph - cycle * boss.TelegraphStep)
 		for _, attack in { "Stomp", "Charge", "BoneRain" } do
 			local shapes = shapesFor(fight, attack, random)
@@ -336,13 +337,14 @@ local function run(fight: Fight)
 		end
 		fight.Tired = true
 		fight.HitsLeft = boss.HitsPerTired
-		send(fight, "Tired", { Seconds = boss.TiredSeconds })
+		send(fight, "Tired", { Seconds = boss.TiredSeconds, Round = cycle + 1, Rounds = boss.Rounds })
 		if not pause(fight, boss.TiredSeconds, function() return fight.HitsLeft <= 0 end) then return end
 		fight.Tired = false
 		send(fight, "Recover", {})
 		if not pause(fight, PAUSE_SECONDS) then return end
 		cycle += 1
 	end
+	finish(fight, false, true) -- out of rounds: the boss gets away (no-op if already over)
 end
 
 --- A shovel hit reported by the client; checked here.
@@ -356,8 +358,8 @@ function BossService.hit(player: Player)
 	if Vector3.new(offset.X, 0, offset.Z).Magnitude > fight.Boss.BodyRadius + fight.Boss.Reach + 1 then return end
 	fight.LastHit = now
 	fight.HitsLeft -= 1
-	fight.Health -= 1
-	send(fight, "Damaged", { Health = fight.Health })
+	fight.Health = math.max(0, fight.Health - fight.Damage)
+	send(fight, "Damaged", { Health = fight.Health, Damage = fight.Damage })
 	if fight.Health <= 0 then finish(fight, true) end
 end
 
@@ -383,7 +385,7 @@ function BossService.start(player: Player, npcId: string): (boolean, string)
 	local arena = buildArena(center, boss.ArenaRadius)
 	local fight: Fight = {
 		Player = player, Character = character, Boss = boss, Slot = slot, Arena = arena, Center = center,
-		Health = boss.Health, Hearts = boss.Hearts, Tired = false, HitsLeft = 0, LastHit = 0, SafeUntil = 0, Over = false,
+		Health = boss.Health, Damage = BossConfig.getHitDamage(data, boss), Hearts = boss.Hearts, Tired = false, HitsLeft = 0, LastHit = 0, SafeUntil = 0, Over = false,
 	}
 	fights[player] = fight -- before anything yields: one fight per player
 
@@ -407,7 +409,7 @@ function BossService.start(player: Player, npcId: string): (boolean, string)
 		end
 		character:PivotTo(spawnCFrame(fight))
 		giveShovel(player)
-		send(fight, "Start", { BossID = boss.BossID, Center = center, Health = fight.Health, Hearts = fight.Hearts })
+		send(fight, "Start", { BossID = boss.BossID, Center = center, Health = fight.Health, Hearts = fight.Hearts, Damage = fight.Damage })
 		run(fight)
 	end)
 	return true, "Fight!"

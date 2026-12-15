@@ -15,12 +15,29 @@ local QuestConfig = require(script.Parent.QuestConfig)
 
 local BossConfig = {}
 
+-- Dig Power (PlayerData.DigPower): farmed by standing on the plot's AFK dig spot
+-- (TrainingService), never spent. It is added to every shovel hit on a boss.
+BossConfig.PowerPerSecond = {
+	BASIC_SHOVEL = 1,
+	IRON_SHOVEL = 2,
+	GOLDEN_SHOVEL = 4,
+	OBSIDIAN_SHOVEL = 8,
+} :: { [string]: number }
+BossConfig.BaseHit = 10
+BossConfig.MaxHitShare = 1 / 6 -- one hit never takes more than this share of a boss
+BossConfig.MaxDigPower = 1e9
+
+function BossConfig.getPowerPerSecond(shovelId: string?): number
+	return BossConfig.PowerPerSecond[shovelId or ""] or BossConfig.PowerPerSecond.BASIC_SHOVEL
+end
+
 export type BossInfo = {
 	BossID: string,
 	NpcID: string,
 	DinosaurID: string,
 	Name: string,
-	Health: number,           -- hits to win
+	Health: number,
+	Rounds: number,           -- tired windows before the boss gets away
 	Hearts: number,           -- attacks the player can take
 	Telegraph: number,        -- seconds of warning on the first cycle
 	TelegraphStep: number,    -- seconds less per cycle
@@ -45,7 +62,9 @@ BossConfig.Bosses = {
 		NpcID = "PROF_CROC",
 		DinosaurID = "BONE_REX",
 		Name = "Bone Rex",
-		Health = 9,
+		-- 4 rounds × 3 hits: needs about 290 Dig Power (5 minutes with the Basic Shovel)
+		Health = 3600,
+		Rounds = 4,
 		Hearts = 3,
 		Telegraph = 1.6,
 		TelegraphStep = 0.2,
@@ -84,6 +103,20 @@ end
 
 function BossConfig.isBeaten(data: any, boss: BossInfo): boolean
 	return data ~= nil and data.BossWins ~= nil and data.BossWins[boss.BossID] == true
+end
+
+function BossConfig.getDigPower(data: any): number
+	return math.floor((data and data.DigPower) or 0)
+end
+
+--- Health one shovel hit takes from the boss.
+function BossConfig.getHitDamage(data: any, boss: BossInfo): number
+	return math.min(BossConfig.BaseHit + BossConfig.getDigPower(data), math.ceil(boss.Health * BossConfig.MaxHitShare))
+end
+
+--- Dig Power needed to win within the boss's rounds.
+function BossConfig.getNeededPower(boss: BossInfo): number
+	return math.max(0, math.ceil(boss.Health / (boss.HitsPerTired * boss.Rounds)) - BossConfig.BaseHit)
 end
 
 --- True if the point is inside any shape, each shrunk by `margin` studs.

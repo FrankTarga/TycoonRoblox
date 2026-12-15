@@ -41,6 +41,7 @@ type View = {
 	RearUntil: number,
 	Gui: ScreenGui,
 	Bar: Frame,
+	BarText: TextLabel,
 	Hearts: TextLabel,
 	Message: TextLabel,
 	Context: InputContext,
@@ -257,7 +258,7 @@ local function swing()
 	send("Hit")
 end
 
-local function buildGui(info: BossConfig.BossInfo): (ScreenGui, Frame, TextLabel, TextLabel, TextButton, TextButton)
+local function buildGui(info: BossConfig.BossInfo): (ScreenGui, Frame, TextLabel, TextLabel, TextLabel, TextButton, TextButton)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "BossGui"
 	gui.ResetOnSpawn = false
@@ -288,6 +289,11 @@ local function buildGui(info: BossConfig.BossInfo): (ScreenGui, Frame, TextLabel
 	bar.BorderSizePixel = 0
 	bar.Parent = back
 	UIKit.corner(bar, 8)
+	local barText = UIKit.label(back, "", 14, UIKit.Colors.Text, UIKit.Theme.Font)
+	barText.Size = UDim2.fromScale(1, 1)
+	barText.TextXAlignment = Enum.TextXAlignment.Center
+	barText.ZIndex = 3
+	UIKit.textStroke(barText, 2)
 
 	local hearts = UIKit.label(gui, "", 30, UIKit.Colors.Text, UIKit.Theme.Font)
 	hearts.AnchorPoint = Vector2.new(0.5, 0)
@@ -317,7 +323,7 @@ local function buildGui(info: BossConfig.BossInfo): (ScreenGui, Frame, TextLabel
 	leave.Position = UDim2.new(0.5, 0, 1, -96)
 	leave.Size = UDim2.fromOffset(100, 32)
 
-	return gui, bar, hearts, message, hit, leave
+	return gui, bar, barText, hearts, message, hit, leave
 end
 
 local function heartsText(n: number, total: number): string
@@ -333,7 +339,8 @@ local function start(payload: any)
 	folder.Name = "BossFightView"
 	folder.Parent = workspace
 
-	local gui, bar, hearts, message, hit, leave = buildGui(info)
+	local gui, bar, barText, hearts, message, hit, leave = buildGui(info)
+	barText.Text = string.format("%d / %d  ·  your hit: %d", info.Health, info.Health, tonumber(payload.Damage) or 0)
 	hearts.Text = heartsText(tonumber(payload.Hearts) or info.Hearts, info.Hearts)
 
 	local context = Instance.new("InputContext")
@@ -356,7 +363,7 @@ local function start(payload: any)
 	local v: View = {
 		Info = info, Center = payload.Center, Folder = folder, Model = nil, Pieces = {},
 		Facing = facing, TargetFacing = facing, Tired = false, RearUntil = 0,
-		Gui = gui, Bar = bar, Hearts = hearts, Message = message, Context = context,
+		Gui = gui, Bar = bar, BarText = barText, Hearts = hearts, Message = message, Context = context,
 		Connection = nil, OldMinZoom = player.CameraMinZoomDistance, LastSwing = 0,
 	}
 	view = v
@@ -381,13 +388,16 @@ local function onFight(kind: string, payload: any)
 		onAttack(v, payload)
 	elseif kind == "Tired" then
 		v.Tired = true
-		say(v, "IT'S TIRED! Hit it!", UIKit.Colors.Money)
+		say(v, string.format("IT'S TIRED! Hit it! (round %d/%d)", tonumber(payload.Round) or 1, tonumber(payload.Rounds) or 1),
+			UIKit.Colors.Money)
 	elseif kind == "Recover" then
 		v.Tired = false
 		say(v, "It's getting up...")
 	elseif kind == "Damaged" then
 		local share = math.clamp((tonumber(payload.Health) or 0) / v.Info.Health, 0, 1)
 		TweenService:Create(v.Bar, TweenInfo.new(0.2), { Size = UDim2.fromScale(share, 1) }):Play()
+		v.BarText.Text = string.format("%d / %d", tonumber(payload.Health) or 0, v.Info.Health)
+		say(v, string.format("-%d", tonumber(payload.Damage) or 0), UIKit.Colors.Gold)
 		local flash = Instance.new("Highlight")
 		flash.FillColor = Color3.new(1, 1, 1)
 		flash.FillTransparency = 0.35
@@ -406,7 +416,8 @@ local function onFight(kind: string, payload: any)
 				if view == v then cleanup() end
 			end)
 		else
-			say(v, string.format("Defeated... try again in %ds", tonumber(payload.RetrySeconds) or 30), RED)
+			say(v, if payload.Escaped then "It got away! AFK dig for more power"
+				else string.format("Defeated... try again in %ds", tonumber(payload.RetrySeconds) or 30), RED)
 			task.delay(1.5, function()
 				if view == v then cleanup() end
 			end)
@@ -414,7 +425,31 @@ local function onFight(kind: string, payload: any)
 	end
 end
 
+--- The "⚔️ Dig Power" banner while the player is on the AFK dig spot (TrainingService).
+local function watchTraining()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "DigPowerGui"
+	gui.ResetOnSpawn = false
+	gui.Enabled = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+	local banner = UIKit.label(gui, "", 24, UIKit.Colors.Gold, UIKit.Theme.Font)
+	banner.AnchorPoint = Vector2.new(0.5, 1)
+	banner.Position = UDim2.new(0.5, 0, 1, -130)
+	banner.Size = UDim2.fromOffset(420, 34)
+	banner.TextXAlignment = Enum.TextXAlignment.Center
+	UIKit.textStroke(banner, 3)
+	local function refresh()
+		local rate = tonumber(player:GetAttribute("DigRate")) or 0
+		gui.Enabled = rate > 0
+		banner.Text = string.format("⚔️ Dig Power %d  (+%d/s)", tonumber(player:GetAttribute("DigPower")) or 0, rate)
+	end
+	player:GetAttributeChangedSignal("DigRate"):Connect(refresh)
+	player:GetAttributeChangedSignal("DigPower"):Connect(refresh)
+	refresh()
+end
+
 function BossController.init()
+	task.spawn(watchTraining)
 	task.spawn(function()
 		local remotes = ReplicatedStorage:WaitForChild("RemoteEvents")
 		inputRemote = remotes:WaitForChild("BossInput", 10) :: RemoteEvent?

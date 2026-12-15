@@ -228,9 +228,11 @@ end
 
 -- Where the machines stand on every plot, relative to the PlotFloor (local X sideways,
 -- local −Z = front, where the spawn pad is), and the way their front faces. The DNA
--- Extractor stands on the +X side facing the middle. The anchors in the place are moved here.
+-- Extractor stands on the +X side facing the middle, the Cleaning Station beside it, in
+-- front of the cage. The anchors in the place are moved here.
 local ANCHOR_LAYOUT: { [string]: { Position: Vector3, Facing: Vector3 } } = {
 	DNAExtractorAnchor = { Position = Vector3.new(19.5, 0, -16.6), Facing = Vector3.new(-1, 0, 0) },
+	CleaningStationAnchor = { Position = Vector3.new(16, 0, -7), Facing = Vector3.new(0, 0, -1) },
 }
 
 local function applyLayout(plot: Model)

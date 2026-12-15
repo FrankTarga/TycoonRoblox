@@ -204,7 +204,7 @@ function showDialog(dialog: any)
 	dialogGui, dialogNpc = gui, npc.NpcID
 
 	local objectives = if typeof(dialog.Objectives) == "table" then dialog.Objectives else {}
-	local h = if mode == "Boss" then 170 else 132 + #objectives * 24 + 48
+	local h = if mode == "Boss" then 196 else 132 + #objectives * 24 + 48
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 1)
 	frame.Position = UDim2.new(0.5, 0, 1, -110)
@@ -263,6 +263,15 @@ function showDialog(dialog: any)
 		else string.format("Reward:  💵 $%s   ⭐ %s XP", ItemFormat(tonumber(dialog.Reward) or 0), ItemFormat(tonumber(dialog.XP) or 0)), 16, UIKit.Colors.Text)
 	reward.Position = UDim2.fromOffset(16, y + 6)
 	reward.Size = UDim2.new(1, -32, 0, 24)
+
+	if mode == "Boss" then
+		local have, need = tonumber(dialog.Power) or 0, tonumber(dialog.NeededPower) or 0
+		local power = UIKit.label(frame, string.format("%s  Dig Power: %s / %s%s", if have >= need then "✅" else "⚠️",
+			ItemFormat(have), ItemFormat(need), if have >= need then "" else "  (AFK dig in your park)"), 15,
+			if have >= need then UIKit.Colors.Money else UIKit.Colors.Gold)
+		power.Position = UDim2.fromOffset(16, y + 32)
+		power.Size = UDim2.new(1, -32, 0, 22)
+	end
 
 	-- buttons
 	local function button(text: string, color: Color3, x: number, w: number, onClick: () -> ())

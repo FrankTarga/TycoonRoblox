@@ -120,6 +120,7 @@ export type PlayerData = {
 	Delivery: DeliveryState,                       -- Fossil Delivery side quest
 	NpcQuests: { [string]: NpcQuestState },        -- NPC missions: NpcID → step + accepted (QuestService)
 	BossWins: { [string]: boolean },               -- BossID → true once beaten (reward given, BossService)
+	DigPower: number,                              -- farmed on the AFK dig spot, added to boss hits (TrainingService)
 	DiscoveredDinosaurs: { [string]: boolean },    -- Dinosaur Index: DinosaurID → true once first placed in a cage (reward paid)
 	DiscoveredFossils: { [string]: boolean },      -- FossilID → true once dug (the first dig of each gets the big reveal)
 	IndexAlbum: { [string]: any },                 -- Variant Album: DinosaurID → { Sizes, Skins, Claimed } (AlbumConfig)
@@ -159,6 +160,7 @@ function Types.getDefaultPlayerData(): PlayerData
 		QuestIndex = 1,
 		NpcQuests = {},
 		BossWins = {},
+		DigPower = 0,
 		Delivery = { Count = 0, NextAt = 0 },
 		DiscoveredDinosaurs = {},
 		DiscoveredFossils = {},

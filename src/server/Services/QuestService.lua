@@ -157,7 +157,8 @@ function QuestService.getDialog(data: any, npcId: string): any
 		-- every mission claimed: the NPC's boss waits until it is beaten
 		local boss = BossConfig.getByNpc(npcId)
 		if boss and not BossConfig.isBeaten(data, boss) then
-			return { NpcID = npcId, Mode = "Boss", BossName = boss.Name }
+			return { NpcID = npcId, Mode = "Boss", BossName = boss.Name,
+				Power = BossConfig.getDigPower(data), NeededPower = BossConfig.getNeededPower(boss) }
 		end
 		return { NpcID = npcId, Mode = "Done" }
 	end

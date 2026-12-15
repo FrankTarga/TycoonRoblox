@@ -552,6 +552,10 @@ local function giveShovel(player: Player)
 	model.Parent = character
 end
 
+-- also used by the plot's AFK dig spot (TrainingService)
+DiggingService.giveShovel = giveShovel
+DiggingService.removeShovel = removeShovel
+
 local function onHoldBegan(prompt: ProximityPrompt, player: Player)
 	if prompt.Name ~= "ExcavatePrompt" then return end
 	shovelTokens[player] = (shovelTokens[player] or 0) + 1

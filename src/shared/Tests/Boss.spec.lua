@@ -91,6 +91,16 @@ return function(BossService: any)
 			expect(DinosaurConfig.Dinosaurs.BONE_REX).toBeNil()
 		end)
 
+		it("save migration keeps the Dig Power and drops junk", function()
+			local raw = Types.getDefaultPlayerData() :: any
+			raw.DigPower = 250
+			expect((DataService.validateAndMigrate(raw) :: any).DigPower).toBe(250)
+			raw.DigPower = -5
+			expect((DataService.validateAndMigrate(raw) :: any).DigPower).toBe(0)
+			raw.DigPower = "lots"
+			expect((DataService.validateAndMigrate(raw) :: any).DigPower).toBe(0)
+		end)
+
 		it("save migration keeps only real wins", function()
 			local raw = Types.getDefaultPlayerData() :: any
 			raw.BossWins = { BONE_REX = true, OTHER = "yes", [3] = true }

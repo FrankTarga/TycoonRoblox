@@ -104,6 +104,10 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   (`PlayerData.BossWins`). Boss species live in `DinosaurConfig.Bosses` (no fossil, not in the Index / Album, never
   traded, sold or merged); income rule: the most basic dinosaur two areas up, never below the area's best.
   Model source: `sp_bone_rex` in `blender/brick_dinos.py`.
+- `TrainingService` — AFK dig spot on each plot (where the Cleaning Station was; the station now stands beside the
+  DNA Extractor, `PlotService.ANCHOR_LAYOUT`): standing still on it adds Dig Power per second by shovel tier
+  (`BossConfig.PowerPerSecond`, only in game). `PlayerData.DigPower` is never spent; a boss hit takes
+  `10 + DigPower` health, and the boss gets away after `Rounds` (Bone Rex needs ~290 power, 5 min with Basic).
 - `DinoTraderService` — the Dino Trader tent buys hatched dinosaurs from the backpack (RemoteFunction
   `SellDinosaurs`, price `ItemUtils.getDinosaurSellPrice`); window `DinoTraderController`.
 - Others: `PlotService`, `ShopService`, `ProgressionService`, `UnlockService`, `ParkUpgradeService`, `TravelService`,

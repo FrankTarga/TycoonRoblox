@@ -324,6 +324,12 @@ function DataService.validateAndMigrate(raw: any): Types.PlayerData
 		raw.BossWins = clean
 	end
 
+	-- Dig Power farmed for the bosses: a finite number ≥ 0
+	do
+		local power = raw.DigPower
+		raw.DigPower = if typeof(power) == "number" and power == power then math.clamp(power, 0, 1e9) else 0
+	end
+
 	-- Fossil Delivery: a known fossil and area or no order; the wait never exceeds one cooldown
 	do
 		local DeliveryConfig = require(ReplicatedStorage.Configurations.DeliveryConfig)
