@@ -78,8 +78,8 @@ BossConfig.Bosses = {
 		NpcID = "PROF_CROC",
 		DinosaurID = "BONE_REX",
 		Name = "Bone Rex",
-		-- 4 rounds × 3 hits: needs about 290 Dig Power (5 minutes with the Basic Shovel)
-		Health = 3600,
+		-- 4 rounds × 3 hits: needs about 377 Dig Power (6.5 minutes with the Basic Shovel)
+		Health = 4644,
 		Rounds = 4,
 		Hearts = 3,
 		Telegraph = 1.6,
@@ -117,25 +117,25 @@ local function addBoss(id: string, npcId: string, name: string, needed: number, 
 	BossConfig.Bosses[id] = boss
 end
 
-addBoss("DUNE_PHANTOM", "MAYA", "Dune Phantom", 800, 28, 1.55, {
+addBoss("DUNE_PHANTOM", "MAYA", "Dune Phantom", 1040, 28, 1.55, {
 	Floor = rgb(226, 188, 112), Pit = rgb(204, 160, 88), RockA = rgb(184, 118, 70), RockB = rgb(208, 142, 82),
 	Ribs = rgb(240, 232, 208), Glow = rgb(40, 232, 214), Rain = "RELIC RAIN" })
-addBoss("FROST_TITAN", "DR_FROST", "Frost Titan", 1800, 28, 1.5, {
+addBoss("FROST_TITAN", "DR_FROST", "Frost Titan", 2340, 28, 1.5, {
 	Floor = rgb(226, 240, 250), Pit = rgb(188, 218, 240), RockA = rgb(120, 170, 214), RockB = rgb(160, 204, 236),
 	Ribs = rgb(170, 224, 248), Glow = rgb(120, 230, 255), Rain = "ICE RAIN" }, { Quadruped = true })
-addBoss("MAGMA_HORN", "IGNIS", "Magma Horn", 3500, 29, 1.45, {
+addBoss("MAGMA_HORN", "IGNIS", "Magma Horn", 4550, 29, 1.45, {
 	Floor = rgb(74, 58, 60), Pit = rgb(110, 52, 40), RockA = rgb(40, 32, 36), RockB = rgb(62, 46, 48),
 	Ribs = rgb(255, 120, 24), Glow = rgb(255, 110, 16), Rain = "METEOR RAIN" })
-addBoss("REEF_TYRANT", "CAPT_CORAL", "Reef Tyrant", 6000, 30, 1.45, {
+addBoss("REEF_TYRANT", "CAPT_CORAL", "Reef Tyrant", 7800, 30, 1.45, {
 	Floor = rgb(236, 220, 170), Pit = rgb(120, 200, 190), RockA = rgb(232, 110, 120), RockB = rgb(244, 156, 110),
 	Ribs = rgb(255, 160, 60), Glow = rgb(60, 220, 200), Rain = "CORAL RAIN" }, { Quadruped = true })
-addBoss("STORM_WING", "DR_GALE", "Storm Wing", 9500, 24, 1.4, {
+addBoss("STORM_WING", "DR_GALE", "Storm Wing", 12350, 24, 1.4, {
 	Floor = rgb(172, 184, 204), Pit = rgb(140, 154, 182), RockA = rgb(90, 98, 130), RockB = rgb(116, 124, 156),
 	Ribs = rgb(255, 222, 70), Glow = rgb(140, 200, 255), Rain = "LIGHTNING" }, { Flyer = true })
-addBoss("ABYSS_MAW", "ABYSSA", "Abyss Maw", 14000, 30, 1.4, {
+addBoss("ABYSS_MAW", "ABYSSA", "Abyss Maw", 18200, 30, 1.4, {
 	Floor = rgb(56, 64, 96), Pit = rgb(36, 42, 70), RockA = rgb(24, 28, 50), RockB = rgb(44, 52, 84),
 	Ribs = rgb(60, 240, 200), Glow = rgb(90, 255, 210), Rain = "DEPTH BOMBS" })
-addBoss("LEVIATHAN_KING", "ADMIRAL_TIDE", "Leviathan King", 20000, 34, 1.35, {
+addBoss("LEVIATHAN_KING", "ADMIRAL_TIDE", "Leviathan King", 26000, 34, 1.35, {
 	Floor = rgb(40, 110, 150), Pit = rgb(24, 80, 122), RockA = rgb(16, 56, 90), RockB = rgb(34, 120, 140),
 	Ribs = rgb(255, 198, 46), Glow = rgb(255, 214, 90), Rain = "TRIDENT RAIN" })
 function BossConfig.get(bossId: string): BossInfo?

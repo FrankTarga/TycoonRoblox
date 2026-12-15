@@ -109,12 +109,12 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
 - Every NPC has a boss (`BossConfig.Bosses`, one egg each in `DinosaurConfig.Bosses`; models from
   `BOSS_SPECIES` in `blender/brick_dinos.py`). The chain's 6th mission is "Fight the Boss" (`Quest.Boss`);
   the chain bonus still comes with the 5 missions before it (`QuestConfig.regularLength`). `Health` follows
-  from the Dig Power each boss needs (290 → 20000). Parts: LeftArm/RightArm are front legs for `Quadruped`
+  from the Dig Power each boss needs (377 → 26000). Parts: LeftArm/RightArm are front legs for `Quadruped`
   bosses and wings for `Flyer`.
 - `TrainingService` — AFK dig spot on each plot (where the Cleaning Station was; the station now stands beside the
   DNA Extractor, `PlotService.ANCHOR_LAYOUT`): standing still on it adds Dig Power per second by shovel tier
   (`BossConfig.PowerPerSecond`, only in game). `PlayerData.DigPower` is never spent; a boss hit takes
-  `10 + DigPower` health, and the boss gets away after `Rounds` (Bone Rex needs ~290 power, 5 min with Basic).
+  `10 + DigPower` health, and the boss gets away after `Rounds` (Bone Rex needs ~377 power, 6.5 min with Basic).
 - `DinoTraderService` — the Dino Trader tent buys hatched dinosaurs from the backpack (RemoteFunction
   `SellDinosaurs`, price `ItemUtils.getDinosaurSellPrice`); window `DinoTraderController`.
 - Others: `PlotService`, `ShopService`, `ProgressionService`, `UnlockService`, `ParkUpgradeService`, `TravelService`,
