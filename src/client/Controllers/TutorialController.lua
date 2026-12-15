@@ -2,12 +2,13 @@
 --[[
 	TutorialController
 	Draws the first-cycle tutorial (TutorialService sets the player attribute
-	"TutorialStep"): a banner with what to do and a golden trail with an arrow over the
-	place to go. Presentation only.
+	"TutorialStep"): a banner with what to do, golden arrows flowing along the ground from the
+	player to the place to go, and a pulsing ring with a bouncing arrow over it. Presentation only.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
@@ -20,6 +21,14 @@ local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 local ATTRIBUTE = "TutorialStep"
 local GOLD = Color3.fromRGB(255, 214, 60)
 local DONE_SECONDS = 8
+local BRIGHT = Color3.fromRGB(255, 244, 170)
+
+-- the path of arrows
+local SPACING = 4 -- studs between arrows
+local SPEED = 11 -- studs per second they flow towards the target
+local MAX_ARROWS = 28
+local START_GAP = 3 -- none under the player's feet
+local HIDE_WITHIN = 10 -- hidden when this close to the target
 
 -- {Tap} / {tap} become "Tap" on touch screens and "Click" elsewhere
 local TEXTS: { [string]: string } = {
@@ -44,10 +53,14 @@ local TARGET_TAGS: { [string]: string } = {
 }
 
 local banner: TextLabel? = nil
-local beam: Beam? = nil
-local fromAttachment: Attachment? = nil
+type Arrow = { Parts: { Part }, Offsets: { CFrame } }
+
+local arrows: { Arrow } = {}
+local pathFolder: Folder? = nil
+local ring: Part? = nil
 local toAttachment: Attachment? = nil
 local marker: BillboardGui? = nil
+local goal: Vector3? = nil -- where the current step points to
 
 local function ownPlotModel(tag: string): PVInstance?
 	local plots = workspace:FindFirstChild("Plots")
@@ -103,20 +116,122 @@ local function update()
 		end
 	end
 
-	local from, to, line, arrow = fromAttachment, toAttachment, beam, marker
-	if not (from and to and line and arrow) then return end
-	if not target or not root then
-		line.Enabled = false
-		arrow.Enabled = false
-		return
-	end
-	local position = target:GetPivot().Position
-	from.Parent = root
-	to.WorldPosition = position + Vector3.new(0, 2, 0)
-	line.Enabled = (position - root.Position).Magnitude > 10
-	arrow.Enabled = true
+	goal = if target then target:GetPivot().Position else nil
 end
 
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.RespectCanCollide = true
+
+--- Height of the floor under a point of the path.
+local function floorAt(point: Vector3, fallback: number): number
+	local hit = workspace:Raycast(point + Vector3.new(0, 6, 0), Vector3.new(0, -40, 0), rayParams)
+	return if hit then hit.Position.Y else fallback
+end
+
+local function hideArrow(arrow: Arrow)
+	for _, part in arrow.Parts do
+		part.Transparency = 1
+	end
+end
+
+--- Every frame: flows the arrows along the floor and animates the marker on the target.
+local function animate()
+	local folder, disc, to, over = pathFolder, ring, toAttachment, marker
+	if not (folder and disc and to and over) then return end
+	local root = rootPart()
+	local target = goal
+	if not target or not root then
+		for _, arrow in arrows do
+			hideArrow(arrow)
+		end
+		disc.Transparency = 1
+		over.Enabled = false
+		return
+	end
+
+	local excluded: { Instance } = { folder }
+	for _, other in Players:GetPlayers() do
+		if other.Character then table.insert(excluded, other.Character) end
+	end
+	rayParams.FilterDescendantsInstances = excluded
+
+	local now = os.clock()
+	local feet = root.Position.Y - 3
+	local flat = Vector3.new(target.X - root.Position.X, 0, target.Z - root.Position.Z)
+	local length = flat.Magnitude
+	local direction = if length > 0.1 then flat.Unit else Vector3.zAxis
+	local shown = length > HIDE_WITHIN
+
+	for i, arrow in arrows do
+		local d = START_GAP + (now * SPEED) % SPACING + (i - 1) * SPACING
+		if not shown or d > length - 3 then
+			hideArrow(arrow)
+			continue
+		end
+		local along = Vector3.new(root.Position.X, 0, root.Position.Z) + direction * d
+		local guess = feet + (target.Y - feet) * d / length
+		local y = floorAt(Vector3.new(along.X, math.max(guess, feet), along.Z), guess)
+		local at = Vector3.new(along.X, y + 0.25, along.Z)
+		local ahead = at + direction
+		-- a bright wave runs through the arrows towards the target
+		local wave = math.max(0, math.sin(d * 0.35 - now * 8)) ^ 3
+		local base = CFrame.lookAt(at + Vector3.new(0, wave * 0.35, 0), ahead + Vector3.new(0, wave * 0.35, 0))
+		-- fades in at the player and out at the target
+		local fade = math.clamp(math.min((d - START_GAP) / 4, (length - 3 - d) / 5), 0, 1)
+		for n, part in arrow.Parts do
+			part.CFrame = base * arrow.Offsets[n]
+			part.Color = GOLD:Lerp(BRIGHT, wave)
+			part.Transparency = 1 - fade * (0.75 + 0.25 * wave)
+		end
+	end
+
+	-- ring on the floor and bouncing arrow over the target
+	local floorY = floorAt(Vector3.new(target.X, math.max(target.Y, feet), target.Z), feet)
+	local pulse = (now * 0.9) % 1
+	local size = 4 + pulse * 6
+	disc.Size = Vector3.new(0.1, size, size)
+	disc.CFrame = CFrame.new(target.X, floorY + 0.15, target.Z) * CFrame.Angles(0, 0, math.pi / 2)
+	disc.Transparency = 0.35 + pulse * 0.65
+	to.WorldPosition = target + Vector3.new(0, 2, 0)
+	over.Enabled = true
+	over.StudsOffsetWorldSpace = Vector3.new(0, 5 + math.abs(math.sin(now * 3.5)) * 1.8, 0)
+end
+
+local function neon(parent: Instance, size: Vector3): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = GOLD
+	part.Size = size
+	part.Transparency = 1
+	part.Parent = parent
+	return part
+end
+
+--- The arrows (">" shapes made of two bars, pointing along -Z) and the target ring.
+local function buildPath()
+	local folder = Instance.new("Folder")
+	folder.Name = "TutorialPath"
+	folder.Parent = workspace
+	local tip = Vector3.new(0, 0, -0.9)
+	for i = 1, MAX_ARROWS do
+		local arrow: Arrow = { Parts = {}, Offsets = {} }
+		for _, side in { -1, 1 } do
+			local back = Vector3.new(1.25 * side, 0, 0.45)
+			table.insert(arrow.Parts, neon(folder, Vector3.new(0.55, 0.18, (back - tip).Magnitude + 0.3)))
+			table.insert(arrow.Offsets, CFrame.lookAt((tip + back) / 2, tip))
+		end
+		arrows[i] = arrow
+	end
+	local disc = neon(folder, Vector3.new(0.1, 4, 4))
+	disc.Shape = Enum.PartType.Cylinder
+	pathFolder, ring = folder, disc
+end
 --- The banner shares the top bar with the quest tracker: it waits while the banner is up.
 local function showBanner(visible: boolean)
 	if banner then banner.Visible = visible end
@@ -185,28 +300,11 @@ local function build()
 	end)
 	banner = label
 
-	local from = Instance.new("Attachment")
-	from.Name = "TutorialFrom"
+	buildPath()
 	local to = Instance.new("Attachment")
 	to.Name = "TutorialTo"
 	to.Parent = workspace.Terrain
-	local line = Instance.new("Beam")
-	line.Name = "TutorialBeam"
-	line.Attachment0 = from
-	line.Attachment1 = to
-	line.Color = ColorSequence.new(GOLD)
-	line.Transparency = NumberSequence.new(0.25)
-	line.Width0 = 0.7
-	line.Width1 = 0.7
-	line.FaceCamera = true
-	line.LightInfluence = 0
-	line.Segments = 12
-	line.CurveSize0 = 0
-	line.CurveSize1 = 0
-	line.Enabled = false
-	line.Parent = workspace.Terrain
-	fromAttachment, toAttachment, beam = from, to, line
-
+	toAttachment = to
 	local arrow = Instance.new("BillboardGui")
 	arrow.Name = "TutorialArrow"
 	arrow.Adornee = to
@@ -237,6 +335,7 @@ function TutorialController.init()
 			task.wait(0.5)
 		end
 	end)
+	RunService.RenderStepped:Connect(animate)
 	print("[TutorialController] Initialized.")
 end
 
