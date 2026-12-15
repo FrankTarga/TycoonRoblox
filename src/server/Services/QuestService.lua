@@ -154,19 +154,20 @@ function QuestService.getDialog(data: any, npcId: string): any
 	local state = stateOf(data, npcId)
 	local quest = QuestConfig.getQuest(npcId, state.Step)
 	if not quest then
-		-- every mission claimed: the NPC's boss waits until it is beaten
-		local boss = BossConfig.getByNpc(npcId)
-		if boss and not BossConfig.isBeaten(data, boss) then
-			return { NpcID = npcId, Mode = "Boss", BossName = boss.Name,
-				Power = BossConfig.getDigPower(data), NeededPower = BossConfig.getNeededPower(boss) }
-		end
 		return { NpcID = npcId, Mode = "Done" }
 	end
 	local view = questView(data, npcId, quest)
 	view.Mode = if not state.Accepted then "Offer" elseif view.Complete then "Ready" else "Progress"
+	-- the boss mission: once accepted, the NPC offers the fight until it is won
+	local boss = if quest.Boss then BossConfig.get(quest.Boss) else nil
+	if boss and view.Mode == "Progress" then
+		view.Mode = "Boss"
+		view.BossName = boss.Name
+		view.Power = BossConfig.getDigPower(data)
+		view.NeededPower = BossConfig.getNeededPower(boss)
+	end
 	return view
 end
-
 --- Tracker payload: every accepted mission, in NPC order.
 local function sendQuests(player: Player, data: any)
 	local list = {}
@@ -247,12 +248,13 @@ function QuestService.claim(player: Player, npcId: string): (boolean, string)
 	end
 	QuestService.notice(player, "Quest", "Mission complete!",
 		string.format("%s  ·  +%s  ·  +%d XP", quest.Title, ItemUtils.formatMoney(quest.Reward), xp))
-	if state.Step > QuestConfig.chainLength(npcId) then
+	-- the last regular mission: the chain bonus, and the boss mission opens
+	if state.Step == QuestConfig.regularLength(npcId) + 1 then
 		QuestService.notice(player, "Quest", "All missions done!", string.format(
 			"Money and XP ×%.2f forever (total ×%.2f)", QuestConfig.ChainBonus, QuestConfig.chainMultiplier(data)))
 		local boss = BossConfig.getByNpc(npcId)
 		if boss then
-			QuestService.notice(player, "Quest", "Boss unlocked!", "Fight the " .. boss.Name)
+			QuestService.notice(player, "Quest", "Boss unlocked!", "Come back to fight the " .. boss.Name)
 		end
 	end
 	lastSent[player.UserId] = nil

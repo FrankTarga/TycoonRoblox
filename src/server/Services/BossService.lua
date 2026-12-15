@@ -17,6 +17,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local BossConfig = require(ReplicatedStorage.Configurations.BossConfig)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
+local QuestConfig = require(ReplicatedStorage.Configurations.QuestConfig)
 
 local BossService = {}
 
@@ -93,16 +94,16 @@ local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, 
 end
 
 --- A round dig pit: sand floor, a rim of toy rocks, giant ribs and an invisible wall.
-local function buildArena(center: Vector3, radius: number): Model
+local function buildArena(center: Vector3, radius: number, theme: BossConfig.Theme): Model
 	local arena = Instance.new("Model")
 	arena.Name = "BossArena"
 
 	local floor = part(arena, Vector3.new(4, radius * 2 + 6, radius * 2 + 6),
-		CFrame.new(center - Vector3.new(0, 2, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(196, 160, 112))
+		CFrame.new(center - Vector3.new(0, 2, 0)) * CFrame.Angles(0, 0, math.pi / 2), theme.Floor)
 	floor.Shape = Enum.PartType.Cylinder
 	arena.PrimaryPart = floor
 	local pit = part(arena, Vector3.new(0.1, radius * 1.1, radius * 1.1),
-		CFrame.new(center + Vector3.new(0, 0.02, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(172, 134, 90))
+		CFrame.new(center + Vector3.new(0, 0.02, 0)) * CFrame.Angles(0, 0, math.pi / 2), theme.Pit)
 	pit.Shape = Enum.PartType.Cylinder
 	pit.CanCollide = false
 
@@ -115,14 +116,14 @@ local function buildArena(center: Vector3, radius: number): Model
 		local base = CFrame.lookAt(center + out * (radius + 2), center)
 		local height = random:NextInteger(3, 7) * 1.2
 		part(arena, Vector3.new(width, height, 4), base * CFrame.new(0, height / 2, 0),
-			if i % 2 == 0 then Color3.fromRGB(128, 92, 62) else Color3.fromRGB(148, 108, 72))
+			if i % 2 == 0 then theme.RockA else theme.RockB)
 		local wall = part(arena, Vector3.new(width, 40, 2),
 			CFrame.lookAt(center + out * (radius + 0.5), center) * CFrame.new(0, 20, 0), Color3.new(1, 1, 1))
 		wall.Transparency = 1
 		wall.CanQuery = false
 		-- giant bone ribs around the pit
 		if i % 4 == 0 then
-			local ivory = Color3.fromRGB(232, 218, 180)
+			local ivory = theme.Ribs
 			local foot = CFrame.lookAt(center + out * (radius + 5), center)
 			part(arena, Vector3.new(2, 14, 2), foot * CFrame.new(0, 7, 0), ivory)
 			part(arena, Vector3.new(2, 9, 2), foot * CFrame.new(0, 17, -2.6) * CFrame.Angles(math.rad(-35), 0, 0), ivory)
@@ -441,6 +442,10 @@ function BossService.start(player: Player, npcId: string): (boolean, string)
 	local data = DataService.getPlayerData(player.UserId) :: any
 	if not boss or not data then return false, "No boss here" end
 	if not BossConfig.isUnlocked(data, boss) then return false, "Finish all my missions first" end
+	local mission = data.NpcQuests[boss.NpcID]
+	if mission.Step == QuestConfig.chainLength(boss.NpcID) and not mission.Accepted then
+		return false, "Accept the mission first"
+	end
 	if BossConfig.isBeaten(data, boss) then return false, "You already beat it!" end
 	if fights[player] then return false, "You are already fighting" end
 	local wait = (retryAt[player.UserId] or 0) - os.time()
@@ -454,7 +459,7 @@ function BossService.start(player: Player, npcId: string): (boolean, string)
 
 	local slot = freeSlot()
 	local center = ARENA_ORIGIN + Vector3.new(0, 0, -(slot - 1) * ARENA_SPACING)
-	local arena = buildArena(center, boss.ArenaRadius)
+	local arena = buildArena(center, boss.ArenaRadius, boss.Theme)
 	local fight: Fight = {
 		Player = player, Character = character, Boss = boss, Slot = slot, Arena = arena, Center = center, Pos = center, Dir = Vector3.new(0, 0, 1),
 		Health = boss.Health, Damage = BossConfig.getHitDamage(data, boss), Hearts = boss.Hearts, Tired = false, HitsLeft = 0, LastHit = 0, SafeUntil = 0, Over = false,

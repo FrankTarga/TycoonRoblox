@@ -2,7 +2,7 @@
 --[[
 	NpcQuests.spec
 	NPC missions (QuestConfig.Chains + QuestService):
-	  1. Every NPC has a 5-mission chain with objectives that read real PlayerData.
+	  1. Every NPC has 5 missions and a boss fight, with objectives that read real PlayerData.
 	  2. Dialog modes: Locked (zone closed), Offer, Progress, Ready, Done.
 	  3. Accept → Ready → Claim pays money once, moves to the next mission, caps the XP.
 	  4. Counts read lifetime statistics; "in the cage" goals read the cage.
@@ -34,9 +34,10 @@ return function(QuestService: any, DataService: any)
 	local fakePlayer = { UserId = TEST_ID } :: any
 
 	describe("NPC missions - config", function()
-		it("every NPC has a 5-mission chain", function()
+		it("every NPC has 5 missions and a boss fight", function()
 			for _, npc in NpcConfig.Npcs do
-				expect(QuestConfig.chainLength(npc.NpcID)).toBe(5)
+				expect(QuestConfig.chainLength(npc.NpcID)).toBe(6)
+				expect(QuestConfig.regularLength(npc.NpcID)).toBe(5)
 			end
 		end)
 
@@ -99,18 +100,18 @@ return function(QuestService: any, DataService: any)
 			local baseIncome = QuestConfig.incomePerSecond(data)
 			local baseXP = UpgradeConfig.scaleXP(data, 1000)
 
-			data.NpcQuests = { PROF_CROC = { Step = QuestConfig.chainLength("PROF_CROC"), Accepted = true } }
+			data.NpcQuests = { PROF_CROC = { Step = QuestConfig.regularLength("PROF_CROC"), Accepted = true } }
 			expect(QuestConfig.completedChains(data)).toBe(0)
 			expect(QuestConfig.chainMultiplier(data)).toBe(1)
 
-			data.NpcQuests.PROF_CROC = { Step = QuestConfig.chainLength("PROF_CROC") + 1, Accepted = false }
+			data.NpcQuests.PROF_CROC = { Step = QuestConfig.regularLength("PROF_CROC") + 1, Accepted = false }
 			expect(QuestConfig.completedChains(data)).toBe(1)
 			expect(QuestConfig.chainMultiplier(data)).toBe(QuestConfig.ChainBonus)
 			expect(UpgradeConfig.scaleXP(data, 1000)).toBe(math.floor(baseXP * QuestConfig.ChainBonus + 0.5))
 			local boosted = QuestConfig.incomePerSecond(data)
 			expect(math.abs(boosted - baseIncome * QuestConfig.ChainBonus) <= 2).toBe(true)
 
-			data.NpcQuests.MAYA = { Step = QuestConfig.chainLength("MAYA") + 1, Accepted = false }
+			data.NpcQuests.MAYA = { Step = QuestConfig.regularLength("MAYA") + 1, Accepted = false }
 			expect(QuestConfig.chainMultiplier(data)).toBe(QuestConfig.ChainBonus ^ 2)
 		end)
 	end)
@@ -150,11 +151,18 @@ return function(QuestService: any, DataService: any)
 			expect(data.XP <= EconomyConfig.getXPForLevel(2)).toBe(true)
 		end)
 
-		it("past the last mission the NPC offers its boss, then the chain is Done", function()
+		it("the last mission is the boss: offered, fought, turned in, then Done", function()
 			local data = fresh()
 			data.NpcQuests.PROF_CROC = { Step = 6, Accepted = false }
+			expect(QuestService.getDialog(data, "PROF_CROC").Mode).toBe("Offer")
+			expect((QuestService.accept(fakePlayer, "PROF_CROC"))).toBe(true)
 			expect(QuestService.getDialog(data, "PROF_CROC").Mode).toBe("Boss")
+			expect((QuestService.claim(fakePlayer, "PROF_CROC"))).toBe(false)
 			data.BossWins = { BONE_REX = true }
+			expect(QuestService.getDialog(data, "PROF_CROC").Mode).toBe("Ready")
+			local money = data.Money
+			expect((QuestService.claim(fakePlayer, "PROF_CROC"))).toBe(true)
+			expect(data.Money).toBe(money + 2500)
 			expect(QuestService.getDialog(data, "PROF_CROC").Mode).toBe("Done")
 		end)
 

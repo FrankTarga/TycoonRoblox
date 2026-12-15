@@ -1,7 +1,8 @@
 --!strict
 --[[
 	QuestConfig
-	NPC missions: each zone NPC (NpcConfig) gives a chain of 5 missions, one at a time.
+	NPC missions: each zone NPC (NpcConfig) gives a chain of 6 missions, one at a time; the last
+	one is beating the NPC's boss (BossConfig).
 	The player talks to the NPC to accept a mission and comes back to turn it in when every
 	objective is done (QuestService). A mission can have several objectives; each one's
 	progress is read from PlayerData, so counts include everything done since the start
@@ -23,6 +24,7 @@ export type Quest = {
 	Reward: number, -- money
 	XP: number,     -- ×UpgradeConfig.scaleXP, then capped like every bonus (EconomyConfig.capBonusXP)
 	Objectives: { Objective },
+	Boss: string?,  -- BossID: the chain's last mission, won by beating that boss
 }
 
 -------------------------------------------------------------------------
@@ -137,7 +139,8 @@ function QuestConfig.completedChains(data: any): number
 	local count = 0
 	for npcId, chain in QuestConfig.Chains do
 		local state = data and data.NpcQuests and data.NpcQuests[npcId]
-		if state and (state.Step or 1) > #chain then
+		-- the boss mission is extra: the bonus comes with the missions before it
+		if state and (state.Step or 1) > QuestConfig.regularLength(npcId) then
 			count += 1
 		end
 	end
@@ -163,6 +166,15 @@ end
 
 local function objective(text: string, target: number, progress: (data: any) -> number): Objective
 	return { Text = text, Target = target, Progress = progress }
+end
+
+--- The chain's last mission: beat the NPC's boss.
+local function bossFight(bossId: string, bossName: string, reward: number, xp: number): Quest
+	return { Title = "Boss Fight", Reward = reward, XP = xp, Boss = bossId, Objectives = {
+		objective("Fight the Boss: " .. bossName, 1, function(data: any): number
+			return if data.BossWins and data.BossWins[bossId] then 1 else 0
+		end),
+	} }
 end
 
 -------------------------------------------------------------------------
@@ -192,6 +204,7 @@ QuestConfig.Chains = {
 			objective("Merge at the Merge Station", 1, stat("TotalMerges")),
 			objective("Unlock the Desert Canyon", 1, unlocked("DESERT_CANYON")),
 		} },
+		bossFight("BONE_REX", "Bone Rex", 2500, 1000),
 	},
 	MAYA = {
 		{ Title = "Scorching Sands", Reward = 2500, XP = 1000, Objectives = {
@@ -210,6 +223,7 @@ QuestConfig.Chains = {
 		{ Title = "The Scythe Claw", Reward = 22000, XP = 4000, Objectives = {
 			objective("Cage a Therizinosaurus", 1, species("THERIZINOSAURUS")),
 		} },
+		bossFight("DUNE_PHANTOM", "Dune Phantom", 30000, 5000),
 	},
 	DR_FROST = {
 		{ Title = "Glacial Dig", Reward = 8000, XP = 1500, Objectives = {
@@ -228,6 +242,7 @@ QuestConfig.Chains = {
 		{ Title = "Polar Predator", Reward = 40000, XP = 4500, Objectives = {
 			objective("Cage a Nanuqsaurus", 1, species("NANUQSAURUS")),
 		} },
+		bossFight("FROST_TITAN", "Frost Titan", 60000, 6000),
 	},
 	IGNIS = {
 		{ Title = "Walking on Ash", Reward = 55000, XP = 5500, Objectives = {
@@ -246,6 +261,7 @@ QuestConfig.Chains = {
 		{ Title = "The Tyrant King", Reward = 300000, XP = 18000, Objectives = {
 			objective("Cage a Tyrannosaurus Rex", 1, species("TREX")),
 		} },
+		bossFight("MAGMA_HORN", "Magma Horn", 400000, 22000),
 	},
 	-- ===== World 2 (rewards continue from the Volcanic Ridge's; targets are a first guess) =====
 	CAPT_CORAL = {
@@ -266,6 +282,7 @@ QuestConfig.Chains = {
 		{ Title = "The Long Neck", Reward = 700000, XP = 34000, Objectives = {
 			objective("Cage a Plesiosaurus", 1, species("PLESIOSAURUS")),
 		} },
+		bossFight("REEF_TYRANT", "Reef Tyrant", 1000000, 42000),
 	},
 	DR_GALE = {
 		{ Title = "Cliffside Dig", Reward = 600000, XP = 38000, Objectives = {
@@ -285,6 +302,7 @@ QuestConfig.Chains = {
 		{ Title = "Giant of the Cliffs", Reward = 2200000, XP = 60000, Objectives = {
 			objective("Cage a Hatzegopteryx", 1, species("HATZEGOPTERYX")),
 		} },
+		bossFight("STORM_WING", "Storm Wing", 3000000, 72000),
 	},
 	ABYSSA = {
 		{ Title = "Into the Dark", Reward = 1500000, XP = 65000, Objectives = {
@@ -303,6 +321,7 @@ QuestConfig.Chains = {
 		{ Title = "Monster of the Deep", Reward = 5000000, XP = 95000, Objectives = {
 			objective("Cage a Kronosaurus", 1, species("KRONOSAURUS")),
 		} },
+		bossFight("ABYSS_MAW", "Abyss Maw", 7000000, 115000),
 	},
 	ADMIRAL_TIDE = {
 		{ Title = "The Last Frontier", Reward = 4000000, XP = 100000, Objectives = {
@@ -322,6 +341,7 @@ QuestConfig.Chains = {
 		{ Title = "The Megalodon", Reward = 15000000, XP = 160000, Objectives = {
 			objective("Cage a Megalodon", 1, species("MEGALODON")),
 		} },
+		bossFight("LEVIATHAN_KING", "Leviathan King", 20000000, 190000),
 	},
 } :: { [string]: { Quest } }
 
@@ -336,6 +356,13 @@ end
 function QuestConfig.chainLength(npcId: string): number
 	local chain = QuestConfig.Chains[npcId]
 	return if chain then #chain else 0
+end
+
+--- Missions before the boss fight.
+function QuestConfig.regularLength(npcId: string): number
+	local chain = QuestConfig.Chains[npcId]
+	if not chain then return 0 end
+	return if chain[#chain].Boss then #chain - 1 else #chain
 end
 
 --- Each objective's { Text, Current (capped), Target }, and whether all are done.

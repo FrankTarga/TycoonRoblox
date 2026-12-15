@@ -106,6 +106,11 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   Model source: `sp_bone_rex` in `blender/brick_dinos.py`. The server owns the boss's floor position and facing
   (`Move` messages; Charge is two dashes); a hit lands within `HitRadius` of its head-to-tail line. Boss poses
   and the player's overhead swing are procedural in `BossController`.
+- Every NPC has a boss (`BossConfig.Bosses`, one egg each in `DinosaurConfig.Bosses`; models from
+  `BOSS_SPECIES` in `blender/brick_dinos.py`). The chain's 6th mission is "Fight the Boss" (`Quest.Boss`);
+  the chain bonus still comes with the 5 missions before it (`QuestConfig.regularLength`). `Health` follows
+  from the Dig Power each boss needs (290 → 20000). Parts: LeftArm/RightArm are front legs for `Quadruped`
+  bosses and wings for `Flyer`.
 - `TrainingService` — AFK dig spot on each plot (where the Cleaning Station was; the station now stands beside the
   DNA Extractor, `PlotService.ANCHOR_LAYOUT`): standing still on it adds Dig Power per second by shovel tier
   (`BossConfig.PowerPerSecond`, only in game). `PlayerData.DigPower` is never spent; a boss hit takes

@@ -78,6 +78,13 @@ DinoModels.CageLength = {
 	MEGALODON = 11,
 	-- boss rewards
 	BONE_REX = 9.5,
+	DUNE_PHANTOM = 8,
+	FROST_TITAN = 8,
+	MAGMA_HORN = 8.5,
+	REEF_TYRANT = 9.5,
+	STORM_WING = 7,
+	ABYSS_MAW = 8.5,
+	LEVIATHAN_KING = 10.5,
 } :: { [string]: number }
 
 --- The source model of a species, or nil.

@@ -23,7 +23,6 @@ local BossController = {}
 
 local player = Players.LocalPlayer
 local RED = Color3.fromRGB(235, 60, 45)
-local BONE = Color3.fromRGB(232, 218, 180)
 local CAMERA_MIN_ZOOM = 24
 local IMPACT_AT = 0.22 -- seconds into the swing when the blade lands
 local SWING_SECONDS = 0.46
@@ -225,8 +224,19 @@ local function pose(v: View, delta: number)
 			offset = around(offset.Position + Vector3.new(0, half.Y, 0), CFrame.Angles(0.55 * step * side, 0, 0), offset)
 		elseif name == "LeftArm" or name == "RightArm" then
 			local side = if name == "LeftArm" then 1 else -1
-			local claw = 0.25 * math.sin(now * 5 + side) + (if now < v.RearUntil then 0.6 else 0)
-			offset = around(offset.Position + Vector3.new(0, half.Y, half.Z), CFrame.Angles(claw, 0, 0), offset)
+			if v.Info.Flyer then
+				-- wings beat around the shoulder
+				local inner = if offset.Position.X > 0 then -1 else 1
+				local beat = 0.18 * math.sin(now * 3) + 0.25 * step + (if now < v.RearUntil then 0.45 * math.abs(math.sin(now * 14)) else 0)
+				if v.Tired or v.DiedAt then beat = -0.3 end
+				offset = around(offset.Position + Vector3.new(inner * half.X, 0, 0), CFrame.Angles(0, 0, -inner * beat), offset)
+			elseif v.Info.Quadruped then
+				-- front legs walk against the back ones
+				offset = around(offset.Position + Vector3.new(0, half.Y, 0), CFrame.Angles(-0.45 * step * side, 0, 0), offset)
+			else
+				local claw = 0.25 * math.sin(now * 5 + side) + (if now < v.RearUntil then 0.6 else 0)
+				offset = around(offset.Position + Vector3.new(0, half.Y, half.Z), CFrame.Angles(claw, 0, 0), offset)
+			end
 		end
 		piece.Part.CFrame = base * offset
 	end
@@ -241,7 +251,7 @@ local function buildModel(v: View)
 			table.insert(v.Pieces, { Part = d, Offset = d.CFrame })
 			if d.Name == "Head" or d.Name == "Body" then
 				local light = Instance.new("PointLight")
-				light.Color = Color3.fromRGB(255, 130, 30)
+				light.Color = v.Info.Theme.Glow
 				light.Brightness = 3
 				light.Range = 16
 				light.Parent = d
@@ -332,7 +342,7 @@ local function impact(v: View, attack: string, shapes: { any })
 		Debris:AddItem(flash, 0.45)
 		if attack == "BoneRain" then
 			local bone = newPart(v.Folder, Vector3.new(1.6, 6, 1.6), CFrame.new(position + Vector3.new(0, 14, 0))
-				* CFrame.Angles(math.random() - 0.5, math.random() * 6, math.random() - 0.5), BONE, Enum.Material.SmoothPlastic)
+				* CFrame.Angles(math.random() - 0.5, math.random() * 6, math.random() - 0.5), v.Info.Theme.Ribs, Enum.Material.SmoothPlastic)
 			TweenService:Create(bone, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
 				{ CFrame = bone.CFrame - Vector3.new(0, 12, 0) }):Play()
 			Debris:AddItem(bone, 0.8)
@@ -354,7 +364,7 @@ local function onAttack(v: View, payload: any)
 	v.RearUntil = os.clock() + seconds
 	say(v, if payload.Attack == "Stomp" then "STOMP! Run away!"
 		elseif payload.Attack == "Charge" then "CHARGE! Step aside!"
-		else "BONE RAIN! Keep moving!", Color3.fromRGB(255, 190, 90))
+		else v.Info.Theme.Rain .. "! Keep moving!", Color3.fromRGB(255, 190, 90))
 	for _, shape in shapes do
 		warn(v, shape, seconds)
 	end

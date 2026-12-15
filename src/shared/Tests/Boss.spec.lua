@@ -19,6 +19,8 @@ local Types = require(ReplicatedStorage.Modules.Types)
 local ItemUtils = require(ReplicatedStorage.Modules.ItemUtils)
 local DinosaurConfig = require(ReplicatedStorage.Configurations.DinosaurConfig)
 local HatchConfig = require(ReplicatedStorage.Configurations.HatchConfig)
+local QuestConfig = require(ReplicatedStorage.Configurations.QuestConfig)
+local BossConfig = require(ReplicatedStorage.Configurations.BossConfig)
 local DataService = require(ServerScriptService.Services.DataService)
 local InventoryService = require(ServerScriptService.Services.InventoryService)
 local CageService = require(ServerScriptService.Services.CageService)
@@ -81,6 +83,22 @@ return function(BossService: any)
 			local items = MergeService.validate(userId, uids, "Auto")
 			expect(items).toBeNil()
 			expect(#data.Inventory).toBe(3)
+		end)
+
+		it("every NPC's boss has its own egg and dinosaur", function()
+			local data = fresh()
+			for _, npcId in QuestConfig.NpcOrder do
+				local boss = BossConfig.getByNpc(npcId) :: any
+				local mission = QuestConfig.getQuest(npcId, QuestConfig.chainLength(npcId)) :: any
+				expect(mission.Boss).toBe(boss.BossID)
+				expect(DinosaurConfig.getDinosaur(boss.DinosaurID) ~= nil).toBe(true)
+				expect(BossService.grantReward(userId, boss.BossID)).toBe(true)
+			end
+			local eggs = 0
+			for _, item in data.Inventory do
+				if item.ItemType == "Egg" then eggs += 1 end
+			end
+			expect(eggs).toBe(#QuestConfig.NpcOrder)
 		end)
 
 		it("is not part of the Index", function()
