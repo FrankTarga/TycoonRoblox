@@ -2,9 +2,11 @@
 --[[
 	TutorialService
 	Guides a new player through the first cycle: dig, clean, extract the egg, place it,
-	open it. The step comes from what the player already has (nothing new is saved) and
-	is published in the player attribute "TutorialStep"; TutorialController draws it.
-	Only players who never hatched or owned a dinosaur see it.
+	open it, then talk to Prof. Croc (the first mission takes over from there). The step
+	comes from what the player already has (nothing new is saved) and is published in the
+	player attribute "TutorialStep"; TutorialController draws it.
+	The cycle is only for players who never hatched or owned a dinosaur; "Croc" is for
+	anyone who has not accepted his first mission yet.
 ]]
 
 local Players = game:GetService("Players")
@@ -21,6 +23,7 @@ local INTERVAL = 0.5
 local DataService = require(script.Parent.DataService)
 
 local active: { [Player]: boolean } = {}
+local newcomer: { [Player]: boolean } = {} -- still to go through the first cycle
 
 local function isNewPlayer(data: any): boolean
 	if (data.Statistics.TotalDinosaursHatched or 0) > 0 then return false end
@@ -65,24 +68,36 @@ function TutorialService.getStep(data: any, now: number): string
 	return "Dig"
 end
 
+--- True once Prof. Croc's first mission was accepted (the state alone is not enough:
+--- it is created by just opening his dialog).
+local function metCroc(data: any): boolean
+	local state = data.NpcQuests and data.NpcQuests.PROF_CROC
+	return state ~= nil and (state.Accepted or state.Step > 1)
+end
+
 local function update(player: Player)
 	local data = DataService.getPlayerData(player.UserId)
 	if not data then return end
 	if active[player] == nil then
-		active[player] = isNewPlayer(data)
+		newcomer[player] = isNewPlayer(data)
+		active[player] = newcomer[player] or not metCroc(data)
 	end
 	if not active[player] then return end
-	if (data.Statistics.TotalDinosaursHatched or 0) > 0 then
+	-- a newcomer finishes the cycle even if they already talked to him on the way
+	if newcomer[player] and (data.Statistics.TotalDinosaursHatched or 0) == 0 then
+		player:SetAttribute(ATTRIBUTE, TutorialService.getStep(data, os.time()))
+	elseif metCroc(data) then
 		active[player] = false
 		player:SetAttribute(ATTRIBUTE, "Done")
-		return
+	else
+		player:SetAttribute(ATTRIBUTE, "Croc")
 	end
-	player:SetAttribute(ATTRIBUTE, TutorialService.getStep(data, os.time()))
 end
 
 function TutorialService.init()
 	Players.PlayerRemoving:Connect(function(player)
 		active[player] = nil
+		newcomer[player] = nil
 	end)
 	task.spawn(function()
 		while true do

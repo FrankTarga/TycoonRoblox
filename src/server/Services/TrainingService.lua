@@ -93,7 +93,7 @@ local function buildSpot(plot: Instance)
 		l.Parent = gui
 	end
 	label("⛏️ AFK DIG", 0.06, 0.52, Color3.fromRGB(255, 214, 80), Enum.Font.FredokaOne)
-	label("Stand here to get boss power", 0.62, 0.3, Color3.new(1, 1, 1), Enum.Font.GothamBold)
+	label("Stand here to get stronger for bosses", 0.62, 0.3, Color3.new(1, 1, 1), Enum.Font.GothamBold)
 
 	model.Parent = plot
 end

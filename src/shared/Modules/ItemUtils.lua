@@ -406,6 +406,14 @@ function ItemUtils.getDinosaurIncomePerTick(item: Types.ItemData): number
 	return ItemUtils.getSpeciesIncomePerTick(item.DinosaurID) * VariantConfig.getMultiplier(item)
 end
 
+--- Money per second the item's dinosaur makes in a cage, for a fossil, egg or dinosaur
+--- (species × size × skin, the number the Cage Manager shows). 0 if it has no species.
+function ItemUtils.getPotentialIncomePerSecond(item: Types.ItemData): number
+	if not item.DinosaurID then return 0 end
+	return ItemUtils.getSpeciesIncomePerTick(item.DinosaurID) * VariantConfig.getMultiplier(item)
+		/ EconomyConfig.IncomeTickInterval
+end
+
 --- Money per second a caged dinosaur makes (getDinosaurIncomePerTick / tick interval).
 function ItemUtils.getDinosaurIncomePerSecond(item: Types.ItemData): number
 	return ItemUtils.getDinosaurIncomePerTick(item) / EconomyConfig.IncomeTickInterval

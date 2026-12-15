@@ -20,7 +20,6 @@ local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 
 local ATTRIBUTE = "TutorialStep"
 local GOLD = Color3.fromRGB(255, 214, 60)
-local DONE_SECONDS = 8
 local BRIGHT = Color3.fromRGB(255, 244, 170)
 
 -- the path of arrows
@@ -32,15 +31,16 @@ local HIDE_WITHIN = 10 -- hidden when this close to the target
 
 -- {Tap} / {tap} become "Tap" on touch screens and "Click" elsewhere
 local TEXTS: { [string]: string } = {
-	Dig = "1/5  Dig up a fossil",
-	Clean = "2/5  Hold your fossil and clean it",
-	Extract = "3/5  Take it to the DNA Extractor",
-	Extracting = "3/5  Making your egg...",
-	Collect = "3/5  Take your egg",
-	Place = "4/5  {Tap} your cage floor to place it",
-	Hatching = "5/5  Hatching... keep digging",
-	Open = "5/5  Open your egg in Eggs",
-	Done = "🎉 First dinosaur! It earns money now",
+	Dig = "1/6  Dig up a fossil",
+	Clean = "2/6  Hold your fossil and clean it",
+	Extract = "3/6  Take it to the DNA Extractor",
+	Extracting = "3/6  Making your egg...",
+	Collect = "3/6  Take your egg",
+	Place = "4/6  {Tap} your cage floor to place it",
+	Hatching = "5/6  Hatching... keep digging",
+	Open = "5/6  Open your egg in Eggs",
+	Croc = "6/6  Talk to Prof. Croc",
+	-- "Done" has no text: the banner leaves and the mission tracker takes its place
 }
 
 -- structure of the player's own plot each step points to
@@ -111,6 +111,9 @@ local function update()
 	if typeof(step) == "string" and root then
 		if step == "Dig" or step == "Hatching" then
 			target = nearestMound(root.Position)
+		elseif step == "Croc" then
+			local npcs = workspace:FindFirstChild("Npcs")
+			target = npcs and npcs:FindFirstChild("PROF_CROC") :: PVInstance?
 		elseif TARGET_TAGS[step] then
 			target = ownPlotModel(TARGET_TAGS[step])
 		end
@@ -254,11 +257,6 @@ local function showStep()
 	local verb = if touch then "Tap" else "Click"
 	label.Text = (string.gsub(string.gsub(text, "{Tap}", verb), "{tap}", string.lower(verb)))
 	showBanner(true)
-	if step == "Done" then
-		task.delay(DONE_SECONDS, function()
-			if player:GetAttribute(ATTRIBUTE) == "Done" then showBanner(false) end
-		end)
-	end
 end
 
 local function build()

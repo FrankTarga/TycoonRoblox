@@ -34,6 +34,8 @@ local HUDController = nil
 local sideGui: ScreenGui? = nil
 local dailyBadge: TextLabel? = nil
 local dailySideButton: TextButton? = nil -- shown only while there is a reward to claim
+-- the More menu's Daily: hidden while the side button shows, so there is only one
+local dailyMenuEntry: GuiObject? = nil
 local dailyWindow: UIKit.Window? = nil
 local dayCards: { Frame } = {}
 local claimButton: TextButton? = nil
@@ -86,6 +88,8 @@ local function renderDaily()
 	end
 	if dailySideButton then
 		dailySideButton.Visible = status ~= nil and status.CanClaim == true
+		-- one Daily button at a time: the More menu has it only once claimed
+		if dailyMenuEntry then dailyMenuEntry.Visible = not dailySideButton.Visible end
 	end
 	if not dailyWindow or not status then return end
 	for i, card in dayCards do
@@ -342,6 +346,7 @@ function RewardsController.init()
 	local more = UIKit.sideMenu("MoreButton", "➕", "More", Color3.fromRGB(110, 120, 150), "Right", 4)
 	local dailyEntry = UIKit.menuButton(more, "DailyMenuButton", "🎁", "Daily", Color3.fromRGB(90, 215, 40), 1)
 	dailyEntry.Activated:Connect(RewardsController.openDaily)
+	dailyMenuEntry = dailyEntry
 	local codes = UIKit.menuButton(more, "CodesButton", "🎟️", "Codes", PURPLE, 2)
 	codes.Activated:Connect(function()
 		if codeWindow then

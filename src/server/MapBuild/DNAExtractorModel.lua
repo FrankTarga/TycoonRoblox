@@ -289,7 +289,7 @@ local function console(b: Builder, z: number, width: number, addPrompts: ((body:
 		addPrompts(body)
 	else
 		prompt(body, "ExtractorInsertPrompt", "Insert Fossil", Enum.KeyCode.E, Enum.KeyCode.ButtonX, 0.5)
-		prompt(body, "ExtractorCollectPrompt", "Collect DNA", Enum.KeyCode.F, Enum.KeyCode.ButtonY, 0)
+		prompt(body, "ExtractorCollectPrompt", "Collect Egg", Enum.KeyCode.F, Enum.KeyCode.ButtonY, 0)
 	end
 end
 
@@ -309,7 +309,7 @@ function DNAExtractorModel.build(slots: number): Model
 	local platform = base(b, w, d)
 	local px = 3.9
 	roof(b, px, -2.9, 3.0, if dual then "DUAL DNA EXTRACTOR" else "DNA EXTRACTOR",
-		if dual then "2 Fossils at Once" else "Clean Fossil → DNA")
+		if dual then "2 Fossils at Once" else "Clean Fossil → Egg")
 
 	local tankZ = 1.3
 	if dual then

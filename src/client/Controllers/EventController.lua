@@ -165,7 +165,7 @@ end
 local Lighting = game:GetService("Lighting")
 
 local NIGHT_LOOK = {
-	Lighting = { Brightness = 1.4, Ambient = Color3.fromRGB(62, 66, 100), OutdoorAmbient = Color3.fromRGB(72, 82, 125) },
+	Lighting = { Brightness = 2, Ambient = Color3.fromRGB(110, 114, 150), OutdoorAmbient = Color3.fromRGB(125, 136, 180) },
 	Atmosphere = { Color = Color3.fromRGB(62, 76, 120), Decay = Color3.fromRGB(20, 24, 52), Glare = 0 },
 	ColorCorrectionEffect = { Brightness = -0.04, TintColor = Color3.fromRGB(188, 200, 255) },
 }

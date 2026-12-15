@@ -109,6 +109,12 @@ local function buildZoneEntries(): { ZoneEntry }
 				table.insert(list, dinoId)
 			end
 		end
+		-- best earner first, so the page answers "which one is best"
+		table.sort(list, function(a, b)
+			local ia, ib = ItemUtils.getSpeciesIncomePerTick(a), ItemUtils.getSpeciesIncomePerTick(b)
+			if ia ~= ib then return ia > ib end
+			return a < b
+		end)
 		table.insert(entries, { Zone = zone, Dinosaurs = list })
 	end
 
@@ -290,10 +296,13 @@ local function buildWindow(parent: Instance): ScreenGui
 	local function fit()
 		local camera = workspace.CurrentCamera
 		if not camera then return end
-		local viewport = camera.ViewportSize
-		scale.Scale = math.min(1, (viewport.X - 24) / WIDTH, (viewport.Y - 24) / HEIGHT)
+		-- the gui's own area (below Roblox's top bar), not the whole viewport
+		local area = screen.AbsoluteSize
+		if area.X <= 1 or area.Y <= 1 then area = camera.ViewportSize end
+		scale.Scale = math.min(1, (area.X - 24) / WIDTH, (area.Y - 8) / HEIGHT)
 	end
 	fit()
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	if workspace.CurrentCamera then
 		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	end
@@ -628,9 +637,8 @@ local function showDetail(dinoId: string?)
 	-- for a Colossal Prismatic
 	local perSecond = ItemUtils.getSpeciesIncomePerTick(dinoId) / EconomyConfig.IncomeTickInterval
 	local best = VariantConfig.Sizes.Colossal.IncomeMultiplier * VariantConfig.Skins.Prismatic.IncomeMultiplier
-	detail.Income.Text = if isFound
-		then string.format("Passive Income: %s (up to %s)", ItemUtils.formatIncomePerSecond(perSecond), ItemUtils.formatIncomePerSecond(perSecond * best))
-		else "Passive Income: ???"
+	-- shown before discovery too: it is what makes a species worth hunting
+	detail.Income.Text = string.format("Earns %s (up to %s)", ItemUtils.formatIncomePerSecond(perSecond), ItemUtils.formatIncomePerSecond(perSecond * best))
 	detail.RewardValue.Text = string.format("+$%d  ⭐%d XP", DinosaurConfig.getDiscoveryReward(dinoId), DinosaurConfig.getDiscoveryXP(dinoId))
 	detail.Status.Text = if isFound then "CLAIMED" else "LOCKED"
 	detail.Status.BackgroundColor3 = if isFound then RECEIVED else LOCKED
@@ -683,7 +691,8 @@ local function buildCard(dinoId: string, order: number)
 	rarityLabel.Font = Enum.Font.GothamBlack
 	rarityLabel.TextScaled = true
 	rarityLabel.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.45)
-	rarityLabel.Text = dino.Rarity
+	rarityLabel.Text = string.format("%s · %s", dino.Rarity,
+		ItemUtils.formatIncomePerSecond(ItemUtils.getSpeciesIncomePerTick(dinoId) / EconomyConfig.IncomeTickInterval))
 	rarityLabel.Parent = card
 	textStroke(rarityLabel, 1.5)
 

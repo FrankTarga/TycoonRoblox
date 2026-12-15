@@ -209,8 +209,8 @@ local function buildRow(entry: any, order: number)
 
 	local name = Instance.new("TextLabel")
 	name.BackgroundTransparency = 1
-	name.Position = UDim2.fromOffset(ROW_H, 10)
-	name.Size = UDim2.new(1, -(ROW_H + 112), 0, 26)
+	name.Position = UDim2.fromOffset(ROW_H, 5)
+	name.Size = UDim2.new(1, -(ROW_H + 112), 0, 22)
 	name.Font = Enum.Font.FredokaOne
 	name.TextScaled = true
 	name.TextXAlignment = Enum.TextXAlignment.Left
@@ -219,26 +219,37 @@ local function buildRow(entry: any, order: number)
 	name.Parent = row
 	textStroke(name, 1.5)
 
+	-- the number that ranks the dinosaur, big; its size and skin below
+	local earns = Instance.new("TextLabel")
+	earns.BackgroundTransparency = 1
+	earns.Position = UDim2.fromOffset(ROW_H, 28)
+	earns.Size = UDim2.new(1, -(ROW_H + 112), 0, 24)
+	earns.Font = Enum.Font.FredokaOne
+	earns.TextScaled = true
+	earns.TextXAlignment = Enum.TextXAlignment.Left
+	earns.TextColor3 = UIKit.Colors.Money
+	earns.Text = perSecond(entry.IncomePerSecond)
+	earns.Parent = row
+	textStroke(earns, 1.5)
+
 	local income = Instance.new("TextLabel")
 	income.BackgroundTransparency = 1
-	income.Position = UDim2.fromOffset(ROW_H, 38)
-	income.Size = UDim2.new(1, -(ROW_H + 112), 0, 20)
+	income.Position = UDim2.fromOffset(ROW_H, 55)
+	income.Size = UDim2.new(1, -(ROW_H + 112), 0, 14)
 	income.Font = Enum.Font.GothamBold
 	income.TextScaled = true
 	income.TextXAlignment = Enum.TextXAlignment.Left
 	income.TextColor3 = Color3.fromRGB(200, 205, 215)
-	-- "(+$25/s) Colossal ×5 · Prismatic ×7.5 = ×37.5"
+	-- "Colossal ×5 · Prismatic ×7.5"
 	local size = VariantConfig.getSize(entry.SizeTier)
 	local skin = VariantConfig.getSkin(entry.SkinTier)
 	local function mult(n: number): string
 		return "×" .. (string.gsub(string.format("%.2f", n), "%.?0+$", ""))
 	end
 	income.RichText = true
-	income.Text = string.format('(%s)  <font color="#%s">%s %s</font> · <font color="#%s">%s %s</font> = <b>%s</b>',
-		perSecond(entry.IncomePerSecond),
+	income.Text = string.format('<font color="#%s">%s %s</font> · <font color="#%s">%s %s</font>',
 		size.Color:ToHex(), size.DisplayName, mult(size.IncomeMultiplier),
-		skin.Color:ToHex(), skin.DisplayName, mult(skin.IncomeMultiplier),
-		mult(size.IncomeMultiplier * skin.IncomeMultiplier))
+		skin.Color:ToHex(), skin.DisplayName, mult(skin.IncomeMultiplier))
 	income.Parent = row
 
 	local sell = chunkyButton(row, string.format("Sell $%s", short(entry.SellPrice)), RED)
@@ -290,7 +301,12 @@ local function render()
 	for _, child in list:GetChildren() do
 		if child:IsA("Frame") then child:Destroy() end
 	end
-	for i, entry in state.Cages do
+	local ranked = table.clone(state.Cages)
+	table.sort(ranked, function(a, b)
+		if a.IncomePerSecond ~= b.IncomePerSecond then return a.IncomePerSecond > b.IncomePerSecond end
+		return a.CageID < b.CageID
+	end)
+	for i, entry in ranked do
 		buildRow(entry, i)
 	end
 	for i = state.Count + 1, state.Capacity do

@@ -170,7 +170,8 @@ local function openOne(userId: number, data: any, uid: string): (boolean, string
 	if CageService and dino.DinosaurID then
 		CageService.registerDiscovery(userId, dino.DinosaurID)
 	end
-	return true, ItemUtils.getDisplayName(dino) .. " hatched!", dino
+	local earns = ItemUtils.formatIncomePerSecond(ItemUtils.getPotentialIncomePerSecond(dino))
+	return true, string.format("%s hatched! Earns %s", ItemUtils.getDisplayName(dino), earns), dino
 end
 
 function EggService.open(userId: number, uid: any): (boolean, string)

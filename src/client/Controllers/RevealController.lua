@@ -103,6 +103,11 @@ local function tagsText(item: any): string
 	return table.concat(parts, " · ")
 end
 
+--- What the dinosaur of this fossil will earn in the cage.
+local function earnsText(item: any): string
+	return "Earns " .. ItemUtils.formatIncomePerSecond(ItemUtils.getPotentialIncomePerSecond(item))
+end
+
 local function mainColor(item: any): Color3
 	local skin = VariantConfig.getSkin(item.SkinTier)
 	if skin.Name ~= VariantConfig.DefaultSkin then return skin.Color end
@@ -228,10 +233,9 @@ local function reveal(item: any)
 	local tags = label(card, tagsText(item), 15, Color3.new(1, 1, 1), Enum.Font.GothamBold)
 	tags.Position = UDim2.fromOffset(10, 280)
 	tags.Size = UDim2.new(1, -20, 0, 24)
-	local bonus = VariantConfig.getMultiplier(item)
-	local multi = label(card, string.format("Value %s", "×" .. (string.gsub(string.format("%.2f", bonus), "%.?0+$", ""))), 14, Color3.fromRGB(120, 235, 140), Enum.Font.GothamBold)
+	local multi = label(card, earnsText(item), 20, Color3.fromRGB(120, 235, 140), Enum.Font.FredokaOne)
 	multi.Position = UDim2.fromOffset(10, 310)
-	multi.Size = UDim2.new(1, -20, 0, 22)
+	multi.Size = UDim2.new(1, -20, 0, 26)
 
 	-- a short turn of the bone, then away
 	local turnStart = os.clock()
@@ -432,10 +436,9 @@ local function firstReveal(item: any)
 	tags.Position = UDim2.fromOffset(10, 334)
 	tags.Size = UDim2.new(1, -20, 0, 24)
 	tags.ZIndex = 4
-	local bonus = VariantConfig.getMultiplier(item)
-	local multi = label(card, string.format("Value ×%s", (string.gsub(string.format("%.2f", bonus), "%.?0+$", ""))), 15, Color3.fromRGB(120, 235, 140), Enum.Font.GothamBold)
+	local multi = label(card, earnsText(item), 24, Color3.fromRGB(120, 235, 140), Enum.Font.FredokaOne)
 	multi.Position = UDim2.fromOffset(10, 364)
-	multi.Size = UDim2.new(1, -20, 0, 22)
+	multi.Size = UDim2.new(1, -20, 0, 30)
 	multi.ZIndex = 4
 
 	-- the bone turns, the big word pulses (rainbow for Mythic / animated skins)

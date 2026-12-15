@@ -52,7 +52,7 @@ local countBadge: TextLabel? = nil
 local currentTab = "Fossil"
 
 local HOTBAR_SLOTS = 9
-local SLOT = 56
+local SLOT = 64
 local hotbar: Frame? = nil
 
 -------------------------------------------------------------------------
@@ -64,9 +64,11 @@ local function rarityOrder(item: any): number
 	return if info then info.Order else 0
 end
 
---- Best first: rarity, then skin, then size, then name.
+--- Best first: what it earns, then rarity, skin, size and name.
 local function sortItems(items: { any })
 	table.sort(items, function(a, b)
+		local ia, ib = ItemUtils.getPotentialIncomePerSecond(a), ItemUtils.getPotentialIncomePerSecond(b)
+		if ia ~= ib then return ia > ib end
 		local ra, rb = rarityOrder(a), rarityOrder(b)
 		if ra ~= rb then return ra > rb end
 		local sa, sb = VariantConfig.getSkin(a.SkinTier).Order, VariantConfig.getSkin(b.SkinTier).Order
@@ -193,6 +195,13 @@ local function makeCard(parent: Instance, item: any, order: number, held: boolea
 	rarity.TextXAlignment = Enum.TextXAlignment.Center
 	rarity.Position = UDim2.fromOffset(4, 108)
 	rarity.Size = UDim2.new(1, -8, 0, 16)
+
+	local income = UIKit.label(card, ItemUtils.formatIncomePerSecond(ItemUtils.getPotentialIncomePerSecond(item)), 15,
+		UIKit.Colors.Money, Enum.Font.GothamBlack)
+	income.Name = "Income"
+	income.TextXAlignment = Enum.TextXAlignment.Center
+	income.Position = UDim2.fromOffset(4, 125)
+	income.Size = UDim2.new(1, -8, 0, 18)
 
 	card.Activated:Connect(function()
 		if not CarryController then return end
@@ -338,9 +347,16 @@ local function renderHotbar()
 			local tag = UIKit.label(b, variant.DisplayName, 10, variant.Color, Enum.Font.GothamBlack)
 			tag.TextXAlignment = Enum.TextXAlignment.Center
 			tag.TextStrokeTransparency = 0.2
-			tag.Position = UDim2.new(0, 2, 1, -13)
+			tag.Position = UDim2.new(0, 2, 1, -26)
 			tag.Size = UDim2.new(1, -4, 0, 12)
 		end
+		local earns = UIKit.label(b, ItemUtils.formatIncomePerSecond(ItemUtils.getPotentialIncomePerSecond(item)), 12,
+			UIKit.Colors.Money, Enum.Font.GothamBlack)
+		earns.Name = "Income"
+		earns.TextXAlignment = Enum.TextXAlignment.Center
+		earns.TextStrokeTransparency = 0.2
+		earns.Position = UDim2.new(0, 2, 1, -14)
+		earns.Size = UDim2.new(1, -4, 0, 13)
 
 		b.Activated:Connect(function()
 			toggleHold(item.ItemUID)
@@ -465,7 +481,7 @@ local function build()
 	scroll.CanvasSize = UDim2.new()
 	scroll.Parent = w.Body
 	local gridLayout = Instance.new("UIGridLayout")
-	gridLayout.CellSize = UDim2.fromOffset(122, 130)
+	gridLayout.CellSize = UDim2.fromOffset(122, 148)
 	gridLayout.CellPadding = UDim2.fromOffset(8, 8)
 	gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	gridLayout.Parent = scroll
