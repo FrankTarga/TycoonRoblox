@@ -4,7 +4,7 @@
 	Client side of the boss fights (server: BossService, data: BossConfig). Draws the boss,
 	the floor warnings, the health bar and hearts, and swings the shovel. The server decides
 	every hit; this only sends "Hit" and "Leave" (BossInput).
-	Attack input (Input Action System): click / tap the HIT button, F, or gamepad X.
+	Attack input (Input Action System): left click anywhere, F, gamepad X, or the HIT button (touch).
 ]]
 
 local Players = game:GetService("Players")
@@ -579,7 +579,7 @@ local function start(payload: any)
 	local action = Instance.new("InputAction")
 	action.Name = "BossHit"
 	action.Parent = context
-	for _, key in { Enum.KeyCode.F, Enum.KeyCode.ButtonX } do
+	for _, key in { Enum.KeyCode.MouseLeftButton, Enum.KeyCode.F, Enum.KeyCode.ButtonX } do
 		local binding = Instance.new("InputBinding")
 		binding.KeyCode = key
 		binding.Parent = action
@@ -629,7 +629,7 @@ local function onFight(kind: string, payload: any)
 	elseif kind == "Tired" then
 		v.Tired = true
 		showReach(v, payload.Position, payload.Dir)
-		say(v, string.format("IT'S TIRED! Hit it! (round %d/%d)", tonumber(payload.Round) or 1, tonumber(payload.Rounds) or 1),
+		say(v, string.format("IT'S TIRED! Click to hit! (round %d/%d)", tonumber(payload.Round) or 1, tonumber(payload.Rounds) or 1),
 			UIKit.Colors.Money)
 	elseif kind == "Recover" then
 		v.Tired = false
