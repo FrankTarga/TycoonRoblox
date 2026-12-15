@@ -28,6 +28,7 @@ local ARENA_SPACING = 200
 local INTRO_SECONDS = 3
 local PAUSE_SECONDS = 0.9
 local SAFE_SECONDS = 1.5
+local EDGE_MARGIN = 10 -- the boss's middle never gets closer than this to the rim
 local SHOVEL_NAME = "BossShovel"
 
 type Fight = {
@@ -36,7 +37,9 @@ type Fight = {
 	Boss: BossConfig.BossInfo,
 	Slot: number,
 	Arena: Model,
-	Center: Vector3, -- on the floor, where the boss stands
+	Center: Vector3, -- on the floor, middle of the pit
+	Pos: Vector3, -- where the boss stands (floor)
+	Dir: Vector3, -- where it faces (flat unit vector)
 	Health: number,
 	Damage: number, -- health one hit takes (from the player's Dig Power)
 	Hearts: number,
@@ -199,7 +202,8 @@ local function giveShovel(player: Player)
 	weld.Name = "BossGrip"
 	weld.Part0 = hand
 	weld.Part1 = handle
-	weld.C0 = CFrame.new(0, -hand.Size.Y / 2, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+	-- blade forward, so the overhead swing (BossController) lands it first
+	weld.C0 = CFrame.new(0, -hand.Size.Y / 2, 0) * CFrame.Angles(math.pi / 2, 0, 0)
 	weld.C1 = CFrame.new(0, tonumber(template:GetAttribute("GripY")) or 0, 0)
 	weld.Parent = handle
 	model.Parent = character
@@ -295,18 +299,92 @@ local function playerXZ(fight: Fight): (number, number)
 	return position.X, position.Z
 end
 
-local function shapesFor(fight: Fight, attack: string, random: Random): { any }
-	local boss, center = fight.Boss, fight.Center
+--- Keeps a floor point inside the part of the pit the boss can stand on.
+local function clampToPit(fight: Fight, point: Vector3): Vector3
+	local offset = Vector3.new(point.X - fight.Center.X, 0, point.Z - fight.Center.Z)
+	local limit = fight.Boss.ArenaRadius - EDGE_MARGIN
+	if offset.Magnitude > limit then offset = offset.Unit * limit end
+	return fight.Center + offset
+end
+
+local function directionTo(fight: Fight, point: Vector3): Vector3
+	local flat = Vector3.new(point.X - fight.Pos.X, 0, point.Z - fight.Pos.Z)
+	return if flat.Magnitude > 0.5 then flat.Unit else fight.Dir
+end
+
+local function playerPoint(fight: Fight): Vector3
 	local x, z = playerXZ(fight)
-	if attack == "Stomp" then
-		return { { Kind = "Circle", X = center.X, Z = center.Z, R = boss.StompRadius } }
-	elseif attack == "Charge" then
-		local direction = Vector3.new(x - center.X, 0, z - center.Z)
-		direction = if direction.Magnitude > 0.5 then direction.Unit else Vector3.new(0, 0, 1)
-		return { { Kind = "Box", X = center.X, Z = center.Z, DX = direction.X, DZ = direction.Z,
-			Length = boss.ArenaRadius, Width = boss.LaneWidth } }
+	return Vector3.new(x, fight.Center.Y, z)
+end
+
+--- Walks (or just turns) the boss and waits for it. False once the fight is over.
+local function move(fight: Fight, target: Vector3, facing: Vector3, seconds: number): boolean
+	fight.Pos, fight.Dir = target, facing
+	send(fight, "Move", { Position = target, Dir = facing, Seconds = seconds })
+	return pause(fight, seconds)
+end
+
+--- Walks up to `gap` studs from the player, facing them.
+local function approach(fight: Fight, gap: number): boolean
+	local goal = playerPoint(fight)
+	local facing = directionTo(fight, goal)
+	local distance = Vector3.new(goal.X - fight.Pos.X, 0, goal.Z - fight.Pos.Z).Magnitude
+	local target = clampToPit(fight, fight.Pos + facing * math.max(0, distance - gap))
+	local seconds = math.clamp((target - fight.Pos).Magnitude / fight.Boss.WalkSpeed, 0.25, 2)
+	return move(fight, target, facing, seconds)
+end
+
+--- How far the boss can run along `facing` before reaching the rim.
+local function runway(fight: Fight, facing: Vector3): number
+	local offset = fight.Pos - fight.Center
+	local limit = fight.Boss.ArenaRadius - EDGE_MARGIN
+	local b = offset:Dot(facing)
+	return math.max(0, -b + math.sqrt(math.max(0, b * b - offset:Dot(offset) + limit * limit)))
+end
+
+--- Warns the shapes, waits, and takes a heart from a player still inside. A `dash` moves
+--- the boss there as the attack lands.
+local function strike(fight: Fight, attack: string, shapes: { any }, telegraph: number, dash: Vector3?): boolean
+	send(fight, "Attack", { Attack = attack, Shapes = shapes, HitAt = workspace:GetServerTimeNow() + telegraph,
+		Dash = dash, DashSeconds = fight.Boss.DashSeconds })
+	-- a short grace for the player's movement to reach the server
+	if not pause(fight, telegraph + 0.1) then return false end
+	local x, z = playerXZ(fight)
+	if os.clock() >= fight.SafeUntil and BossConfig.isInside(shapes, x, z, 1) then
+		hurt(fight)
 	end
-	-- Bone rain: one circle on the player, the others around the pit
+	if dash then
+		fight.Pos = dash
+		return pause(fight, fight.Boss.DashSeconds)
+	end
+	return not fight.Over
+end
+
+local function stomp(fight: Fight, telegraph: number): boolean
+	if not approach(fight, 10) then return false end
+	return strike(fight, "Stomp", { { Kind = "Circle", X = fight.Pos.X, Z = fight.Pos.Z, R = fight.Boss.StompRadius } }, telegraph)
+end
+
+--- Two passes: runs at the player, turns around and runs at them again.
+local function charge(fight: Fight, telegraph: number): boolean
+	for pass = 1, 2 do
+		local facing = directionTo(fight, playerPoint(fight))
+		if not move(fight, fight.Pos, facing, 0.25) then return false end
+		local travel = runway(fight, facing)
+		local shapes = { { Kind = "Box", X = fight.Pos.X, Z = fight.Pos.Z, DX = facing.X, DZ = facing.Z,
+			Length = travel + EDGE_MARGIN, Width = fight.Boss.LaneWidth } }
+		local seconds = if pass == 1 then telegraph else math.max(0.9, telegraph - 0.3)
+		if not strike(fight, "Charge", shapes, seconds, fight.Pos + facing * travel) then return false end
+	end
+	return pause(fight, PAUSE_SECONDS)
+end
+
+--- Roars from near the middle: one bone on the player, the others around the pit.
+local function boneRain(fight: Fight, telegraph: number, random: Random): boolean
+	local boss, center = fight.Boss, fight.Center
+	local target = fight.Pos:Lerp(center, 0.5)
+	if not move(fight, target, directionTo(fight, playerPoint(fight)), 0.8) then return false end
+	local x, z = playerXZ(fight)
 	local shapes = { { Kind = "Circle", X = x, Z = z, R = boss.BoneRadius } }
 	for i = 2, boss.BoneCount do
 		local angle = random:NextNumber(0, math.pi * 2)
@@ -314,7 +392,7 @@ local function shapesFor(fight: Fight, attack: string, random: Random): { any }
 		shapes[i] = { Kind = "Circle", X = center.X + math.cos(angle) * distance,
 			Z = center.Z + math.sin(angle) * distance, R = boss.BoneRadius }
 	end
-	return shapes
+	return strike(fight, "BoneRain", shapes, telegraph)
 end
 
 local function run(fight: Fight)
@@ -324,20 +402,15 @@ local function run(fight: Fight)
 	if not pause(fight, INTRO_SECONDS) then return end
 	while not fight.Over and cycle < boss.Rounds do
 		local telegraph = math.max(boss.MinTelegraph, boss.Telegraph - cycle * boss.TelegraphStep)
-		for _, attack in { "Stomp", "Charge", "BoneRain" } do
-			local shapes = shapesFor(fight, attack, random)
-			send(fight, "Attack", { Attack = attack, Shapes = shapes, HitAt = workspace:GetServerTimeNow() + telegraph })
-			-- a short grace for the player's movement to reach the server
-			if not pause(fight, telegraph + 0.1) then return end
-			local x, z = playerXZ(fight)
-			if os.clock() >= fight.SafeUntil and BossConfig.isInside(shapes, x, z, 1) then
-				hurt(fight)
-			end
-			if not pause(fight, PAUSE_SECONDS) then return end
-		end
+		if not stomp(fight, telegraph) or not pause(fight, PAUSE_SECONDS) then return end
+		if not charge(fight, telegraph) then return end
+		if not boneRain(fight, telegraph, random) or not pause(fight, PAUSE_SECONDS) then return end
+		-- comes close before collapsing, so the player can reach it
+		if not approach(fight, 16) then return end
 		fight.Tired = true
 		fight.HitsLeft = boss.HitsPerTired
-		send(fight, "Tired", { Seconds = boss.TiredSeconds, Round = cycle + 1, Rounds = boss.Rounds })
+		send(fight, "Tired", { Seconds = boss.TiredSeconds, Round = cycle + 1, Rounds = boss.Rounds,
+			Position = fight.Pos, Dir = fight.Dir })
 		if not pause(fight, boss.TiredSeconds, function() return fight.HitsLeft <= 0 end) then return end
 		fight.Tired = false
 		send(fight, "Recover", {})
@@ -346,16 +419,15 @@ local function run(fight: Fight)
 	end
 	finish(fight, false, true) -- out of rounds: the boss gets away (no-op if already over)
 end
-
 --- A shovel hit reported by the client; checked here.
 function BossService.hit(player: Player)
 	local fight = fights[player]
 	local root = rootOf(player)
 	if not fight or fight.Over or not fight.Tired or fight.HitsLeft <= 0 or not root then return end
 	local now = os.clock()
-	if now - fight.LastHit < fight.Boss.HitCooldown then return end
-	local offset = root.Position - fight.Center
-	if Vector3.new(offset.X, 0, offset.Z).Magnitude > fight.Boss.BodyRadius + fight.Boss.Reach + 1 then return end
+	if now - fight.LastHit < fight.Boss.HitCooldown * 0.8 then return end -- network jitter
+	if not BossConfig.isInReach(fight.Boss, fight.Pos.X, fight.Pos.Z, fight.Dir.X, fight.Dir.Z,
+		root.Position.X, root.Position.Z) then return end
 	fight.LastHit = now
 	fight.HitsLeft -= 1
 	fight.Health = math.max(0, fight.Health - fight.Damage)
@@ -384,7 +456,7 @@ function BossService.start(player: Player, npcId: string): (boolean, string)
 	local center = ARENA_ORIGIN + Vector3.new(0, 0, -(slot - 1) * ARENA_SPACING)
 	local arena = buildArena(center, boss.ArenaRadius)
 	local fight: Fight = {
-		Player = player, Character = character, Boss = boss, Slot = slot, Arena = arena, Center = center,
+		Player = player, Character = character, Boss = boss, Slot = slot, Arena = arena, Center = center, Pos = center, Dir = Vector3.new(0, 0, 1),
 		Health = boss.Health, Damage = BossConfig.getHitDamage(data, boss), Hearts = boss.Hearts, Tired = false, HitsLeft = 0, LastHit = 0, SafeUntil = 0, Over = false,
 	}
 	fights[player] = fight -- before anything yields: one fight per player

@@ -48,7 +48,9 @@ export type BossInfo = {
 	RetrySeconds: number,
 	ModelLength: number,      -- studs, head to tail, in the arena
 	BodyRadius: number,
-	Reach: number,            -- how far past the body the shovel reaches
+	HitRadius: number,        -- the shovel lands this far from the boss's head-to-tail line
+	WalkSpeed: number,
+	DashSeconds: number,      -- how long one Charge pass takes
 	StompRadius: number,
 	LaneWidth: number,
 	BoneRadius: number,
@@ -69,13 +71,15 @@ BossConfig.Bosses = {
 		Telegraph = 1.6,
 		TelegraphStep = 0.2,
 		MinTelegraph = 1.1,
-		TiredSeconds = 5,
+		TiredSeconds = 6,
 		HitsPerTired = 3,
-		HitCooldown = 0.35,
+		HitCooldown = 0.45,
 		RetrySeconds = 30,
 		ModelLength = 26,
 		BodyRadius = 7,
-		Reach = 7,
+		HitRadius = 13,
+		WalkSpeed = 20,
+		DashSeconds = 0.4,
 		StompRadius = 16,
 		LaneWidth = 10,
 		BoneRadius = 6,
@@ -117,6 +121,13 @@ end
 --- Dig Power needed to win within the boss's rounds.
 function BossConfig.getNeededPower(boss: BossInfo): number
 	return math.max(0, math.ceil(boss.Health / (boss.HitsPerTired * boss.Rounds)) - BossConfig.BaseHit)
+end
+
+--- True if a shovel at (x, z) reaches the boss standing at (bx, bz), facing (dx, dz).
+function BossConfig.isInReach(boss: BossInfo, bx: number, bz: number, dx: number, dz: number, x: number, z: number): boolean
+	local half = boss.ModelLength / 2
+	local along = math.clamp((x - bx) * dx + (z - bz) * dz, -half, half)
+	return (x - bx - dx * along) ^ 2 + (z - bz - dz * along) ^ 2 <= boss.HitRadius ^ 2
 end
 
 --- True if the point is inside any shape, each shrunk by `margin` studs.

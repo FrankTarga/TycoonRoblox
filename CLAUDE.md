@@ -103,7 +103,9 @@ re-validates ownership, distance (`PlotService.validateInteraction`) and item st
   runtime far off the map → dodge floor warnings, hit with the shovel when the boss is tired → once, its egg
   (`PlayerData.BossWins`). Boss species live in `DinosaurConfig.Bosses` (no fossil, not in the Index / Album, never
   traded, sold or merged); income rule: the most basic dinosaur two areas up, never below the area's best.
-  Model source: `sp_bone_rex` in `blender/brick_dinos.py`.
+  Model source: `sp_bone_rex` in `blender/brick_dinos.py`. The server owns the boss's floor position and facing
+  (`Move` messages; Charge is two dashes); a hit lands within `HitRadius` of its head-to-tail line. Boss poses
+  and the player's overhead swing are procedural in `BossController`.
 - `TrainingService` — AFK dig spot on each plot (where the Cleaning Station was; the station now stands beside the
   DNA Extractor, `PlotService.ANCHOR_LAYOUT`): standing still on it adds Dig Power per second by shovel tier
   (`BossConfig.PowerPerSecond`, only in game). `PlayerData.DigPower` is never spent; a boss hit takes

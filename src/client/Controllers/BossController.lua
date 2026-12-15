@@ -25,7 +25,18 @@ local player = Players.LocalPlayer
 local RED = Color3.fromRGB(235, 60, 45)
 local BONE = Color3.fromRGB(232, 218, 180)
 local CAMERA_MIN_ZOOM = 24
-local SWING_SECONDS = 0.3
+local IMPACT_AT = 0.22 -- seconds into the swing when the blade lands
+local SWING_SECONDS = 0.46
+local GREEN = Color3.fromRGB(90, 230, 90)
+
+-- the swing: { time, shoulder, elbow, wrist, waist } in degrees
+local SWING_KEYS = {
+	{ 0, 0, 0, 0, 0 },
+	{ 0.14, 165, 35, 20, 14 }, -- raised over the head
+	{ IMPACT_AT, 55, 10, -65, -32 }, -- slammed down
+	{ 0.3, 45, 10, -70, -35 },
+	{ SWING_SECONDS, 10, 5, -10, -5 },
+}
 
 type Piece = { Part: BasePart, Offset: CFrame }
 
@@ -37,15 +48,29 @@ type View = {
 	Pieces: { Piece },
 	Facing: Vector3,
 	TargetFacing: Vector3,
+	Position: Vector3, -- where the boss is drawn (floor)
+	From: Vector3,
+	To: Vector3,
+	MoveStart: number,
+	MoveSeconds: number,
+	Dashing: boolean,
+	Stride: number, -- 0 standing .. 1 walking
+	Phase: number,
 	Tired: boolean,
 	RearUntil: number,
+	HurtAt: number,
+	SlamAt: number,
+	DiedAt: number?,
+	Reach: { BasePart }, -- the green ring shown while it can be hit
+	SwingAt: number?,
+	Struck: boolean,
 	Gui: ScreenGui,
 	Bar: Frame,
 	BarText: TextLabel,
 	Hearts: TextLabel,
 	Message: TextLabel,
 	Context: InputContext,
-	Connection: RBXScriptConnection?,
+	Connections: { RBXScriptConnection },
 	OldMinZoom: number,
 	LastSwing: number,
 }
@@ -76,7 +101,11 @@ local function cleanup()
 	local v = view
 	if not v then return end
 	view = nil
-	if v.Connection then v.Connection:Disconnect() end
+	for _, connection in v.Connections do
+		connection:Disconnect()
+	end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then humanoid.CameraOffset = Vector3.zero end
 	v.Context:Destroy()
 	v.Gui:Destroy()
 	v.Folder:Destroy()
@@ -97,36 +126,111 @@ end
 -- BOSS MODEL
 -------------------------------------------------------------------------
 
---- Poses the boss: breathing, turned to Facing; rears up before an attack, droops when tired.
+--- Half size of a piece along the model's axes (the meshes themselves may be turned).
+local function extents(piece: Piece): Vector3
+	local size, r = piece.Part.Size, piece.Offset.Rotation
+	local x, y, z = r.RightVector, r.UpVector, r.LookVector
+	return Vector3.new(
+		math.abs(x.X) * size.X + math.abs(y.X) * size.Y + math.abs(z.X) * size.Z,
+		math.abs(x.Y) * size.X + math.abs(y.Y) * size.Y + math.abs(z.Y) * size.Z,
+		math.abs(x.Z) * size.X + math.abs(y.Z) * size.Y + math.abs(z.Z) * size.Z) / 2
+end
+
+--- Turns a model-space offset around the point `at`.
+local function around(at: Vector3, turn: CFrame, offset: CFrame): CFrame
+	return CFrame.new(at) * turn * CFrame.new(-at) * offset
+end
+
+--- Moves and poses the boss: walks and dashes, swings its legs, tail and head, rears up
+--- before an attack, shakes when hit, droops when tired and falls when beaten.
 local function pose(v: View, delta: number)
 	local model = v.Model
 	if not model then return end
 	local now = os.clock()
-	v.Facing = v.Facing:Lerp(v.TargetFacing, math.min(1, delta * 6))
+
+	local k = math.clamp((now - v.MoveStart) / v.MoveSeconds, 0, 1)
+	local position = v.From:Lerp(v.To, if v.Dashing then k * k else k * k * (3 - 2 * k))
+	local speed = (position - v.Position).Magnitude / math.max(delta, 1 / 240)
+	v.Position = position
+	v.Facing = v.Facing:Lerp(v.TargetFacing, math.min(1, delta * 8))
 	local facing = if v.Facing.Magnitude > 1e-2 then v.Facing.Unit else v.TargetFacing
-	local pitch, jaw = 0, 0.05 + 0.05 * math.sin(now * 2)
-	if v.Tired then
+
+	v.Stride += (math.clamp(speed / 12, 0, 1) - v.Stride) * math.min(1, delta * 10)
+	v.Phase += delta * (if v.Dashing and k < 1 then 18 else 9)
+	local step = math.sin(v.Phase) * v.Stride
+
+	local pitch, roll, lift = 0, 0, 0
+	local jaw = 0.08 + 0.08 * math.sin(now * 2)
+	local headTurn = CFrame.Angles(0.06 * math.sin(now * 1.7), 0.16 * math.sin(now * 0.9), 0)
+	local tailSway = 0.22 * math.sin(now * 2.2) + 0.3 * step
+	lift = math.abs(math.cos(v.Phase)) * 0.9 * v.Stride + 0.2 * math.sin(now * 2.4)
+	roll = 0.05 * step
+	if v.Dashing and k < 1 then
+		pitch, jaw = -0.2, 0.6
+	elseif v.Tired then
 		pitch, jaw = -0.16 + 0.015 * math.sin(now * 7), 0.35
+		headTurn = CFrame.Angles(-0.25, 0.08 * math.sin(now * 3), 0)
+		tailSway = 0.08 * math.sin(now * 1.5)
+		lift = -0.5
 	elseif now < v.RearUntil then
-		pitch, jaw = 0.14, 0.55
+		pitch, jaw = 0.16, 0.6
+		headTurn = CFrame.Angles(0.22, 0.1 * math.sin(now * 25), 0) -- roaring
 	end
-	local bob = math.sin(now * 2.4) * 0.25
-	local base = CFrame.lookAt(v.Center + Vector3.new(0, bob, 0), v.Center + Vector3.new(0, bob, 0) + facing)
-		* CFrame.Angles(pitch, 0, 0)
+	-- the body drops when an attack lands
+	local slam = 1 - (now - v.SlamAt) / 0.3
+	if slam > 0 and slam <= 1 then
+		pitch -= 0.22 * slam
+		lift -= 1.4 * slam
+	end
+	-- a jolt when the shovel connects
+	local hurt = 1 - (now - v.HurtAt) / 0.35
+	if hurt > 0 and hurt <= 1 then
+		roll += math.sin(now * 45) * 0.12 * hurt
+		pitch += 0.12 * hurt
+		jaw += 0.4 * hurt
+		headTurn *= CFrame.Angles(0.3 * hurt, 0, 0)
+	end
+	local died = v.DiedAt
+	if died then
+		local fall = math.clamp((now - died) / 0.9, 0, 1)
+		fall *= fall
+		pitch, roll, lift, jaw = -0.1 * fall, 1.35 * fall, 1.2 * fall, 0.6
+	end
+
+	local at = position + Vector3.new(0, lift, 0)
+	local base = CFrame.lookAt(at, at + facing) * CFrame.Angles(pitch, 0, roll)
+
+	local headHinge: Vector3? = nil
+	for _, piece in v.Pieces do
+		if piece.Part.Name == "Head" then
+			headHinge = piece.Offset.Position + Vector3.new(0, 0, extents(piece).Z)
+			break
+		end
+	end
+
 	for _, piece in v.Pieces do
 		local offset = piece.Offset
-		if piece.Part.Name == "Jaw" then
-			-- opens around its back-top edge (model space: the mesh itself may be turned)
-			local size, r = piece.Part.Size, offset.Rotation
-			local halfY = (math.abs(r.RightVector.Y) * size.X + math.abs(r.UpVector.Y) * size.Y + math.abs(r.LookVector.Y) * size.Z) / 2
-			local halfZ = (math.abs(r.RightVector.Z) * size.X + math.abs(r.UpVector.Z) * size.Y + math.abs(r.LookVector.Z) * size.Z) / 2
-			local hinge = CFrame.new(offset.Position + Vector3.new(0, halfY, halfZ))
-			offset = hinge * CFrame.Angles(-jaw, 0, 0) * hinge:Inverse() * offset
+		local name = piece.Part.Name
+		local half = extents(piece)
+		if name == "Jaw" then
+			-- opens around its back-top edge
+			offset = around(offset.Position + Vector3.new(0, half.Y, half.Z), CFrame.Angles(-jaw, 0, 0), offset)
+		end
+		if (name == "Head" or name == "Jaw") and headHinge then
+			offset = around(headHinge, headTurn, offset)
+		elseif name == "Tail" then
+			offset = around(offset.Position - Vector3.new(0, 0, half.Z), CFrame.Angles(0, tailSway, 0), offset)
+		elseif name == "LeftLeg" or name == "RightLeg" then
+			local side = if name == "LeftLeg" then 1 else -1
+			offset = around(offset.Position + Vector3.new(0, half.Y, 0), CFrame.Angles(0.55 * step * side, 0, 0), offset)
+		elseif name == "LeftArm" or name == "RightArm" then
+			local side = if name == "LeftArm" then 1 else -1
+			local claw = 0.25 * math.sin(now * 5 + side) + (if now < v.RearUntil then 0.6 else 0)
+			offset = around(offset.Position + Vector3.new(0, half.Y, half.Z), CFrame.Angles(claw, 0, 0), offset)
 		end
 		piece.Part.CFrame = base * offset
 	end
 end
-
 local function buildModel(v: View)
 	local model = DinoModels.clone(v.Info.DinosaurID, v.Info.ModelLength)
 	if not model then return end
@@ -180,6 +284,34 @@ local function warn(v: View, shape: any, seconds: number)
 	Debris:AddItem(fill, seconds)
 end
 
+--- Sends the boss to `target` over `seconds` (a dash accelerates and leans in).
+local function moveBoss(v: View, target: Vector3, seconds: number, dashing: boolean)
+	v.From, v.To = v.Position, target
+	v.MoveStart, v.MoveSeconds = os.clock(), math.max(0.05, seconds)
+	v.Dashing = dashing
+end
+
+local function shake(power: number)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+	task.spawn(function()
+		for i = 6, 1, -1 do
+			local amount = power * i / 6
+			humanoid.CameraOffset = Vector3.new((math.random() - 0.5) * amount, (math.random() - 0.5) * amount, 0)
+			task.wait(0.03)
+		end
+		humanoid.CameraOffset = Vector3.zero
+	end)
+end
+
+local function dust(v: View, position: Vector3, size: Vector3)
+	local puff = newPart(v.Folder, size, CFrame.new(position), Color3.fromRGB(214, 186, 140), Enum.Material.SmoothPlastic)
+	puff.Shape = Enum.PartType.Ball
+	puff.Transparency = 0.2
+	TweenService:Create(puff, TweenInfo.new(0.4), { Size = size * 2.5, Transparency = 1 }):Play()
+	Debris:AddItem(puff, 0.45)
+end
+
 --- What lands: a dust flash on every shape and falling bones for the Bone Rain.
 local function impact(v: View, attack: string, shapes: { any })
 	for _, shape in shapes do
@@ -194,15 +326,24 @@ local function impact(v: View, attack: string, shapes: { any })
 		end
 		local cf = if shape.Kind == "Box" then CFrame.lookAt(position, position + Vector3.new(shape.DX, 0, shape.DZ))
 			else CFrame.new(position)
-		local dust = newPart(v.Folder, size, cf, Color3.fromRGB(214, 186, 140), Enum.Material.SmoothPlastic)
-		dust.Transparency = 0.2
-		TweenService:Create(dust, TweenInfo.new(0.4), { Size = size + Vector3.new(2, 2, 2), Transparency = 1 }):Play()
-		Debris:AddItem(dust, 0.45)
+		local flash = newPart(v.Folder, size, cf, Color3.fromRGB(214, 186, 140), Enum.Material.SmoothPlastic)
+		flash.Transparency = 0.2
+		TweenService:Create(flash, TweenInfo.new(0.4), { Size = size + Vector3.new(2, 2, 2), Transparency = 1 }):Play()
+		Debris:AddItem(flash, 0.45)
 		if attack == "BoneRain" then
-			local bone = newPart(v.Folder, Vector3.new(1.6, 6, 1.6), CFrame.new(position + Vector3.new(0, 2, 0))
+			local bone = newPart(v.Folder, Vector3.new(1.6, 6, 1.6), CFrame.new(position + Vector3.new(0, 14, 0))
 				* CFrame.Angles(math.random() - 0.5, math.random() * 6, math.random() - 0.5), BONE, Enum.Material.SmoothPlastic)
-			Debris:AddItem(bone, 0.7)
+			TweenService:Create(bone, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ CFrame = bone.CFrame - Vector3.new(0, 12, 0) }):Play()
+			Debris:AddItem(bone, 0.8)
 		end
+	end
+	if attack == "Stomp" then
+		for i = 1, 10 do
+			local angle = i / 10 * math.pi * 2
+			dust(v, v.To + Vector3.new(math.cos(angle) * 7, 1, math.sin(angle) * 7), Vector3.new(3, 3, 3))
+		end
+		shake(1.6)
 	end
 end
 
@@ -210,13 +351,6 @@ local function onAttack(v: View, payload: any)
 	local seconds = math.max(0.2, (tonumber(payload.HitAt) or 0) - workspace:GetServerTimeNow())
 	local shapes = payload.Shapes
 	if typeof(shapes) ~= "table" then return end
-	local first = shapes[1]
-	-- look where the attack goes (Charge / Bone Rain: at the player)
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local direction = if first and first.Kind == "Box" then Vector3.new(first.DX, 0, first.DZ)
-		elseif root then (root.Position - v.Center) * Vector3.new(1, 0, 1)
-		else v.TargetFacing
-	if direction.Magnitude > 0.5 then v.TargetFacing = direction.Unit end
 	v.RearUntil = os.clock() + seconds
 	say(v, if payload.Attack == "Stomp" then "STOMP! Run away!"
 		elseif payload.Attack == "Charge" then "CHARGE! Step aside!"
@@ -225,39 +359,136 @@ local function onAttack(v: View, payload: any)
 		warn(v, shape, seconds)
 	end
 	task.delay(seconds, function()
-		if view == v then impact(v, tostring(payload.Attack), shapes) end
+		if view ~= v then return end
+		if typeof(payload.Dash) == "Vector3" then
+			local length = tonumber(payload.DashSeconds) or 0.4
+			moveBoss(v, payload.Dash, length, true)
+			local from = v.From
+			for i = 0, 4 do
+				task.delay(length * i / 4, function()
+					if view == v then dust(v, from:Lerp(payload.Dash, i / 4) + Vector3.new(0, 1, 0), Vector3.new(3, 3, 3)) end
+				end)
+			end
+			shake(1)
+		else
+			v.SlamAt = os.clock()
+		end
+		impact(v, tostring(payload.Attack), shapes)
 	end)
 end
 
+--- The green outline on the floor: stand inside it to hit the tired boss.
+local function showReach(v: View, position: Vector3?, facing: Vector3?)
+	for _, p in v.Reach do
+		p:Destroy()
+	end
+	table.clear(v.Reach)
+	if not position or not facing then return end
+	local radius, half = v.Info.HitRadius, v.Info.ModelLength / 2
+	local at = position + Vector3.new(0, 0.1, 0)
+	for _, side in { -1, 1 } do
+		local disc = newPart(v.Folder, Vector3.new(0.08, radius * 2, radius * 2),
+			CFrame.new(at + facing * half * side) * CFrame.Angles(0, 0, math.pi / 2), GREEN)
+		disc.Shape = Enum.PartType.Cylinder
+		table.insert(v.Reach, disc)
+	end
+	table.insert(v.Reach, newPart(v.Folder, Vector3.new(radius * 2, 0.1, half * 2), CFrame.lookAt(at, at + facing), GREEN))
+	for _, p in v.Reach do
+		p.Transparency = 0.82
+	end
+end
 -------------------------------------------------------------------------
 -- SHOVEL AND HUD
 -------------------------------------------------------------------------
+
+local function inReach(v: View): boolean
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then return false end
+	local facing = v.TargetFacing
+	return BossConfig.isInReach(v.Info, v.To.X, v.To.Z, facing.X, facing.Z, root.Position.X, root.Position.Z)
+end
 
 local function swing()
 	local v = view
 	if not v or os.clock() - v.LastSwing < v.Info.HitCooldown then return end
 	v.LastSwing = os.clock()
-	local character = player.Character
-	local shovel = character and character:FindFirstChild("BossShovel")
-	local weld = shovel and shovel:FindFirstChild("BossGrip", true) :: Weld?
-	if weld then
-		local rest = weld:GetAttribute("Rest") :: CFrame?
-		if not rest then
-			rest = weld.C0
-			weld:SetAttribute("Rest", rest)
-		end
-		weld.C0 = (rest :: CFrame) * CFrame.Angles(math.rad(70), 0, 0)
-		TweenService:Create(weld, TweenInfo.new(SWING_SECONDS, Enum.EasingStyle.Quad), { C0 = rest :: CFrame }):Play()
-	end
+	v.SwingAt, v.Struck = os.clock(), false
 	-- face the boss while swinging
+	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
-		local look = Vector3.new(v.Center.X, root.Position.Y, v.Center.Z)
+		local half = v.Info.ModelLength / 2
+		local along = math.clamp((root.Position - v.To):Dot(v.TargetFacing), -half, half)
+		local point = v.To + v.TargetFacing * along
+		local look = Vector3.new(point.X, root.Position.Y, point.Z)
 		if (look - root.Position).Magnitude > 1 then root.CFrame = CFrame.lookAt(root.Position, look) end
 	end
-	send("Hit")
 end
 
+--- The blade lands: ask the server for the hit.
+local function strikeNow(v: View)
+	send("Hit")
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then return end
+	local tip = root.CFrame:PointToWorldSpace(Vector3.new(0, 0, -5))
+	dust(v, Vector3.new(tip.X, v.Center.Y + 0.5, tip.Z), Vector3.new(1.6, 1.6, 1.6))
+	if v.Tired and not inReach(v) then say(v, "Get closer!", UIKit.Colors.Gold) end
+end
+
+local ARM_JOINTS = {
+	{ "RightUpperArm", "RightShoulder" }, { "RightLowerArm", "RightElbow" }, { "RightHand", "RightWrist" }, { "UpperTorso", "Waist" },
+}
+
+--- Poses the arm and torso for the current swing (after the Animator, so ours wins).
+local function animateSwing(v: View)
+	local began = v.SwingAt
+	local character = player.Character
+	if not began or not character then return end
+	local t = os.clock() - began
+	local done = t >= SWING_SECONDS
+
+	local from, to = SWING_KEYS[1], SWING_KEYS[#SWING_KEYS]
+	for i = 1, #SWING_KEYS - 1 do
+		if t >= SWING_KEYS[i][1] and t <= SWING_KEYS[i + 1][1] then
+			from, to = SWING_KEYS[i], SWING_KEYS[i + 1]
+			break
+		end
+	end
+	local k = math.clamp((t - from[1]) / math.max(0.01, to[1] - from[1]), 0, 1)
+	local weight = math.clamp(math.min(t / 0.06, (SWING_SECONDS - t) / 0.12), 0, 1)
+
+	for i, names in ARM_JOINTS do
+		local part = character:FindFirstChild(names[1])
+		local joint: any = part and part:FindFirstChild(names[2])
+		if joint then
+			local angle = from[i + 1] + (to[i + 1] - from[i + 1]) * k
+			joint.Transform = if done then CFrame.identity
+				else joint.Transform:Lerp(CFrame.Angles(math.rad(angle), 0, 0), weight)
+		end
+	end
+
+	if not v.Struck and t >= IMPACT_AT then
+		v.Struck = true
+		strikeNow(v)
+	end
+	if done then v.SwingAt = nil end
+end
+
+--- A damage number popping out of the boss.
+local function damageNumber(v: View, amount: number)
+	local anchor = newPart(v.Folder, Vector3.one, CFrame.new(v.To + Vector3.new(math.random(-4, 4), 10, math.random(-4, 4))), RED)
+	anchor.Transparency = 1
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(160, 50)
+	board.AlwaysOnTop = true
+	board.Parent = anchor
+	local text = UIKit.label(board, "-" .. amount, 34, UIKit.Colors.Gold, UIKit.Theme.Font)
+	text.Size = UDim2.fromScale(1, 1)
+	text.TextXAlignment = Enum.TextXAlignment.Center
+	UIKit.textStroke(text, 3)
+	TweenService:Create(anchor, TweenInfo.new(0.7), { CFrame = anchor.CFrame + Vector3.new(0, 5, 0) }):Play()
+	Debris:AddItem(anchor, 0.75)
+end
 local function buildGui(info: BossConfig.BossInfo): (ScreenGui, Frame, TextLabel, TextLabel, TextLabel, TextButton, TextButton)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "BossGui"
@@ -363,15 +594,20 @@ local function start(payload: any)
 	local v: View = {
 		Info = info, Center = payload.Center, Folder = folder, Model = nil, Pieces = {},
 		Facing = facing, TargetFacing = facing, Tired = false, RearUntil = 0,
+		Position = payload.Center, From = payload.Center, To = payload.Center, MoveStart = 0, MoveSeconds = 1,
+		Dashing = false, Stride = 0, Phase = 0, HurtAt = 0, SlamAt = 0, DiedAt = nil, Reach = {}, SwingAt = nil, Struck = false,
 		Gui = gui, Bar = bar, BarText = barText, Hearts = hearts, Message = message, Context = context,
-		Connection = nil, OldMinZoom = player.CameraMinZoomDistance, LastSwing = 0,
+		Connections = {}, OldMinZoom = player.CameraMinZoomDistance, LastSwing = 0,
 	}
 	view = v
 	leave.Activated:Connect(function() send("Leave") end)
 	buildModel(v)
-	v.Connection = RunService.RenderStepped:Connect(function(delta)
+	table.insert(v.Connections, RunService.RenderStepped:Connect(function(delta)
 		pose(v, delta)
-	end)
+	end))
+	table.insert(v.Connections, RunService.PreSimulation:Connect(function()
+		animateSwing(v)
+	end))
 	player.CameraMinZoomDistance = math.min(CAMERA_MIN_ZOOM, player.CameraMaxZoomDistance)
 	say(v, "Dodge the red zones!", UIKit.Colors.Gold)
 end
@@ -386,18 +622,26 @@ local function onFight(kind: string, payload: any)
 	if not v then return end
 	if kind == "Attack" then
 		onAttack(v, payload)
+	elseif kind == "Move" then
+		if typeof(payload.Position) ~= "Vector3" or typeof(payload.Dir) ~= "Vector3" then return end
+		v.TargetFacing = payload.Dir
+		moveBoss(v, payload.Position, tonumber(payload.Seconds) or 0.3, false)
 	elseif kind == "Tired" then
 		v.Tired = true
+		showReach(v, payload.Position, payload.Dir)
 		say(v, string.format("IT'S TIRED! Hit it! (round %d/%d)", tonumber(payload.Round) or 1, tonumber(payload.Rounds) or 1),
 			UIKit.Colors.Money)
 	elseif kind == "Recover" then
 		v.Tired = false
+		showReach(v, nil, nil)
 		say(v, "It's getting up...")
 	elseif kind == "Damaged" then
 		local share = math.clamp((tonumber(payload.Health) or 0) / v.Info.Health, 0, 1)
 		TweenService:Create(v.Bar, TweenInfo.new(0.2), { Size = UDim2.fromScale(share, 1) }):Play()
 		v.BarText.Text = string.format("%d / %d", tonumber(payload.Health) or 0, v.Info.Health)
-		say(v, string.format("-%d", tonumber(payload.Damage) or 0), UIKit.Colors.Gold)
+		v.HurtAt = os.clock()
+		damageNumber(v, tonumber(payload.Damage) or 0)
+		shake(0.9)
 		local flash = Instance.new("Highlight")
 		flash.FillColor = Color3.new(1, 1, 1)
 		flash.FillTransparency = 0.35
@@ -408,7 +652,9 @@ local function onFight(kind: string, payload: any)
 		v.Hearts.Text = heartsText(tonumber(payload.Hearts) or 0, v.Info.Hearts)
 		say(v, "Ouch!", RED)
 	elseif kind == "End" then
-		v.Tired = payload.Won == true
+		v.Tired = false
+		if payload.Won then v.DiedAt = os.clock() end
+		showReach(v, nil, nil)
 		v.Context.Enabled = false
 		if payload.Won then
 			say(v, if payload.Rewarded then "VICTORY! You got the " .. v.Info.Name .. " Egg!" else "VICTORY!", UIKit.Colors.Gold)
